@@ -371,7 +371,8 @@ public class BanHangBus {
 				// Đảm bảo điểm tích lũy không bao giờ bị âm
 				kh.setDiemTichLuy(Math.max(0, diemMoi));
 				try {
-					STATIC_KH_DAO.update(kh);
+					if (!STATIC_KH_DAO.update(kh)) return null;
+					lastSyncKhachHangTime = 0L;
 					return kh;
 				} catch (SQLException e) {
 					System.err.println("[BanHangBus] Lỗi update KhachHang CSDL: " + e.getMessage());
@@ -387,8 +388,8 @@ public class BanHangBus {
 		String maMoi = sinhMaKhachHangMoi();
 		KhachHang khMoi = new KhachHang(maMoi, tenMoi, sdt, Math.max(0, diemMoi));
 		try {
-			STATIC_KH_DAO.insert(khMoi);
-			DANH_SACH_KHACH_HANG.add(khMoi);
+			if (!STATIC_KH_DAO.insert(khMoi)) return null;
+			lastSyncKhachHangTime = 0L;
 			return khMoi;
 		} catch (SQLException e) {
 			System.err.println("[BanHangBus] Lỗi insert KhachHang CSDL: " + e.getMessage());
@@ -421,7 +422,8 @@ public class BanHangBus {
 				kh.setEmail(emailMoi != null ? emailMoi.trim() : "");
 				kh.setDiaChi(diaChiMoi != null ? diaChiMoi.trim() : "");
 				try {
-					STATIC_KH_DAO.update(kh);
+					if (!STATIC_KH_DAO.update(kh)) return false;
+					lastSyncKhachHangTime = 0L;
 					return true;
 				} catch (SQLException e) {
 					System.err.println("[BanHangBus] Lỗi capNhatThongTinKhachHang CSDL: " + e.getMessage());
@@ -455,7 +457,8 @@ public class BanHangBus {
 				if (diaChi != null && !diaChi.trim().isEmpty())
 					kh.setDiaChi(diaChi.trim());
 				try {
-					STATIC_KH_DAO.update(kh);
+					if (!STATIC_KH_DAO.update(kh)) return null;
+					lastSyncKhachHangTime = 0L;
 					return kh;
 				} catch (SQLException e) {
 					System.err.println("[BanHangBus] Lỗi update KhachHang CSDL: " + e.getMessage());
@@ -470,8 +473,8 @@ public class BanHangBus {
 		String maMoi = sinhMaKhachHangMoi();
 		KhachHang khMoi = new KhachHang(maMoi, tenMoi, sdt, Math.max(0, diemMoi), email, diaChi);
 		try {
-			STATIC_KH_DAO.insert(khMoi);
-			DANH_SACH_KHACH_HANG.add(khMoi);
+			if (!STATIC_KH_DAO.insert(khMoi)) return null;
+			lastSyncKhachHangTime = 0L;
 			return khMoi;
 		} catch (SQLException e) {
 			System.err.println("[BanHangBus] Lỗi insert KhachHang CSDL: " + e.getMessage());
@@ -483,12 +486,13 @@ public class BanHangBus {
 	// sai lệch dữ liệu
 	public static boolean xoaKhachHang(String maKH) {
 		try {
-			STATIC_KH_DAO.delete(maKH);
+			if (!STATIC_KH_DAO.delete(maKH)) return false;
+			lastSyncKhachHangTime = 0L;
 		} catch (SQLException e) {
 			System.err.println("[BanHangBus] Lỗi xoaKhachHang CSDL: " + e.getMessage());
 			return false;
 		}
-		return DANH_SACH_KHACH_HANG.removeIf(kh -> kh.getMaKhachHang().equalsIgnoreCase(maKH));
+		return true;
 	}
 
 	// Xếp hạng thành viên tự động dựa trên tổng điểm tích lũy

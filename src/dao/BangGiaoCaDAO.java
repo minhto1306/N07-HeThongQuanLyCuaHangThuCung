@@ -17,6 +17,20 @@ import java.util.List;
  */
 public class BangGiaoCaDAO {
 
+    /** Tìm ca đã chốt theo đúng khóa duy nhất của SQL Server. */
+    public String timMaCaDaGiao(String maNhanVien, String maCa, java.time.LocalDate ngay) throws SQLException {
+        String sql = "SELECT TOP 1 maGiaoCa FROM BangGiaoCa "
+                + "WHERE maNhanVien=? AND maCa=? AND ngayGiaoCa=? AND gioKetThucThucTe IS NOT NULL";
+        try (Connection conn = DBConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maNhanVien);
+            ps.setString(2, maCa);
+            ps.setDate(3, Date.valueOf(ngay));
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
     /**
      * Mở ca làm việc mới khi nhân viên bắt đầu ca trực
      */

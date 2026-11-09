@@ -631,12 +631,13 @@ public class ThuCungDichVuPanel extends JPanel {
         cboLocTrangThaiThe.setBackground(ThemeColors.SURFACE);
 
         JButton btnPhatHanhThe = ThemeColors.createPrimaryButton("Phát hành Thẻ mới", IconHelper.getIcon(IconHelper.PLUS, 14, Color.WHITE));
-        JButton btnNapBuoi = ThemeColors.createSecondaryButton("Nạp thêm / Gia hạn buổi", IconHelper.getIcon(IconHelper.EDIT, 14, ThemeColors.TEXT_SECONDARY));
+        JButton btnNapBuoi = ThemeColors.createSecondaryButton("Mua thêm gói qua POS", IconHelper.getIcon(IconHelper.EDIT, 14, ThemeColors.TEXT_SECONDARY));
         JButton btnLamMoiThe = ThemeColors.createSecondaryButton("Làm mới", IconHelper.getIcon(IconHelper.REFRESH, 14, ThemeColors.TEXT_SECONDARY));
-        btnPhatHanhThe.setEnabled(false);
-        btnNapBuoi.setEnabled(false);
+        boolean duocBanGoi = utils.UserSession.canAccess(MainDashboard.CARD_POS);
+        btnPhatHanhThe.setEnabled(duocBanGoi);
+        btnNapBuoi.setEnabled(duocBanGoi);
         btnPhatHanhThe.setToolTipText("Bán gói qua POS để phát hành sau thanh toán");
-        btnNapBuoi.setToolTipText("Nạp/gia hạn qua POS để có hóa đơn");
+        btnNapBuoi.setToolTipText("Mua gói mới qua POS; không cộng lượt vào thẻ cũ ngoài hóa đơn");
 
         txtTimTheHoiVien.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e) { napDuLieuTheHoiVien(); }
@@ -742,10 +743,7 @@ public class ThuCungDichVuPanel extends JPanel {
     }
 
     private void moDialogPhatHanhTheMoi() {
-        JOptionPane.showMessageDialog(this,
-                "Thẻ Spa Pass chỉ được phát hành sau khi bán gói và thanh toán tại POS.\n"
-                + "Màn hình này chỉ dùng để tra cứu/đối soát thẻ.",
-                "Phát hành qua POS", JOptionPane.INFORMATION_MESSAGE);
+        chuyenSangPosMuaGoi("Chọn gói Spa Pass trong POS và thanh toán. Thẻ mới sẽ được phát hành sau khi hóa đơn lưu thành công.");
         return;
         /*
         JTextField txtSdt = new JTextField();
@@ -807,9 +805,7 @@ public class ThuCungDichVuPanel extends JPanel {
     }
 
     private void moDialogGiaHanHoacNapBuoi() {
-        JOptionPane.showMessageDialog(this,
-                "Nạp thêm/gia hạn là giao dịch có thu tiền và phải thực hiện qua POS để có hóa đơn.",
-                "Nạp gói qua POS", JOptionPane.INFORMATION_MESSAGE);
+        chuyenSangPosMuaGoi("Mua thêm gói Spa Pass trong POS để có hóa đơn. Hệ thống sẽ phát hành thẻ mới; hiện chưa cộng lượt vào thẻ cũ.");
         return;
         /*
         int row = tblTheHoiVien.getSelectedRow();
@@ -852,6 +848,19 @@ public class ThuCungDichVuPanel extends JPanel {
             }
         }
         */
+    }
+
+    private void chuyenSangPosMuaGoi(String huongDan) {
+        if (!utils.UserSession.canAccess(MainDashboard.CARD_POS)) {
+            JOptionPane.showMessageDialog(this, "Tài khoản này không có quyền bán hàng POS.",
+                    "Không đủ quyền", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        JOptionPane.showMessageDialog(this, huongDan, "Spa Pass qua POS", JOptionPane.INFORMATION_MESSAGE);
+        Container top = getTopLevelAncestor();
+        if (top instanceof MainDashboard) {
+            ((MainDashboard) top).dieuHuongSangChucNang(MainDashboard.CARD_POS);
+        }
     }
 
     // hàm gửi email nhắc lịch tiêm phòng dại hoặc tái chủng 7 bệnh cho chủ thú cưng

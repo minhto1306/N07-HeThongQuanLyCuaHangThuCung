@@ -723,6 +723,20 @@ public class BanGiaoCaPanel extends JPanel {
                                               long dauCa, long lyThuyet, long thucTe, long chenhLech, String ghiChu) {
         LocalDateTime nowDt = LocalDateTime.now();
         String nowStr = nowDt.format(dtf);
+        try {
+            String maDaGiao = giaoCaBus.timMaCaDaGiao(maNV, maCa, nowDt.toLocalDate());
+            if (maDaGiao != null) {
+                JOptionPane.showMessageDialog(this,
+                        "Nhân viên đã bàn giao " + maCa + " hôm nay (mã " + maDaGiao + ").\n"
+                        + "Không tạo thêm biên bản trùng; hãy xem lịch sử hoặc nhờ Quản lý duyệt ca.",
+                        "Ca đã bàn giao", JOptionPane.INFORMATION_MESSAGE);
+                dongBoLichSuGiaoCaTuDatabase();
+                return null;
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Không thể kiểm tra giao ca", JOptionPane.ERROR_MESSAGE);
+            return null;
+        }
         
         String maGC = giaoCaBus.phatSinhMaGiaoCa();
 

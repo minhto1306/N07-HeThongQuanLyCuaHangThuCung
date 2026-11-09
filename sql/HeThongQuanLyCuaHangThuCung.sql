@@ -4,24 +4,26 @@
 -- File: HeThongQuanLyThuCung.sql
 -- 
 -- CƠ CHẾ THỰC THI 2 GIAI ĐOẠN QUA SESSION_CONTEXT:
--- 1. CHẾ ĐỘ 'SCHEMA_ONLY' (Mặc định - An toàn cho Production / Cài đặt mới):
---    Chỉ tạo 30 bảng vật lý, khóa chính, khóa ngoại, ràng buộc CHECK và cấu hình chuẩn
---    (GoiSpaPass, BangCapSo). Không nạp dữ liệu giao dịch hay tài khoản thử nghiệm.
+-- 1. CHẾ ĐỘ 'SCHEMA_ONLY' (mặc định):
+--    Tạo bổ sung cấu trúc còn thiếu và cấu hình chuẩn, không nạp demo.
+--    Có thể chạy lại trên đúng database ứng dụng; không thay thế kiểm thử migration.
 -- 
 -- 2. CHẾ ĐỘ 'DEMO_DATA' (Dành riêng cho môi trường DEV / TEST):
 --    Nạp đầy đủ bộ dữ liệu mẫu thực tế, đồng bộ toàn diện giữa Kho, FEFO, Bán hàng,
 --    Đổi trả, Lịch hẹn, Spa Pass, Pet Hotel, Phân công và Bàn giao ca.
 -- 
--- HƯỚNG DẪN CHỌN CHẾ ĐỘ KHI CHẠY TRONG SSMS / SQLCMD:
---   * Người vận hành phải tự tạo/chọn database đích và chạy trong CÙNG MỘT SESSION:
---       EXEC sp_set_session_context N'XacNhanDatabase', N'<đúng DB_NAME hiện tại>';
---       EXEC sp_set_session_context N'CheDo', N'SCHEMA_ONLY'; -- hoặc DEMO_DATA
+-- HƯỚNG DẪN CHẠY TRONG SSMS:
+--   * Chọn database QuanLyCuaHangThuCung trong ô Database phía trên cửa sổ Query,
+--     rồi nhấn Ctrl+A, F5. Script tự đặt SESSION_CONTEXT cho đúng DB này.
+--   * Không chạy trên master hoặc một database tên khác.
+--   * Muốn DEMO_DATA: chỉ đổi literal @CheDoChay bên dưới trên DB Test/Dev,
+--     sau khi bootstrap NV001 và đọc kỹ điều kiện bảo vệ.
 --   * DEMO_DATA còn yêu cầu XacNhanDemo = PETSHOP_MIO_DEMO_FRESH_ONLY, database Dev/Test
 --     đúng tên cho phép, NV001 đã bootstrap bằng PBKDF2 và database nghiệp vụ còn trống.
 -- 
 -- LỚP BẢO VỆ AN TOÀN (SAFETY GUARDS):
 --   1. Script không CREATE/USE/DROP database và từ chối các database hệ thống.
---   2. XacNhanDatabase phải khớp tuyệt đối DB_NAME() trong cùng session.
+--   2. Chỉ tự xác nhận các DB PetShop đúng tên; từ chối master và DB khác.
 --   3. DEMO_DATA chỉ chạy trên QuanLyCuaHangThuCung_Test hoặc QuanLyCuaHangThuCung_Dev,
 --      có token xác nhận và từ chối database đã có dữ liệu nghiệp vụ.
 -- ======================================================================================
@@ -29,36 +31,59 @@
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
+SET NOEXEC OFF; -- Khôi phục phiên SSMS nếu lần chạy trước đã bị chặn ở preflight.
 GO
 
--- DÒNG CẤU HÌNH CHẾ ĐỘ (Mặc định: SCHEMA_ONLY. Đổi thành DEMO_DATA khi cần nạp dữ liệu thử nghiệm):
--- EXEC sp_set_session_context N'CheDo', N'DEMO_DATA';
+-- Chế độ cho lần chạy này: chỉ sửa literal này nếu chủ động nạp demo trên Test/Dev.
+DECLARE @CheDoChay NVARCHAR(50) = N'SCHEMA_ONLY';
+EXEC sys.sp_set_session_context @key=N'CheDo', @value=@CheDoChay;
 EXEC sp_set_session_context N'PetshopPreflightPassed', 0;
-IF SESSION_CONTEXT(N'CheDo') IS NULL
+DECLARE @DbDangChon SYSNAME;
+SET @DbDangChon = DB_NAME();
+IF @DbDangChon IN (N'QuanLyCuaHangThuCung', N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
+   OR @DbDangChon LIKE N'QuanLyCuaHangThuCung_SchemaAudit_%'
 BEGIN
-    EXEC sp_set_session_context N'CheDo', N'SCHEMA_ONLY';
+    EXEC sys.sp_set_session_context @key=N'XacNhanDatabase', @value=@DbDangChon;
 END
 GO
 
 -- Không tự CREATE/USE database: người vận hành phải chọn và xác nhận đúng đích.
 IF DB_NAME() IN ('master', 'tempdb', 'model', 'msdb')
-    THROW 50000, N'Phải tự tạo/chọn database đích trước khi chạy file.', 1;
-IF CAST(SESSION_CONTEXT(N'XacNhanDatabase') AS NVARCHAR(128)) <> DB_NAME()
-    THROW 50001, N'Chưa xác nhận đúng database đích bằng SESSION_CONTEXT XacNhanDatabase.', 1;
-IF CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)) NOT IN (N'SCHEMA_ONLY', N'DEMO_DATA')
-    THROW 50002, N'CheDo chỉ được là SCHEMA_ONLY hoặc DEMO_DATA.', 1;
+BEGIN
+    RAISERROR(N'Phải tự tạo/chọn database đích trước khi chạy file.', 16, 1);
+    SET NOEXEC ON;
+END
+IF DB_NAME() NOT IN (N'QuanLyCuaHangThuCung', N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
+   AND DB_NAME() NOT LIKE N'QuanLyCuaHangThuCung_SchemaAudit_%'
+BEGIN
+    RAISERROR(N'Đã chọn sai database. Hãy chọn QuanLyCuaHangThuCung trong SSMS rồi chạy lại.', 16, 1);
+    SET NOEXEC ON;
+END
+IF ISNULL(CAST(SESSION_CONTEXT(N'XacNhanDatabase') AS NVARCHAR(128)), N'') <> DB_NAME()
+BEGIN
+    RAISERROR(N'Chưa xác nhận đúng database đích bằng SESSION_CONTEXT XacNhanDatabase.', 16, 1);
+    SET NOEXEC ON;
+END
+IF ISNULL(CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)), N'') NOT IN (N'SCHEMA_ONLY', N'DEMO_DATA')
+BEGIN
+    RAISERROR(N'CheDo chỉ được là SCHEMA_ONLY hoặc DEMO_DATA.', 16, 1);
+    SET NOEXEC ON;
+END
 
 -- Preflight phải hoàn tất trước toàn bộ DDL/DML phía dưới.
-IF CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)) = N'SCHEMA_ONLY'
-   AND EXISTS (SELECT 1 FROM sys.tables WHERE is_ms_shipped = 0)
-    THROW 50003, N'SCHEMA_ONLY chỉ dành cho database fresh-install chưa có bảng người dùng.', 1;
 
 IF CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)) = N'DEMO_DATA'
 BEGIN
     IF DB_NAME() NOT IN (N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
-        THROW 50004, N'DEMO_DATA chỉ được chạy trên database Test/Dev đúng tên cho phép.', 1;
-    IF CAST(SESSION_CONTEXT(N'XacNhanDemo') AS NVARCHAR(100)) <> N'PETSHOP_MIO_DEMO_FRESH_ONLY'
-        THROW 50005, N'Thiếu token XacNhanDemo cho bộ dữ liệu fresh-only.', 1;
+    BEGIN
+        RAISERROR(N'DEMO_DATA chỉ được chạy trên database Test/Dev đúng tên cho phép.', 16, 1);
+        SET NOEXEC ON;
+    END
+    IF ISNULL(CAST(SESSION_CONTEXT(N'XacNhanDemo') AS NVARCHAR(100)), N'') <> N'PETSHOP_MIO_DEMO_FRESH_ONLY'
+    BEGIN
+        RAISERROR(N'Thiếu token XacNhanDemo cho bộ dữ liệu fresh-only.', 16, 1);
+        SET NOEXEC ON;
+    END
     IF (SELECT COUNT(*) FROM sys.tables
         WHERE is_ms_shipped = 0 AND name IN (
             N'TaiKhoan', N'NhanVien', N'CaLamViec', N'BangPhanCong', N'BangGiaoCa',
@@ -69,7 +94,10 @@ BEGIN
             N'PhongLuuTru', N'TheSpaPass', N'LichSuSuDungSpaPass', N'LichSuLuuTru',
             N'GoiSpaPass', N'BangCapSo'
         )) <> 30
-        THROW 50006, N'DEMO_DATA yêu cầu schema chuẩn đủ 30 bảng; hãy chạy SCHEMA_ONLY trên database mới trước.', 1;
+    BEGIN
+        RAISERROR(N'DEMO_DATA yêu cầu schema chuẩn đủ 30 bảng; hãy chạy SCHEMA_ONLY trên database mới trước.', 16, 1);
+        SET NOEXEC ON;
+    END
 END
 EXEC sp_set_session_context N'PetshopPreflightPassed', 1;
 GO
@@ -337,10 +365,12 @@ BEGIN
         AND kc.type = 'UQ' AND col.name = N'maVach';
     IF @uqMaVachName IS NOT NULL
     BEGIN
-        DECLARE @escapedConstraintName NVARCHAR(258) = QUOTENAME(@uqMaVachName);
+        DECLARE @escapedConstraintName NVARCHAR(258);
+        SET @escapedConstraintName = QUOTENAME(@uqMaVachName);
         IF @escapedConstraintName IS NOT NULL
         BEGIN
-            DECLARE @dropBarcodeConstraintSql NVARCHAR(MAX) =
+            DECLARE @dropBarcodeConstraintSql NVARCHAR(MAX);
+            SET @dropBarcodeConstraintSql =
                 N'ALTER TABLE dbo.SanPham DROP CONSTRAINT ' + @escapedConstraintName;
             EXEC(@dropBarcodeConstraintSql);
         END
@@ -1747,6 +1777,7 @@ BEGIN
 END
 GO
 
+SET NOEXEC OFF; -- Khôi phục phiên sau khi tất cả batch DDL/DML bị bỏ qua do preflight lỗi.
 IF ISNULL(TRY_CAST(SESSION_CONTEXT(N'PetshopPreflightPassed') AS INT), 0) <> 1
     THROW 50015, N'Preflight thất bại; không được coi script là thành công.', 1;
 IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0 AND name IN (

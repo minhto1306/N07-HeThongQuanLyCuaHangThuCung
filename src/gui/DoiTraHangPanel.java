@@ -811,7 +811,13 @@ public class DoiTraHangPanel extends JPanel {
             data.setTenKhach(currentHoaDon.tenKhach);
             data.setSdtKhach(currentHoaDon.sdt);
             data.setTongTienTra(tongTienTra);
-            data.setDiemKhauTru((int) (tongTienTra / 100000L));
+            try {
+                data.setDiemKhauTru(doiTraBus.hoaDonGocCoThanhVien(currentHoaDon.maHoaDon)
+                        ? (int) (tongTienTra / 100000L) : 0);
+            } catch (IllegalStateException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể kiểm tra điểm", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
 
             for (Object[] mon : dsMonTra) {
                 String maSP = (String) mon[0];
@@ -852,7 +858,14 @@ public class DoiTraHangPanel extends JPanel {
 
         // 3. Khấu trừ điểm VIP (Chuẩn hệ thống: 100.000 đ = 1 điểm)
         int diemCu = currentKhachHang != null ? currentKhachHang.getDiemTichLuy() : 0;
-        int diemKhauTru = (int) (tongTienTra / 100000L);
+        int diemKhauTru;
+        try {
+            diemKhauTru = doiTraBus.hoaDonGocCoThanhVien(currentHoaDon.maHoaDon)
+                    ? (int) (tongTienTra / 100000L) : 0;
+        } catch (IllegalStateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể kiểm tra điểm", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
 
         // Lưu Phiếu Đổi Trả vào SQL Server (Transaction nguyên tử gộp cả phiếu, chi tiết, lô hàng và khấu trừ điểm)
         String maPhieu = utils.MaTuSinhHelper.sinhMaPhieuDoiTra();
@@ -872,6 +885,16 @@ public class DoiTraHangPanel extends JPanel {
             pdt.setNgayDoiTra(LocalDateTime.now());
             pdt.setLyDoDoiTra(laKichBanA ? "Trả hàng - Hoàn tiền" : "Đổi sang sản phẩm khác");
             pdt.setTongTienHoan(java.math.BigDecimal.valueOf(tongTienTra));
+            // Hoàn tiền phải có phương thức hợp lệ; giá trị mặc định của entity chỉ là trạng thái chờ.
+            if (tongTienTra > 0) {
+                Object[] cachHoan = {"Tiền mặt", "Chuyển khoản"};
+                int luaChon = JOptionPane.showOptionDialog(this,
+                        "Chọn phương thức hoàn " + df.format(tongTienTra) + " cho khách:",
+                        "Phương thức hoàn tiền", JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.QUESTION_MESSAGE, null, cachHoan, cachHoan[0]);
+                if (luaChon < 0) return;
+                pdt.setPhuongThucHoanTien((String) cachHoan[luaChon]);
+            }
 
             int idx = 1;
             for (Object[] mon : dsMonTra) {

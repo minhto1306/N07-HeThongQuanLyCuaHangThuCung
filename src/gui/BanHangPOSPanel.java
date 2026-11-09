@@ -2595,6 +2595,7 @@ public class BanHangPOSPanel extends JPanel {
 
     public void tiepNhanDichVuPetHotel(entity.HotelCheckoutSnapshot snapshot) {
         if (snapshot == null) return;
+        if (!chuanBiGioHangChoHotel()) return;
         mapHotelSnapshots.put(snapshot.getMaPhong().trim().toUpperCase(), snapshot);
         tiepNhanDichVuPetHotel(snapshot.getMaPhong(), snapshot.getLoaiPhong(),
                 snapshot.getTenThuCung(), snapshot.getTenChu(), snapshot.getSdtChu(),
@@ -2602,6 +2603,7 @@ public class BanHangPOSPanel extends JPanel {
     }
 
     public void tiepNhanDichVuPetHotel(String maPhong, String loaiPhong, String tenBe, String tenChu, String sdt, int soNgay, long donGiaNgay, long tongTien) {
+        if (!chuanBiGioHangChoHotel()) return;
         if (maPhong != null && !mapHotelSnapshots.containsKey(maPhong.trim().toUpperCase())) {
             mapHotelSnapshots.put(maPhong.trim().toUpperCase(), new entity.HotelCheckoutSnapshot(
                     maPhong, loaiPhong, tenBe, tenChu, sdt,
@@ -2646,6 +2648,20 @@ public class BanHangPOSPanel extends JPanel {
                         "• Tổng tiền: " + df.format(tongTien) + "\n\n" +
                         "Vui lòng kiểm tra giảm giá VIP / đổi điểm và bấm 'THANH TOÁN NGAY'.",
                 "Tiếp nhận Pet Hotel thành công", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** Hotel checkout cannot silently inherit a pending merchandise return. */
+    private boolean chuanBiGioHangChoHotel() {
+        if (thongTinDoiTraHienTai == null) return true;
+        int choice = JOptionPane.showConfirmDialog(this,
+                "POS đang có giao dịch đổi trả chưa hoàn tất. Hủy đổi trả và thay giỏ bằng thanh toán Hotel?",
+                "Tách giao dịch Hotel", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) return false;
+        thongTinDoiTraHienTai = null;
+        modelGioHang.setRowCount(0);
+        mapHotelSnapshots.clear();
+        if (pnlThongBaoDoiTra != null) pnlThongBaoDoiTra.setVisible(false);
+        return true;
     }
 
     public void tiepNhanDichVuLichHen(String maLH, String khTen, String sdt, String thuCung, String tenDichVu, String ktv) {
@@ -2806,6 +2822,16 @@ public class BanHangPOSPanel extends JPanel {
             JOptionPane.showMessageDialog(this, "Giỏ hàng đang trống! Vui lòng chọn sản phẩm hoặc dịch vụ trước khi thanh toán.", "Thông báo", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        if (thongTinDoiTraHienTai != null) {
+            for (int i = 0; i < modelGioHang.getRowCount(); i++) {
+                if (String.valueOf(modelGioHang.getValueAt(i, 1)).startsWith("DV-HOTEL-")) {
+                    JOptionPane.showMessageDialog(this,
+                            "Giỏ Hotel đang kèm giao dịch đổi trả. Hãy hủy đổi trả rồi tiếp nhận lại Hotel để thanh toán riêng.",
+                            "Không thể gộp Hotel với đổi trả", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+            }
+        }
 
         // dừng gõ trên ô bảng nếu đang sửa số lượng
         if (tblGioHang.isEditing()) {
@@ -2955,6 +2981,18 @@ public class BanHangPOSPanel extends JPanel {
                     hdReal.setKhachHang(kh);
                 }
             }
+            if (hdReal.getKhachHang() == null && thongTinDoiTraHienTai != null) {
+                // Giao dịch đổi hàng của thành viên phải giữ liên kết với khách của hóa đơn gốc.
+                entity.HoaDon hdGocDb = new dao.HoaDonDAO().findById(thongTinDoiTraHienTai.getMaHoaDonGoc());
+                if (hdGocDb != null && hdGocDb.getKhachHang() != null) {
+                    hdReal.setKhachHang(hdGocDb.getKhachHang());
+                    sdt = hdGocDb.getKhachHang().getSoDienThoai();
+                    tenKhach = hdGocDb.getKhachHang().getHoTen();
+                }
+            }
+            if (hdReal.getKhachHang() == null && (diemDaDung > 0 || tienDoiDiem > 0)) {
+                throw new IllegalStateException("Đang giảm bằng điểm nhưng chưa liên kết khách hàng thành viên. Hãy chọn lại khách hàng hoặc bỏ dùng điểm.");
+            }
 
             int ctSeq = 1;
 
@@ -3094,6 +3132,14 @@ public class BanHangPOSPanel extends JPanel {
                 pdt.setNgayDoiTra(LocalDateTime.now());
                 pdt.setLyDoDoiTra("Đổi sang sản phẩm khác tại quầy POS");
                 pdt.setTongTienHoan(java.math.BigDecimal.valueOf(tienHoanThua));
+                pdt.setGiaTriHangTra(java.math.BigDecimal.valueOf(tienKhauTruDoiTra));
+                pdt.setGiaTriHangDoi(java.math.BigDecimal.valueOf(tongPhaiTraTruocKhauTru));
+                pdt.setTienHoanThucTe(java.math.BigDecimal.valueOf(tienHoanThua));
+                pdt.setTienKhachTraThem(java.math.BigDecimal.valueOf(canTra));
+                pdt.setPhuongThucHoanTien(tienHoanThua > 0
+                        ? ("Tiền mặt".equalsIgnoreCase(pttt) ? bus.TaiChinhHoaDonBus.TIEN_MAT
+                                : bus.TaiChinhHoaDonBus.CHUYEN_KHOAN)
+                        : bus.TaiChinhHoaDonBus.KHONG_HOAN_TIEN);
                 pdt.setTrangThaiDoiTra("Hoàn thành");
 
                 int idx = 1;
@@ -3110,6 +3156,13 @@ public class BanHangPOSPanel extends JPanel {
                         ctDoiTra.setSoLuongCoSoHoan(mon.getSoLuongCoSoHoan());
                         pdt.addChiTietDoiTra(ctDoiTra);
                     }
+                }
+                java.math.BigDecimal tongChiTietTra = java.math.BigDecimal.ZERO;
+                for (entity.ChiTietDoiTra ctTra : pdt.getDsChiTietDoiTra()) {
+                    tongChiTietTra = tongChiTietTra.add(ctTra.getTienHoanLai());
+                }
+                if (tongChiTietTra.compareTo(pdt.getGiaTriHangTra()) != 0) {
+                    throw new IllegalArgumentException("Tổng giá trị hàng trả không khớp chi tiết; vui lòng chọn lại hàng trả");
                 }
             }
 

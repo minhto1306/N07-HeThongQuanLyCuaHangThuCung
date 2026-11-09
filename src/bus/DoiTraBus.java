@@ -101,6 +101,14 @@ public class DoiTraBus {
         return luuPhieuDoiTra(pdt, null, 0);
     }
 
+    public boolean hoaDonGocCoThanhVien(String maHoaDon) {
+        try {
+            return hoaDonDAO.hoaDonGocCoThanhVien(maHoaDon);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Không kiểm tra được khách hàng của hóa đơn gốc", e);
+        }
+    }
+
     // note lại: tính tổng tiền hoàn cho phiếu đổi trả, tách ra khỏi entity PhieuDoiTra
     public static java.math.BigDecimal tinhTongTienHoan(PhieuDoiTra pdt) {
         if (pdt == null || pdt.getDsChiTietDoiTra() == null) return java.math.BigDecimal.ZERO;

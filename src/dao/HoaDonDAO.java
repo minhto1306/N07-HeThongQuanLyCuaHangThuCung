@@ -71,7 +71,12 @@ public class HoaDonDAO {
                     luuPhieuDoiTraTrongTransaction(conn, phieuDoiTra);
                 }
                 luuHoaDonTrongTransaction(conn, hoaDon);
-                truDiemTrongTransaction(conn, hoaDon, diemSuDung, diemThuHoiDoTraHang);
+                int diemThuHoiHopLe = diemThuHoiDoTraHang;
+                if (phieuDoiTra != null && diemThuHoiHopLe > 0
+                        && !hoaDonGocCoThanhVien(conn, phieuDoiTra.getHoaDonGoc().getMaHoaDon())) {
+                    diemThuHoiHopLe = 0; // Hóa đơn vãng lai không phát sinh điểm để thu hồi.
+                }
+                truDiemTrongTransaction(conn, hoaDon, diemSuDung, diemThuHoiHopLe);
                 xuLySpaPassTrongTransaction(conn, hoaDon, maTheSuDung, theMoi);
                 hoanTatHotelTrongTransaction(conn, hoaDon, dsMaPhongHotel, dsSnapshotsHotel);
                 conn.commit();
@@ -116,6 +121,22 @@ public class HoaDonDAO {
             if (ps.executeUpdate() != 1) {
                 throw new SQLException("Điểm dùng thanh toán không đủ hoặc vừa thay đổi ở giao dịch khác; vui lòng tải lại khách hàng");
             }
+        }
+    }
+
+    private boolean hoaDonGocCoThanhVien(Connection conn, String maHoaDon) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT maKhachHang FROM HoaDon WHERE maHoaDon=?")) {
+            ps.setString(1, maHoaDon);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getString(1) != null;
+            }
+        }
+    }
+
+    public boolean hoaDonGocCoThanhVien(String maHoaDon) throws SQLException {
+        try (Connection conn = DBConnection.getNewConnection()) {
+            return hoaDonGocCoThanhVien(conn, maHoaDon);
         }
     }
 
@@ -621,9 +642,7 @@ public class HoaDonDAO {
                                 throw new SQLException("Không thể khấu trừ điểm đúng khách hàng [" + maKhachHang + "]; giao dịch đã rollback");
                             }
                         }
-                    } else {
-                        throw new SQLException("Hóa đơn gốc không liên kết khách hàng thành viên nên không thể khấu trừ điểm đổi trả");
-                    }
+                    } // Hóa đơn vãng lai không có điểm thành viên để khấu trừ.
                 }
                 conn.commit();
                 return true;

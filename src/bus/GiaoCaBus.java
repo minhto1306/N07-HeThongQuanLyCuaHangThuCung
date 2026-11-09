@@ -107,8 +107,19 @@ public class GiaoCaBus {
         try {
             return bangGiaoCaDAO.insertBangGiaoCa(bgc);
         } catch (SQLException e) {
+            if (e.getErrorCode() == 2601 || e.getErrorCode() == 2627) {
+                throw new IllegalStateException("Ca này đã được bàn giao hôm nay; không tạo biên bản trùng.", e);
+            }
             System.err.println("[GiaoCaBus] Lỗi luuBangGiaoCa: " + e.getMessage());
             return false;
+        }
+    }
+
+    public String timMaCaDaGiao(String maNhanVien, String maCa, java.time.LocalDate ngay) {
+        try {
+            return bangGiaoCaDAO.timMaCaDaGiao(maNhanVien, maCa, ngay);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Không thể kiểm tra ca đã bàn giao trong CSDL", e);
         }
     }
 
