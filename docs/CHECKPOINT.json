@@ -1,0 +1,785 @@
+{
+  "generated_at": "2026-11-30T16:04:38",
+  "summary": {
+    "total_java_files": 94,
+    "total_loc": 32753,
+    "total_sql_tables": 30,
+    "added": 0,
+    "modified": 0,
+    "unchanged": 94
+  },
+  "files": {
+    "src/bus/BanHangBus.java": {
+      "sha256": "6640c9f8",
+      "loc": 766,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/DangNhapBus.java": {
+      "sha256": "fe461599",
+      "loc": 246,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/DoiTraBus.java": {
+      "sha256": "c868b2e0",
+      "loc": 124,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/GiaoCaBus.java": {
+      "sha256": "22dc43bf",
+      "loc": 244,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/KhachHangBus.java": {
+      "sha256": "b05ba299",
+      "loc": 50,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/KhoLoHangBus.java": {
+      "sha256": "05fcdbe8",
+      "loc": 300,
+      "owner": "TDat",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/NhanVienBus.java": {
+      "sha256": "c7367125",
+      "loc": 142,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/PetHotelBus.java": {
+      "sha256": "16bc2cf6",
+      "loc": 86,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/PhanCaBus.java": {
+      "sha256": "ae5a30e8",
+      "loc": 345,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/SpaPassBus.java": {
+      "sha256": "f2346967",
+      "loc": 144,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/TaiChinhHoaDonBus.java": {
+      "sha256": "25741654",
+      "loc": 102,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/ThongKeBus.java": {
+      "sha256": "2c7f53f6",
+      "loc": 204,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/bus/ThuCungBus.java": {
+      "sha256": "ee8120d8",
+      "loc": 214,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/BangGiaoCaDAO.java": {
+      "sha256": "81e8fb12",
+      "loc": 539,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/BaoCaoThongKeDAO.java": {
+      "sha256": "67799cf1",
+      "loc": 400,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/DichVuDAO.java": {
+      "sha256": "247e125b",
+      "loc": 103,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/GoiSpaPassDAO.java": {
+      "sha256": "96487dd2",
+      "loc": 67,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/HoaDonDAO.java": {
+      "sha256": "39f27de1",
+      "loc": 950,
+      "owner": "Minh To",
+      "flags": [
+        "LARGE-FILE (950 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/KhachHangDAO.java": {
+      "sha256": "440df226",
+      "loc": 165,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/LichHenDAO.java": {
+      "sha256": "8504a72a",
+      "loc": 262,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/LoHangDAO.java": {
+      "sha256": "e8261d5b",
+      "loc": 385,
+      "owner": "TDat",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/NhanVienDAO.java": {
+      "sha256": "0cb57bb5",
+      "loc": 304,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/NhapKhoDAO.java": {
+      "sha256": "be0df6d7",
+      "loc": 99,
+      "owner": "TDat",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/PhanCaDAO.java": {
+      "sha256": "65e23b11",
+      "loc": 142,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/PhongLuuTruDAO.java": {
+      "sha256": "ec5a7400",
+      "loc": 135,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/SanPhamDAO.java": {
+      "sha256": "e9273a18",
+      "loc": 456,
+      "owner": "TDat",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/TaiKhoanDAO.java": {
+      "sha256": "d388bc88",
+      "loc": 215,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/TheSpaPassDAO.java": {
+      "sha256": "e384397b",
+      "loc": 166,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/ThuCungDAO.java": {
+      "sha256": "3828c47c",
+      "loc": 419,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/BangGiaoCa.java": {
+      "sha256": "bf47f5f9",
+      "loc": 184,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/BangPhanCong.java": {
+      "sha256": "0bed40fc",
+      "loc": 90,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/CaLamViec.java": {
+      "sha256": "fce9f628",
+      "loc": 64,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/ChiTietDichVu.java": {
+      "sha256": "fe0c97cf",
+      "loc": 91,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/ChiTietDoiTra.java": {
+      "sha256": "64512da7",
+      "loc": 112,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/ChiTietHoaDon.java": {
+      "sha256": "04348419",
+      "loc": 121,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/ChiTietLichHen.java": {
+      "sha256": "658d8da4",
+      "loc": 72,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/ChiTietXuatLo.java": {
+      "sha256": "90cbf55a",
+      "loc": 100,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/DanhMucHang.java": {
+      "sha256": "5ccbb870",
+      "loc": 50,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/DichVu.java": {
+      "sha256": "57e96d75",
+      "loc": 66,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/DoiTraTransferData.java": {
+      "sha256": "ad2db993",
+      "loc": 202,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/DonViTinh.java": {
+      "sha256": "813643e2",
+      "loc": 40,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/GoiSpaPass.java": {
+      "sha256": "c02b1fc2",
+      "loc": 87,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/HoaDon.java": {
+      "sha256": "83755a69",
+      "loc": 173,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/HoSoSucKhoe.java": {
+      "sha256": "f000c581",
+      "loc": 120,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/HoSoThuCung.java": {
+      "sha256": "883f4e31",
+      "loc": 87,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/HotelCheckoutSnapshot.java": {
+      "sha256": "043d1719",
+      "loc": 142,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/KhachHang.java": {
+      "sha256": "20c984a9",
+      "loc": 93,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/LichHen.java": {
+      "sha256": "e674d1d4",
+      "loc": 107,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/LoHang.java": {
+      "sha256": "50a6c65f",
+      "loc": 124,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/NhaCungCap.java": {
+      "sha256": "ca78f2a6",
+      "loc": 61,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/NhanVien.java": {
+      "sha256": "1ca77941",
+      "loc": 93,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/PhieuDoiTra.java": {
+      "sha256": "fd676e91",
+      "loc": 169,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/PhongLuuTru.java": {
+      "sha256": "9e374902",
+      "loc": 129,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/QuyDoiDonVi.java": {
+      "sha256": "f44dded5",
+      "loc": 88,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/SanPham.java": {
+      "sha256": "9d8b40f2",
+      "loc": 130,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/TaiKhoan.java": {
+      "sha256": "3782f6b0",
+      "loc": 105,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/TheSpaPass.java": {
+      "sha256": "6282c164",
+      "loc": 104,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/ThuCung.java": {
+      "sha256": "48b93be2",
+      "loc": 74,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/BanGiaoCaPanel.java": {
+      "sha256": "00f04ab8",
+      "loc": 1126,
+      "owner": "Le Anh Minh",
+      "flags": [
+        "LARGE-FILE (1126 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/BanHangPOSPanel.java": {
+      "sha256": "92a12cf2",
+      "loc": 4445,
+      "owner": "Minh To",
+      "flags": [
+        "LARGE-FILE (4445 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/BaoCaoThongKeDialog.java": {
+      "sha256": "6f127207",
+      "loc": 342,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/BarChartPanel.java": {
+      "sha256": "32cd10b2",
+      "loc": 296,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/ChonDichVuDialog.java": {
+      "sha256": "00b3b281",
+      "loc": 251,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/DatLichHenDialog.java": {
+      "sha256": "dc1ec61a",
+      "loc": 728,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/DoiTraHangPanel.java": {
+      "sha256": "d1ac837a",
+      "loc": 1060,
+      "owner": "Minh To",
+      "flags": [
+        "LARGE-FILE (1060 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/DonutChartPanel.java": {
+      "sha256": "0486bb67",
+      "loc": 313,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/EmailPreviewDialog.java": {
+      "sha256": "f8e64ead",
+      "loc": 126,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/HoaDonPreviewDialog.java": {
+      "sha256": "478b56fb",
+      "loc": 490,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/KhoLoHangPanel.java": {
+      "sha256": "226b3bc4",
+      "loc": 987,
+      "owner": "TDat",
+      "flags": [
+        "LARGE-FILE (987 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/LichPhanCaPanel.java": {
+      "sha256": "6f3ebeb2",
+      "loc": 1083,
+      "owner": "Le Anh Minh",
+      "flags": [
+        "LARGE-FILE (1083 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/LoginForm.java": {
+      "sha256": "b932c826",
+      "loc": 509,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/MainDashboard.java": {
+      "sha256": "cf44df76",
+      "loc": 789,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/NhapSanPhamVaLoHangDialog.java": {
+      "sha256": "5847e491",
+      "loc": 566,
+      "owner": "TDat",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/PetHotelPanel.java": {
+      "sha256": "1a682df1",
+      "loc": 1047,
+      "owner": "Hong Ngoc",
+      "flags": [
+        "LARGE-FILE (1047 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/QuanLyLichHenPanel.java": {
+      "sha256": "fa6f34ff",
+      "loc": 751,
+      "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/QuanLyNhanVienPanel.java": {
+      "sha256": "0bed6b2c",
+      "loc": 502,
+      "owner": "Le Anh Minh",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/ThietLapQuyDoiDialog.java": {
+      "sha256": "2fb9e4fd",
+      "loc": 399,
+      "owner": "TDat",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/ThuCungDichVuPanel.java": {
+      "sha256": "4b9af7c6",
+      "loc": 897,
+      "owner": "Hong Ngoc",
+      "flags": [
+        "LARGE-FILE (897 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/TongQuanPanel.java": {
+      "sha256": "70e8ba5d",
+      "loc": 1042,
+      "owner": "Le Anh Minh",
+      "flags": [
+        "LARGE-FILE (1042 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/VietQRDialog.java": {
+      "sha256": "18560687",
+      "loc": 530,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/gui/VNPayDialog.java": {
+      "sha256": "ed0baa40",
+      "loc": 480,
+      "owner": "Minh To",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/run/Main.java": {
+      "sha256": "652ec42d",
+      "loc": 103,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/BootstrapAdminAccount.java": {
+      "sha256": "e87a4715",
+      "loc": 342,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/CsvHelper.java": {
+      "sha256": "353737f8",
+      "loc": 15,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/DBConnection.java": {
+      "sha256": "1231e57b",
+      "loc": 176,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/EmailThongBaoHelper.java": {
+      "sha256": "d70ef68f",
+      "loc": 312,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/IconHelper.java": {
+      "sha256": "92f90d3e",
+      "loc": 854,
+      "owner": "Shared Kernel",
+      "flags": [
+        "LARGE-FILE (854 LOC - read by line range only)"
+      ],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/LichPhanCaExcelExporter.java": {
+      "sha256": "2d40532b",
+      "loc": 123,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/MaTuSinhHelper.java": {
+      "sha256": "be6697e9",
+      "loc": 235,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/PasswordHasher.java": {
+      "sha256": "9ae8408e",
+      "loc": 161,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/ThemeColors.java": {
+      "sha256": "6882fee7",
+      "loc": 273,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/TrangThaiCuocHen.java": {
+      "sha256": "b0f37498",
+      "loc": 90,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/UserSession.java": {
+      "sha256": "89be4b9b",
+      "loc": 272,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/utils/VNPayHelper.java": {
+      "sha256": "f989bd72",
+      "loc": 186,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    }
+  }
+}
