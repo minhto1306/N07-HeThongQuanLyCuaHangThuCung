@@ -69,7 +69,7 @@ public class LichHenDAO {
      */
     private List<ChiTietLichHen> getChiTietByLichHen(Connection conn, String maLichHen, LichHen lh) throws SQLException {
         List<ChiTietLichHen> ds = new ArrayList<>();
-        String sql = "SELECT ctlh.maChiTietLichHen, " +
+        String sql = "SELECT ctlh.maLichHen, " +
                 "tc.maThuCung, tc.tenThuCung, tc.giongLoai, " +
                 "dv.maDichVu, dv.tenDichVu, dv.giaDichVu, dv.thoiLuongPhut, " +
                 "ktv.maNhanVien AS maKtv, ktv.hoTen AS tenKtv " +
@@ -102,8 +102,9 @@ public class LichHenDAO {
                         ktv.setHoTen(rs.getString("tenKtv"));
                     }
 
+                    String compositeKey = maLichHen + "|" + rs.getString("maThuCung") + "|" + rs.getString("maDichVu");
                     ChiTietLichHen ct = new ChiTietLichHen(
-                            rs.getString("maChiTietLichHen"),
+                            compositeKey,
                             lh,
                             tc,
                             dv,
@@ -154,7 +155,7 @@ public class LichHenDAO {
 
     public boolean insertLichHen(LichHen lh) throws SQLException {
         String sqlLH = "INSERT INTO LichHen (maLichHen, maKhachHang, maNhanVienTiepNhan, ngayHen, trangThaiLichHen, ghiChu) VALUES (?, ?, ?, ?, ?, ?)";
-        String sqlCT = "INSERT INTO ChiTietLichHen (maChiTietLichHen, maLichHen, maThuCung, maDichVu, maKtvChiDinh) VALUES (?, ?, ?, ?, ?)";
+        String sqlCT = "INSERT INTO ChiTietLichHen (maLichHen, maThuCung, maDichVu, maKtvChiDinh) VALUES (?, ?, ?, ?)";
 
         Connection conn = null;
         try {
@@ -173,11 +174,10 @@ public class LichHenDAO {
 
             for (ChiTietLichHen ct : lh.getDsChiTiet()) {
                 try (PreparedStatement psCT = conn.prepareStatement(sqlCT)) {
-                    psCT.setString(1, ct.getMaChiTietLichHen());
-                    psCT.setString(2, lh.getMaLichHen());
-                    psCT.setString(3, ct.getThuCung().getMaThuCung());
-                    psCT.setString(4, ct.getDichVu().getMaDichVu());
-                    psCT.setString(5, ct.getKtvChiDinh() != null ? ct.getKtvChiDinh().getMaNhanVien() : null);
+                    psCT.setString(1, lh.getMaLichHen());
+                    psCT.setString(2, ct.getThuCung().getMaThuCung());
+                    psCT.setString(3, ct.getDichVu().getMaDichVu());
+                    psCT.setString(4, ct.getKtvChiDinh() != null ? ct.getKtvChiDinh().getMaNhanVien() : null);
                     psCT.executeUpdate();
                 }
             }
@@ -213,11 +213,16 @@ public class LichHenDAO {
      * Phân công KTV chỉ định cho chi tiết lịch hẹn
      */
     public boolean capNhatKtvChiDinh(String maChiTietLichHen, String maKtv) throws SQLException {
-        String sql = "UPDATE ChiTietLichHen SET maKtvChiDinh = ? WHERE maChiTietLichHen = ?";
+        if (maChiTietLichHen == null) return false;
+        String[] parts = maChiTietLichHen.split("\\|");
+        if (parts.length != 3) return false;
+        String sql = "UPDATE ChiTietLichHen SET maKtvChiDinh = ? WHERE maLichHen = ? AND maThuCung = ? AND maDichVu = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maKtv);
-            ps.setString(2, maChiTietLichHen);
+            ps.setString(2, parts[0]);
+            ps.setString(3, parts[1]);
+            ps.setString(4, parts[2]);
             return ps.executeUpdate() > 0;
         }
     }

@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-11-30T18:26:29",
+  "generated_at": "2026-11-30T18:45:42",
   "summary": {
     "total_java_files": 94,
-    "total_loc": 33013,
+    "total_loc": 33046,
     "total_sql_tables": 30,
     "added": 0,
     "modified": 0,
@@ -122,12 +122,12 @@
       "note": "Modified since last check (81e8fb12 -> f1be86fb)"
     },
     "src/dao/BaoCaoThongKeDAO.java": {
-      "sha256": "67799cf1",
-      "loc": 400,
+      "sha256": "d82aec53",
+      "loc": 406,
       "owner": "Le Anh Minh",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (67799cf1 -> d82aec53)"
     },
     "src/dao/DichVuDAO.java": {
       "sha256": "247e125b",
@@ -146,14 +146,14 @@
       "note": ""
     },
     "src/dao/HoaDonDAO.java": {
-      "sha256": "39f27de1",
-      "loc": 950,
+      "sha256": "250140fb",
+      "loc": 972,
       "owner": "Minh To",
       "flags": [
-        "LARGE-FILE (950 LOC - read by line range only)"
+        "LARGE-FILE (972 LOC - read by line range only)"
       ],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (39f27de1 -> 250140fb)"
     },
     "src/dao/KhachHangDAO.java": {
       "sha256": "440df226",
@@ -164,12 +164,12 @@
       "note": ""
     },
     "src/dao/LichHenDAO.java": {
-      "sha256": "8504a72a",
-      "loc": 262,
+      "sha256": "2891007a",
+      "loc": 267,
       "owner": "Hong Ngoc",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (8504a72a -> 2891007a)"
     },
     "src/dao/LoHangDAO.java": {
       "sha256": "e8261d5b",
@@ -236,12 +236,12 @@
       "note": ""
     },
     "src/dao/ThuCungDAO.java": {
-      "sha256": "3828c47c",
+      "sha256": "aaffefeb",
       "loc": 419,
       "owner": "Hong Ngoc",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (3828c47c -> aaffefeb)"
     },
     "src/entity/BangGiaoCa.java": {
       "sha256": "bf47f5f9",

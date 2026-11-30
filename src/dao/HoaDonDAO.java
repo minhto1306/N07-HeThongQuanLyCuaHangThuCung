@@ -303,10 +303,12 @@ public class HoaDonDAO {
 
     private void luuHoaDonTrongTransaction(Connection conn, HoaDon hoaDon) throws SQLException {
         String sqlHoaDon = "INSERT INTO HoaDon (maHoaDon, maKhachHang, maNhanVien, ngayLap, thoiGianThanhToan, giamGia, tienDoiDiem, tienBuTruDoiTra, thanhTien, phuongThucThanhToan, trangThaiHoaDon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        String sqlCTHoaDon = "INSERT INTO ChiTietHoaDon (maChiTiet, maHoaDon, loaiChiTiet, maSanPham, maDichVu, soLuong, donGiaLucBan, thanhTien) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        String sqlCTXuatLo = "INSERT INTO ChiTietXuatLo (maChiTiet, soLo, maQuyDoi, soLuongXuatCoSo) VALUES (?, ?, ?, ?)";
+        String sqlUpsertCTSP = "IF EXISTS (SELECT 1 FROM ChiTietHoaDon_SanPham WHERE maHoaDon = ? AND maSanPham = ?) " +
+                "UPDATE ChiTietHoaDon_SanPham SET soLuong = soLuong + ?, thanhTien = thanhTien + ? WHERE maHoaDon = ? AND maSanPham = ? " +
+                "ELSE INSERT INTO ChiTietHoaDon_SanPham (maHoaDon, maSanPham, soLuong, donGiaLucBan, thanhTien) VALUES (?, ?, ?, ?, ?)";
+        String sqlCTXuatLo = "INSERT INTO ChiTietXuatLo (maHoaDon, maSanPham, soLo, maQuyDoi, soLuongXuatCoSo) VALUES (?, ?, ?, ?, ?)";
         String sqlTruKho = "UPDATE LoHang SET soLuongTon = soLuongTon - ? WHERE soLo = ? AND soLuongTon >= ?";
-        String sqlCTDichVu = "INSERT INTO ChiTietDichVu (maChiTiet, maDichVu, maThuCung, maKtvThucHien, tienHoaHong) VALUES (?, ?, ?, ?, ?)";
+        String sqlCTDichVu = "INSERT INTO ChiTietHoaDon_DichVu (maHoaDon, maDichVu, soLuong, donGiaLucBan, thanhTien, maThuCung, maKtvThucHien, tienHoaHong) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         String sqlTichDiem = "UPDATE KhachHang SET diemTichLuy = diemTichLuy + ? WHERE maKhachHang = ?";
 
         bus.BanHangBus.tinhTongTienHoaDon(hoaDon);
@@ -331,14 +333,12 @@ public class HoaDonDAO {
             }
         }
 
-        try (PreparedStatement psCT = conn.prepareStatement(sqlCTHoaDon);
+        try (PreparedStatement psSP = conn.prepareStatement(sqlUpsertCTSP);
              PreparedStatement psXuat = conn.prepareStatement(sqlCTXuatLo);
              PreparedStatement psTruKho = conn.prepareStatement(sqlTruKho);
              PreparedStatement psDV = conn.prepareStatement(sqlCTDichVu)) {
             int index = 1;
             for (ChiTietHoaDon ct : hoaDon.getDsChiTiet()) {
-                String maChiTiet = hoaDon.getMaHoaDon() + "_CT" + (index++);
-                ct.setMaChiTiet(maChiTiet);
                 String maSP = ct.getSanPham() != null ? ct.getSanPham().getMaSanPham() : null;
                 if (maSP == null && ct instanceof ChiTietXuatLo) {
                     ChiTietXuatLo xl = (ChiTietXuatLo) ct;
@@ -347,26 +347,34 @@ public class HoaDonDAO {
                     }
                 }
                 String maDV = ct.getDichVu() != null ? ct.getDichVu().getMaDichVu() : null;
-
-                psCT.setString(1, maChiTiet);
-                psCT.setString(2, hoaDon.getMaHoaDon());
-                psCT.setString(3, ct.getLoaiChiTiet());
-                if (maSP != null) psCT.setString(4, maSP); else psCT.setNull(4, Types.NVARCHAR);
-                if (maDV != null) psCT.setString(5, maDV); else psCT.setNull(5, Types.NVARCHAR);
-                psCT.setInt(6, ct.getSoLuong());
-                psCT.setBigDecimal(7, ct.getDonGiaLucBan());
-                psCT.setBigDecimal(8, ct.getThanhTien());
-                psCT.executeUpdate();
+                ct.setMaChiTiet(hoaDon.getMaHoaDon() + "_" + (maSP != null ? maSP : (maDV != null ? maDV : "CT" + (index++))));
 
                 if (ct instanceof ChiTietXuatLo) {
                     ChiTietXuatLo xuatLo = (ChiTietXuatLo) ct;
+                    if (maSP == null) {
+                        throw new SQLException("Chi tiết xuất kho chưa xác định mã sản phẩm");
+                    }
                     if (xuatLo.getLoHang() == null || xuatLo.getLoHang().getSoLo() == null) {
                         throw new SQLException("Chi tiết xuất kho chưa xác định số lô");
                     }
-                    psXuat.setString(1, maChiTiet);
-                    psXuat.setString(2, xuatLo.getLoHang().getSoLo());
-                    psXuat.setString(3, xuatLo.getQuyDoiDonVi() != null ? xuatLo.getQuyDoiDonVi().getMaQuyDoi() : null);
-                    psXuat.setInt(4, xuatLo.getSoLuongXuatCoSo());
+                    psSP.setString(1, hoaDon.getMaHoaDon());
+                    psSP.setString(2, maSP);
+                    psSP.setInt(3, ct.getSoLuong());
+                    psSP.setBigDecimal(4, ct.getThanhTien());
+                    psSP.setString(5, hoaDon.getMaHoaDon());
+                    psSP.setString(6, maSP);
+                    psSP.setString(7, hoaDon.getMaHoaDon());
+                    psSP.setString(8, maSP);
+                    psSP.setInt(9, ct.getSoLuong());
+                    psSP.setBigDecimal(10, ct.getDonGiaLucBan());
+                    psSP.setBigDecimal(11, ct.getThanhTien());
+                    psSP.executeUpdate();
+
+                    psXuat.setString(1, hoaDon.getMaHoaDon());
+                    psXuat.setString(2, maSP);
+                    psXuat.setString(3, xuatLo.getLoHang().getSoLo());
+                    psXuat.setString(4, xuatLo.getQuyDoiDonVi() != null ? xuatLo.getQuyDoiDonVi().getMaQuyDoi() : null);
+                    psXuat.setInt(5, xuatLo.getSoLuongXuatCoSo());
                     psXuat.executeUpdate();
 
                     psTruKho.setInt(1, xuatLo.getSoLuongXuatCoSo());
@@ -380,11 +388,14 @@ public class HoaDonDAO {
                     if (dv.getDichVu() == null || dv.getDichVu().getMaDichVu() == null) {
                         throw new SQLException("Chi tiết dịch vụ chưa xác định mã dịch vụ");
                     }
-                    psDV.setString(1, maChiTiet);
+                    psDV.setString(1, hoaDon.getMaHoaDon());
                     psDV.setString(2, dv.getDichVu().getMaDichVu());
-                    psDV.setString(3, dv.getThuCung() != null ? dv.getThuCung().getMaThuCung() : null);
-                    psDV.setString(4, dv.getKtvThucHien() != null ? dv.getKtvThucHien().getMaNhanVien() : null);
-                    psDV.setBigDecimal(5, dv.getTienHoaHong() != null ? dv.getTienHoaHong() : BigDecimal.ZERO);
+                    psDV.setInt(3, ct.getSoLuong());
+                    psDV.setBigDecimal(4, ct.getDonGiaLucBan());
+                    psDV.setBigDecimal(5, ct.getThanhTien());
+                    psDV.setString(6, dv.getThuCung() != null ? dv.getThuCung().getMaThuCung() : null);
+                    psDV.setString(7, dv.getKtvThucHien() != null ? dv.getKtvThucHien().getMaNhanVien() : null);
+                    psDV.setBigDecimal(8, dv.getTienHoaHong() != null ? dv.getTienHoaHong() : BigDecimal.ZERO);
                     psDV.executeUpdate();
                 }
             }
@@ -426,19 +437,24 @@ public class HoaDonDAO {
 
         if (map.isEmpty()) return list;
 
-        String sqlAllCT = "SELECT ct.maChiTiet, ct.maHoaDon, ct.loaiChiTiet, ct.soLuong, ct.donGiaLucBan, ct.thanhTien, " +
-                "xl.soLo, xl.maQuyDoi, xl.soLuongXuatCoSo, COALESCE(ct.maSanPham, l.maSanPham) AS maSanPham, s.tenSanPham, dvt.tenDonVi, " +
-                "COALESCE(ct.maDichVu, dv.maDichVu) AS maDichVu, d.tenDichVu, d.thoiLuongPhut, dv.maThuCung, tc.tenThuCung, dv.maKtvThucHien, dv.tienHoaHong " +
-                "FROM ChiTietHoaDon ct " +
-                "LEFT JOIN ChiTietXuatLo xl ON ct.maChiTiet = xl.maChiTiet " +
-                "LEFT JOIN LoHang l ON xl.soLo = l.soLo " +
-                "LEFT JOIN SanPham s ON COALESCE(ct.maSanPham, l.maSanPham) = s.maSanPham " +
+        String sqlAllCT = "SELECT CONCAT(sp.maHoaDon, '_', sp.maSanPham) AS maChiTiet, sp.maHoaDon, 'SAN_PHAM' AS loaiChiTiet, " +
+                "sp.soLuong, sp.donGiaLucBan, sp.thanhTien, " +
+                "xl.soLo, xl.maQuyDoi, xl.soLuongXuatCoSo, sp.maSanPham, s.tenSanPham, dvt.tenDonVi, " +
+                "NULL AS maDichVu, NULL AS tenDichVu, 0 AS thoiLuongPhut, NULL AS maThuCung, NULL AS tenThuCung, NULL AS maKtvThucHien, CAST(0 AS DECIMAL(18,2)) AS tienHoaHong " +
+                "FROM ChiTietHoaDon_SanPham sp " +
+                "LEFT JOIN ChiTietXuatLo xl ON sp.maHoaDon = xl.maHoaDon AND sp.maSanPham = xl.maSanPham " +
+                "LEFT JOIN SanPham s ON sp.maSanPham = s.maSanPham " +
                 "LEFT JOIN QuyDoiDonVi qd ON xl.maQuyDoi = qd.maQuyDoi " +
                 "LEFT JOIN DonViTinh dvt ON qd.maDonVi = dvt.maDonVi " +
-                "LEFT JOIN ChiTietDichVu dv ON ct.maChiTiet = dv.maChiTiet " +
-                "LEFT JOIN DichVu d ON COALESCE(ct.maDichVu, dv.maDichVu) = d.maDichVu " +
+                "UNION ALL " +
+                "SELECT CONCAT(dv.maHoaDon, '_', dv.maDichVu) AS maChiTiet, dv.maHoaDon, 'DICH_VU' AS loaiChiTiet, " +
+                "dv.soLuong, dv.donGiaLucBan, dv.thanhTien, " +
+                "NULL AS soLo, NULL AS maQuyDoi, 0 AS soLuongXuatCoSo, NULL AS maSanPham, NULL AS tenSanPham, NULL AS tenDonVi, " +
+                "dv.maDichVu, d.tenDichVu, d.thoiLuongPhut, dv.maThuCung, tc.tenThuCung, dv.maKtvThucHien, dv.tienHoaHong " +
+                "FROM ChiTietHoaDon_DichVu dv " +
+                "LEFT JOIN DichVu d ON dv.maDichVu = d.maDichVu " +
                 "LEFT JOIN ThuCung tc ON dv.maThuCung = tc.maThuCung " +
-                "ORDER BY ct.maChiTiet ASC";
+                "ORDER BY maHoaDon ASC, maChiTiet ASC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sqlAllCT);
@@ -487,23 +503,30 @@ public class HoaDonDAO {
      */
     public List<ChiTietHoaDon> getChiTietByHoaDon(String maHoaDon) throws SQLException {
         List<ChiTietHoaDon> list = new ArrayList<>();
-        String sql = "SELECT ct.maChiTiet, ct.maHoaDon, ct.loaiChiTiet, ct.soLuong, ct.donGiaLucBan, ct.thanhTien, " +
-                "xl.soLo, xl.maQuyDoi, xl.soLuongXuatCoSo, COALESCE(ct.maSanPham, l.maSanPham) AS maSanPham, s.tenSanPham, dvt.tenDonVi, " +
-                "COALESCE(ct.maDichVu, dv.maDichVu) AS maDichVu, d.tenDichVu, d.thoiLuongPhut, dv.maThuCung, tc.tenThuCung, dv.maKtvThucHien, dv.tienHoaHong " +
-                "FROM ChiTietHoaDon ct " +
-                "LEFT JOIN ChiTietXuatLo xl ON ct.maChiTiet = xl.maChiTiet " +
-                "LEFT JOIN LoHang l ON xl.soLo = l.soLo " +
-                "LEFT JOIN SanPham s ON COALESCE(ct.maSanPham, l.maSanPham) = s.maSanPham " +
+        String sql = "SELECT CONCAT(sp.maHoaDon, '_', sp.maSanPham) AS maChiTiet, sp.maHoaDon, 'SAN_PHAM' AS loaiChiTiet, " +
+                "sp.soLuong, sp.donGiaLucBan, sp.thanhTien, " +
+                "xl.soLo, xl.maQuyDoi, xl.soLuongXuatCoSo, sp.maSanPham, s.tenSanPham, dvt.tenDonVi, " +
+                "NULL AS maDichVu, NULL AS tenDichVu, 0 AS thoiLuongPhut, NULL AS maThuCung, NULL AS tenThuCung, NULL AS maKtvThucHien, CAST(0 AS DECIMAL(18,2)) AS tienHoaHong " +
+                "FROM ChiTietHoaDon_SanPham sp " +
+                "LEFT JOIN ChiTietXuatLo xl ON sp.maHoaDon = xl.maHoaDon AND sp.maSanPham = xl.maSanPham " +
+                "LEFT JOIN SanPham s ON sp.maSanPham = s.maSanPham " +
                 "LEFT JOIN QuyDoiDonVi qd ON xl.maQuyDoi = qd.maQuyDoi " +
                 "LEFT JOIN DonViTinh dvt ON qd.maDonVi = dvt.maDonVi " +
-                "LEFT JOIN ChiTietDichVu dv ON ct.maChiTiet = dv.maChiTiet " +
-                "LEFT JOIN DichVu d ON COALESCE(ct.maDichVu, dv.maDichVu) = d.maDichVu " +
+                "WHERE sp.maHoaDon = ? " +
+                "UNION ALL " +
+                "SELECT CONCAT(dv.maHoaDon, '_', dv.maDichVu) AS maChiTiet, dv.maHoaDon, 'DICH_VU' AS loaiChiTiet, " +
+                "dv.soLuong, dv.donGiaLucBan, dv.thanhTien, " +
+                "NULL AS soLo, NULL AS maQuyDoi, 0 AS soLuongXuatCoSo, NULL AS maSanPham, NULL AS tenSanPham, NULL AS tenDonVi, " +
+                "dv.maDichVu, d.tenDichVu, d.thoiLuongPhut, dv.maThuCung, tc.tenThuCung, dv.maKtvThucHien, dv.tienHoaHong " +
+                "FROM ChiTietHoaDon_DichVu dv " +
+                "LEFT JOIN DichVu d ON dv.maDichVu = d.maDichVu " +
                 "LEFT JOIN ThuCung tc ON dv.maThuCung = tc.maThuCung " +
-                "WHERE ct.maHoaDon = ?";
+                "WHERE dv.maHoaDon = ?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maHoaDon);
+            ps.setString(2, maHoaDon);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     ChiTietHoaDon ct = mapResultSetToChiTiet(rs);
@@ -750,7 +773,7 @@ public class HoaDonDAO {
                 pdt.getPhuongThucHoanTien(), tienHoanDung.compareTo(BigDecimal.ZERO) > 0));
 
         // Kiểm tra tổng số lượng đổi trả không vượt quá số lượng đã mua trừ đi đã trả trước đó
-        String sqlCheckDaMua = "SELECT COALESCE(SUM(soLuong), 0) FROM ChiTietHoaDon WHERE maHoaDon = ? AND maSanPham = ?";
+        String sqlCheckDaMua = "SELECT COALESCE(SUM(soLuong), 0) FROM ChiTietHoaDon_SanPham WHERE maHoaDon = ? AND maSanPham = ?";
         String sqlCheckDaTra = "SELECT COALESCE(SUM(ct.soLuongDoiTra), 0) FROM ChiTietDoiTra ct "
                 + "JOIN PhieuDoiTra p ON ct.maPhieuDoiTra = p.maPhieuDoiTra "
                 + "WHERE p.maHoaDonGoc = ? AND ct.maSanPham = ?";
@@ -787,7 +810,7 @@ public class HoaDonDAO {
             throw new SQLException("CSDL chưa có schema đổi trả Phase 1/2. Hãy tạo lại CSDL bằng sql/HeThongQuanLyThuCung.sql; không thể ghi thiếu phương thức và tiền hoàn thực tế.");
         }
         String sqlPhieu = "INSERT INTO PhieuDoiTra (maPhieuDoiTra, maHoaDonGoc, maNhanVienTiepNhan, ngayDoiTra, lyDoDoiTra, tongTienHoan, trangThaiDoiTra, giaTriHangTra, giaTriHangDoi, tienHoanThucTe, tienKhachTraThem, phuongThucHoanTien) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        String sqlCT = "INSERT INTO ChiTietDoiTra (maChiTietDoiTra, maPhieuDoiTra, maSanPham, soLuongDoiTra, tienHoanLai, soLo, soLuongCoSoHoan) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        String sqlCT = "INSERT INTO ChiTietDoiTra (maPhieuDoiTra, maSanPham, soLuongDoiTra, tienHoanLai, soLo, soLuongCoSoHoan) VALUES (?, ?, ?, ?, ?, ?)";
         String sqlHoanLo = "UPDATE LoHang SET soLuongTon = soLuongTon + ? WHERE soLo = ? AND maSanPham = ?";
 
         try (PreparedStatement ps = conn.prepareStatement(sqlPhieu)) {
@@ -819,20 +842,19 @@ public class HoaDonDAO {
                     throw new IllegalArgumentException("Chi tiết đổi trả chưa xác định sản phẩm");
                 }
                 boolean canHoanKho = (ct.getSoLo() != null && !ct.getSoLo().isBlank() && ct.getSoLuongCoSoHoan() > 0);
-                psCT.setString(1, ct.getMaChiTietDoiTra());
-                psCT.setString(2, pdt.getMaPhieuDoiTra());
-                psCT.setString(3, ct.getSanPham().getMaSanPham());
-                psCT.setInt(4, ct.getSoLuongDoiTra());
-                psCT.setBigDecimal(5, ct.getTienHoanLai());
+                psCT.setString(1, pdt.getMaPhieuDoiTra());
+                psCT.setString(2, ct.getSanPham().getMaSanPham());
+                psCT.setInt(3, ct.getSoLuongDoiTra());
+                psCT.setBigDecimal(4, ct.getTienHoanLai());
                 if (canHoanKho) {
-                    psCT.setString(6, ct.getSoLo());
-                    psCT.setInt(7, ct.getSoLuongCoSoHoan());
+                    psCT.setString(5, ct.getSoLo());
+                    psCT.setInt(6, ct.getSoLuongCoSoHoan());
                 } else {
-                    psCT.setNull(6, Types.NVARCHAR);
-                    psCT.setInt(7, 0);
+                    psCT.setNull(5, Types.NVARCHAR);
+                    psCT.setInt(6, 0);
                 }
                 if (psCT.executeUpdate() != 1) {
-                    throw new SQLException("Không thể ghi chi tiết đổi trả " + ct.getMaChiTietDoiTra());
+                    throw new SQLException("Không thể ghi chi tiết đổi trả " + pdt.getMaPhieuDoiTra() + "/" + ct.getSanPham().getMaSanPham());
                 }
 
                 if (canHoanKho) {

@@ -266,7 +266,7 @@ public class ThuCungDAO {
             }
         }
         // Trường hợp thú cưng chưa có HoSoThuCung, kiểm tra xem có ràng buộc FK trong dịch vụ/lịch hẹn không
-        String sqlCheckFK = "SELECT COUNT(*) FROM ChiTietDichVu WHERE maThuCung = ?";
+        String sqlCheckFK = "SELECT COUNT(*) FROM ChiTietHoaDon_DichVu WHERE maThuCung = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement psCheck = conn.prepareStatement(sqlCheckFK)) {
             psCheck.setString(1, maThuCung);

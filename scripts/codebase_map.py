@@ -20,11 +20,11 @@ REPO_DOCS_DIR = REPO_ROOT / "docs"
 OBSIDIAN_AUDIT_DIR = Path(r"d:\MinhTo-Personal-OS\01_HocTap_Va_DoAn\02_AD_PhatTrienUngDung\audit")
 
 CHITIET_TABLES = [
-    "ChiTietHoaDon",
-    "ChiTietDoiTra",
-    "ChiTietDichVu",
-    "ChiTietLichHen",
+    "ChiTietHoaDon_SanPham",
+    "ChiTietHoaDon_DichVu",
     "ChiTietXuatLo",
+    "ChiTietDoiTra",
+    "ChiTietLichHen",
 ]
 
 OWNER_BY_FILE = {
