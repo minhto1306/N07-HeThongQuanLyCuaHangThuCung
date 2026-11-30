@@ -2,7 +2,7 @@
 
 > **FOR ALL AI AGENTS:** Read this map and `CHECKPOINT.json` BEFORE opening raw `.java` files.
 > Use `StartLine-EndLine` targeted reads (`L<n>`) and run `python scripts/codebase_map.py --estimate <files>` before large reads.
-> **Generated:** 2026-11-30T19:09:21 | **Files:** 94 Java (33,024 LOC, ~405,959 raw tokens) + 30 SQL tables.
+> **Generated:** 2026-11-30T19:10:03 | **Files:** 94 Java (33,022 LOC, ~405,931 raw tokens) + 30 SQL tables.
 
 ## 1. Architectural Alerts (Auto-Detected)
 
@@ -56,7 +56,7 @@
 
 ### Package `src/entity/` (29 files)
 
-- **`src/entity/BangGiaoCa.java`** (`180 LOC`, sha:`20e4d3a3`, owner:`Shared Kernel`, status:`pending`)
+- **`src/entity/BangGiaoCa.java`** (`178 LOC`, sha:`2fe52282`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L26: BangGiaoCa()` | `L68: getMaGiaoCa()` | `L72: setMaGiaoCa(String maGiaoCa)` | `L76: getNhanVien()` | `L80: setNhanVien(NhanVien nhanVien)` | `L84: getCaLamViec()` | `L88: setCaLamViec(CaLamViec caLamViec)` | `L92: getTienDauCa()` | `L96: setTienDauCa(BigDecimal tienDauCa)` | `L100: getTienCuoiCaHeThong()` | `L104: setTienCuoiCaHeThong(BigDecimal tienCuoiCaHeThong)` | `L108: getTienCuoiCaThucTe()` (+22 more)
 - **`src/entity/BangPhanCong.java`** (`90 LOC`, sha:`0bed40fc`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L16: BangPhanCong()` | `L18: BangPhanCong(String maPhanCong, NhanVien nhanVien, CaLamViec caLamViec, LocalDate ngayLamViec, String trangThaiCa)` | `L22: BangPhanCong(String maPhanCong, NhanVien nhanVien, CaLamViec caLamViec, LocalDate ngayLamViec, String trangThaiCa, String ghiChu)` | `L31: getMaPhanCong()` | `L35: setMaPhanCong(String maPhanCong)` | `L39: getNhanVien()` | `L43: setNhanVien(NhanVien nhanVien)` | `L47: getCaLamViec()` | `L51: setCaLamViec(CaLamViec caLamViec)` | `L55: getNgayLamViec()` | `L59: setNgayLamViec(LocalDate ngayLamViec)` | `L63: getTrangThaiCa()` (+4 more)
@@ -82,7 +82,7 @@
   - Public API: `L10: DonViTinh()` | `L12: DonViTinh(String maDonVi, String tenDonVi)` | `L17: getMaDonVi()` | `L21: setMaDonVi(String maDonVi)` | `L25: getTenDonVi()` | `L29: setTenDonVi(String tenDonVi)` | `L34: toString()`
 - **`src/entity/GoiSpaPass.java`** (`87 LOC`, sha:`c02b1fc2`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L21: GoiSpaPass()` | `L26: GoiSpaPass(String maGoi, String tenGoi, int soBuoi, BigDecimal donGiaGoi, int thoiHanNgay, boolean trangThaiHoatDong)` | `L35: getMaGoi()` | `L39: setMaGoi(String maGoi)` | `L43: getTenGoi()` | `L47: setTenGoi(String tenGoi)` | `L51: getSoBuoi()` | `L55: setSoBuoi(int soBuoi)` | `L59: getDonGiaGoi()` | `L63: setDonGiaGoi(BigDecimal donGiaGoi)` | `L67: getThoiHanNgay()` | `L71: setThoiHanNgay(int thoiHanNgay)` (+3 more)
-- **`src/entity/HoaDon.java`** (`177 LOC`, sha:`6e388343`, owner:`Shared Kernel`, status:`pending`)
+- **`src/entity/HoaDon.java`** (`177 LOC`, sha:`5914c9e0`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L25: HoaDon()` | `L48: getMaHoaDon()` | `L52: setMaHoaDon(String maHoaDon)` | `L56: getKhachHang()` | `L60: setKhachHang(KhachHang khachHang)` | `L64: getNhanVien()` | `L68: setNhanVien(NhanVien nhanVien)` | `L72: getNgayLap()` | `L76: setNgayLap(LocalDateTime ngayLap)` | `L80: getThoiGianThanhToan()` | `L84: setThoiGianThanhToan(LocalDateTime thoiGianThanhToan)` | `L88: getGiamGia()` (+15 more)
 - **`src/entity/HoSoSucKhoe.java`** (`120 LOC`, sha:`f000c581`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L20: HoSoSucKhoe()` | `L37: getMaSucKhoe()` | `L41: setMaSucKhoe(String maSucKhoe)` | `L45: getThuCung()` | `L49: setThuCung(ThuCung thuCung)` | `L53: getNhanVienKiemTra()` | `L57: setNhanVienKiemTra(NhanVien nhanVienKiemTra)` | `L61: getCanNang()` | `L65: setCanNang(BigDecimal canNang)` | `L69: getNhietDo()` | `L73: setNhietDo(BigDecimal nhietDo)` | `L77: getTinhTrangVeRan()` (+8 more)

@@ -161,9 +161,7 @@ public class BangGiaoCa {
      * note lai: logic tinh toan chinh da chuyen ve GiaoCaBus, giu lai method nay de tuong thich nguoc an toan.
      */
     public void capNhatTienChenhLech() {
-        if (this.tienCuoiCaThucTe != null && this.tienCuoiCaHeThong != null) {
-            this.tienChenhLech = this.tienCuoiCaThucTe.subtract(this.tienCuoiCaHeThong);
-        }
+        // tienChenhLech is derived dynamically in getTienChenhLech()
     }
 
     @Override
@@ -174,7 +172,7 @@ public class BangGiaoCa {
                 ", caLamViec=" + (caLamViec != null ? caLamViec.getTenCa() : "null") +
                 ", tienDauCa=" + tienDauCa +
                 ", tienCuoiCaThucTe=" + tienCuoiCaThucTe +
-                ", tienChenhLech=" + tienChenhLech +
+                ", tienChenhLech=" + getTienChenhLech() +
                 '}';
     }
 }

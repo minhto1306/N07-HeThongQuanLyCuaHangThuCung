@@ -170,7 +170,7 @@ public class HoaDon {
                 ", nhanVien=" + (nhanVien != null ? nhanVien.getHoTen() : "null") +
                 ", ngayLap=" + ngayLap +
                 ", soDong=" + (dsChiTiet != null ? dsChiTiet.size() : 0) +
-                ", thanhTien=" + thanhTien +
+                ", thanhTien=" + getThanhTien() +
                 ", trangThai='" + trangThaiHoaDon + '\'' +
                 '}';
     }
