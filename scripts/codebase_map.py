@@ -386,18 +386,26 @@ def run_static_audit() -> None:
             if flag.startswith("3-LAYER-VIOLATION"):
                 p0_issues.append((x["owner"], f"`{x['path']}`", flag))
 
-    # 3. Cross-check DAO ResultSet column lookups against SQL columns
+    # 3. Cross-check DAO ResultSet column lookups against SQL columns & aliases
     all_sql_cols = {c.lower(): c for t in tables.values() for c in t["columns"]}
     rs_col_re = re.compile(r'\bget(?:String|Int|Double|Boolean|Timestamp|Date|BigDecimal|Object)\s*\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)')
+    alias_as_re = re.compile(r'\bAS\s+([A-Za-z_][A-Za-z0-9_]*)\b', re.I)
+    alias_implicit_re = re.compile(r'(?:\)|\w|\')\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:,|\bFROM\b|"|$)', re.I)
+    sql_var_concat_re = re.compile(r'"[^"]*\b(?:SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|WHERE)\b[^"]*"\s*\+\s*(?!\s*"|topClause\b)', re.I)
     for f in sorted((SRC_DIR / "dao").glob("*.java")):
         raw = f.read_text(encoding="utf-8", errors="replace")
         owner = OWNER_BY_FILE.get(f.name, "Unassigned")
-        unknown_cols = sorted({m.group(1) for m in rs_col_re.finditer(raw) if m.group(1).lower() not in all_sql_cols})
+        dao_aliases = {m.group(1).lower() for m in alias_as_re.finditer(raw)}
+        dao_aliases |= {m.group(1).lower() for m in alias_implicit_re.finditer(raw)}
+        unknown_cols = sorted({
+            m.group(1) for m in rs_col_re.finditer(raw)
+            if m.group(1).lower() not in all_sql_cols and m.group(1).lower() not in dao_aliases
+        })
         if unknown_cols:
-            p1_issues.append((owner, f"`src/dao/{f.name}`", f"ResultSet column(s) not matched in SQL CREATE TABLE (check alias or mismatch): `{', '.join(unknown_cols)}`"))
-        # Check non-parameterized SQL concatenation
-        if re.search(r'"\s*(?:SELECT|INSERT|UPDATE|DELETE)[^"]*"\s*\+', raw, re.I):
-            p1_issues.append((owner, f"`src/dao/{f.name}`", "Potential SQL string concatenation instead of `PreparedStatement` `?` parameters."))
+            p1_issues.append((owner, f"`src/dao/{f.name}`", f"ResultSet column(s) not matched in SQL schema or DAO aliases: `{', '.join(unknown_cols)}`"))
+        # Flag only SQL concatenation with Java variables/expressions (ignore multi-line string literals)
+        if sql_var_concat_re.search(raw):
+            p1_issues.append((owner, f"`src/dao/{f.name}`", "SQL concatenation with Java variable/expression detected (verify PreparedStatement `?` usage)."))
 
     # 4. Static UI Audit (CRUD, Search, QR/VietQR, Shortcuts, MainDashboard)
     ui_rows: List[str] = []

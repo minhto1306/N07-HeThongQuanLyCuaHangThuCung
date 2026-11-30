@@ -2,7 +2,7 @@
 
 > **FOR ALL AI AGENTS:** Read this map and `CHECKPOINT.json` BEFORE opening raw `.java` files.
 > Use `StartLine-EndLine` targeted reads (`L<n>`) and run `python scripts/codebase_map.py --estimate <files>` before large reads.
-> **Generated:** 2026-11-30T16:07:13 | **Files:** 94 Java (33,013 LOC, ~405,333 raw tokens) + 30 SQL tables.
+> **Generated:** 2026-11-30T18:26:29 | **Files:** 94 Java (33,013 LOC, ~405,333 raw tokens) + 30 SQL tables.
 
 ## 1. Architectural Alerts (Auto-Detected)
 
@@ -32,19 +32,19 @@
 | `HoSoSucKhoe` | 9 | `maSucKhoe` | maThuCung -> ThuCung; maNhanVienKiemTra -> NhanVien |
 | `DichVu` | 4 | `maDichVu` | - |
 | `LichHen` | 6 | `maLichHen` | maKhachHang -> KhachHang; maNhanVienTiepNhan -> NhanVien |
-| `ChiTietLichHen` | 5 | `maChiTietLichHen [NEEDS COMPOSITE PK]` | maLichHen -> LichHen; maThuCung -> ThuCung; maDichVu -> DichVu; maKtvChiDinh -> NhanVien |
+| `ChiTietLichHen` | 5 | `maLichHen, maThuCung, maDichVu` | maLichHen -> LichHen; maThuCung -> ThuCung; maDichVu -> DichVu; maKtvChiDinh -> NhanVien |
 | `DanhMucHang` | 3 | `maDanhMuc` | - |
-| `SanPham` | 7 | `maSanPham` | maDanhMuc -> DanhMucHang |
+| `SanPham` | 7 | `maSanPham, maHoaDon, maChiTiet` | maDanhMuc -> DanhMucHang |
 | `DonViTinh` | 2 | `maDonVi` | - |
 | `QuyDoiDonVi` | 6 | `maQuyDoi` | maSanPham -> SanPham; maDonVi -> DonViTinh |
 | `NhaCungCap` | 4 | `maNhaCungCap` | - |
 | `LoHang` | 9 | `soLo` | maSanPham -> SanPham; maNhaCungCap -> NhaCungCap |
 | `HoaDon` | 11 | `maHoaDon` | maKhachHang -> KhachHang; maNhanVien -> NhanVien |
-| `ChiTietHoaDon` | 8 | `maChiTiet [NEEDS COMPOSITE PK]` | maHoaDon -> HoaDon; maSanPham -> SanPham; maDichVu -> DichVu |
-| `ChiTietXuatLo` | 5 | `maChiTietXuatLo [NEEDS COMPOSITE PK]` | maChiTiet -> ChiTietHoaDon; soLo -> LoHang; maQuyDoi -> QuyDoiDonVi |
-| `ChiTietDichVu` | 6 | `maChiTietDichVu [NEEDS COMPOSITE PK]` | maChiTiet -> ChiTietHoaDon; maDichVu -> DichVu; maThuCung -> ThuCung; maKtvThucHien -> NhanVien |
+| `ChiTietHoaDon` | 8 | `maHoaDon, maChiTiet` | maHoaDon -> HoaDon; maSanPham -> SanPham; maDichVu -> DichVu |
+| `ChiTietXuatLo` | 4 | `maChiTiet, soLo` | maChiTiet -> ChiTietHoaDon; soLo -> LoHang; maQuyDoi -> QuyDoiDonVi |
+| `ChiTietDichVu` | 5 | `maChiTiet, maDichVu` | maChiTiet -> ChiTietHoaDon; maDichVu -> DichVu; maThuCung -> ThuCung; maKtvThucHien -> NhanVien |
 | `PhieuDoiTra` | 13 | `maPhieuDoiTra` | maHoaDonGoc -> HoaDon; maNhanVienTiepNhan -> NhanVien |
-| `ChiTietDoiTra` | 10 | `maChiTietDoiTra [NEEDS COMPOSITE PK]` | maPhieuDoiTra -> PhieuDoiTra; maSanPham -> SanPham; soLo -> LoHang |
+| `ChiTietDoiTra` | 10 | `maPhieuDoiTra, maSanPham` | maPhieuDoiTra -> PhieuDoiTra; maSanPham -> SanPham; soLo -> LoHang |
 | `PhongLuuTru` | 15 | `maPhong` | - |
 | `TheSpaPass` | 11 | `maThe` | maHoaDonKichHoat -> HoaDon |
 | `LichSuSuDungSpaPass` | 6 | `maSuDung` | maThe -> TheSpaPass; maHoaDon -> HoaDon; maNhanVien -> NhanVien |

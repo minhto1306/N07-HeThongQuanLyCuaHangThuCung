@@ -310,11 +310,12 @@ GO
 IF OBJECT_ID(N'dbo.ChiTietLichHen', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietLichHen (
-        maChiTietLichHen NVARCHAR(20) PRIMARY KEY,
+        maChiTietLichHen NVARCHAR(20) NOT NULL UNIQUE,
         maLichHen NVARCHAR(20) NOT NULL,
         maThuCung NVARCHAR(20) NOT NULL,
         maDichVu NVARCHAR(20) NOT NULL,
         maKtvChiDinh NVARCHAR(20),
+        CONSTRAINT PK_ChiTietLichHen PRIMARY KEY (maLichHen, maThuCung, maDichVu),
         CONSTRAINT FK_CTLichHen_LichHen FOREIGN KEY (maLichHen) REFERENCES LichHen(maLichHen),
         CONSTRAINT FK_CTLichHen_ThuCung FOREIGN KEY (maThuCung) REFERENCES ThuCung(maThuCung),
         CONSTRAINT FK_CTLichHen_DichVu FOREIGN KEY (maDichVu) REFERENCES DichVu(maDichVu),
@@ -468,7 +469,7 @@ GO
 IF OBJECT_ID(N'dbo.ChiTietHoaDon', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietHoaDon (
-        maChiTiet NVARCHAR(50) PRIMARY KEY,
+        maChiTiet NVARCHAR(50) NOT NULL UNIQUE,
         maHoaDon NVARCHAR(20) NOT NULL,
         loaiChiTiet NVARCHAR(20) NOT NULL,
         maSanPham NVARCHAR(20) NULL,
@@ -476,6 +477,7 @@ BEGIN
         soLuong INT NOT NULL CHECK (soLuong > 0),
         donGiaLucBan DECIMAL(18,2) NOT NULL CHECK (donGiaLucBan >= 0),
         thanhTien DECIMAL(18,2) NOT NULL CHECK (thanhTien >= 0),
+        CONSTRAINT PK_ChiTietHoaDon PRIMARY KEY (maHoaDon, maChiTiet),
         CONSTRAINT FK_CTHD_HoaDon FOREIGN KEY (maHoaDon) REFERENCES HoaDon(maHoaDon) ON DELETE CASCADE,
         CONSTRAINT FK_CTHD_SanPham FOREIGN KEY (maSanPham) REFERENCES SanPham(maSanPham),
         CONSTRAINT FK_CTHD_DichVu FOREIGN KEY (maDichVu) REFERENCES DichVu(maDichVu)
@@ -487,11 +489,11 @@ GO
 IF OBJECT_ID(N'dbo.ChiTietXuatLo', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietXuatLo (
-        maChiTietXuatLo INT IDENTITY(1,1) PRIMARY KEY,
         maChiTiet NVARCHAR(50) NOT NULL,
         soLo NVARCHAR(50) NOT NULL,
         maQuyDoi NVARCHAR(20) NULL,
         soLuongXuatCoSo INT NOT NULL CHECK (soLuongXuatCoSo > 0),
+        CONSTRAINT PK_ChiTietXuatLo PRIMARY KEY (maChiTiet, soLo),
         CONSTRAINT FK_CTXuatLo_CTHD FOREIGN KEY (maChiTiet) REFERENCES ChiTietHoaDon(maChiTiet) ON DELETE CASCADE,
         CONSTRAINT FK_CTXuatLo_LoHang FOREIGN KEY (soLo) REFERENCES LoHang(soLo),
         CONSTRAINT FK_CTXuatLo_QuyDoi FOREIGN KEY (maQuyDoi) REFERENCES QuyDoiDonVi(maQuyDoi)
@@ -503,12 +505,12 @@ GO
 IF OBJECT_ID(N'dbo.ChiTietDichVu', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietDichVu (
-        maChiTietDichVu INT IDENTITY(1,1) PRIMARY KEY,
         maChiTiet NVARCHAR(50) NOT NULL,
         maDichVu NVARCHAR(20) NOT NULL,
         maThuCung NVARCHAR(20),
         maKtvThucHien NVARCHAR(20),
         tienHoaHong DECIMAL(18,2) DEFAULT 0 CHECK (tienHoaHong >= 0),
+        CONSTRAINT PK_ChiTietDichVu PRIMARY KEY (maChiTiet, maDichVu),
         CONSTRAINT FK_CTDV_CTHD FOREIGN KEY (maChiTiet) REFERENCES ChiTietHoaDon(maChiTiet) ON DELETE CASCADE,
         CONSTRAINT FK_CTDV_DichVu FOREIGN KEY (maDichVu) REFERENCES DichVu(maDichVu),
         CONSTRAINT FK_CTDV_ThuCung FOREIGN KEY (maThuCung) REFERENCES ThuCung(maThuCung),
@@ -547,7 +549,7 @@ GO
 IF OBJECT_ID(N'dbo.ChiTietDoiTra', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietDoiTra (
-        maChiTietDoiTra NVARCHAR(50) PRIMARY KEY,
+        maChiTietDoiTra NVARCHAR(50) NULL,
         maPhieuDoiTra NVARCHAR(20) NOT NULL,
         maSanPham NVARCHAR(20) NOT NULL,
         soLuongDoiTra INT NOT NULL DEFAULT 1 CHECK (soLuongDoiTra > 0),
@@ -557,6 +559,7 @@ BEGIN
         soLuong INT NULL,
         donGiaHoan DECIMAL(18,2) NULL,
         lyDoChiTiet NVARCHAR(255),
+        CONSTRAINT PK_ChiTietDoiTra PRIMARY KEY (maPhieuDoiTra, maSanPham),
         CONSTRAINT FK_CTDoiTra_Phieu FOREIGN KEY (maPhieuDoiTra) REFERENCES PhieuDoiTra(maPhieuDoiTra) ON DELETE CASCADE,
         CONSTRAINT FK_CTDoiTra_SanPham FOREIGN KEY (maSanPham) REFERENCES SanPham(maSanPham),
         CONSTRAINT FK_CTDoiTra_LoHang FOREIGN KEY (soLo) REFERENCES LoHang(soLo)
