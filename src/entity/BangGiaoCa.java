@@ -13,7 +13,6 @@ public class BangGiaoCa {
     private BigDecimal tienDauCa;
     private BigDecimal tienCuoiCaHeThong;
     private BigDecimal tienCuoiCaThucTe;
-    private BigDecimal tienChenhLech;
     private BigDecimal tienThuTienMat;
     private BigDecimal tienChuyenKhoan;
     private BigDecimal tienHoanTra;
@@ -28,7 +27,6 @@ public class BangGiaoCa {
         this.tienDauCa = BigDecimal.ZERO;
         this.tienCuoiCaHeThong = BigDecimal.ZERO;
         this.tienCuoiCaThucTe = BigDecimal.ZERO;
-        this.tienChenhLech = BigDecimal.ZERO;
         this.tienThuTienMat = BigDecimal.ZERO;
         this.tienChuyenKhoan = BigDecimal.ZERO;
         this.tienHoanTra = BigDecimal.ZERO;
@@ -44,7 +42,6 @@ public class BangGiaoCa {
         this.tienDauCa = tienDauCa != null ? tienDauCa : BigDecimal.ZERO;
         this.tienCuoiCaHeThong = tienCuoiCaHeThong != null ? tienCuoiCaHeThong : BigDecimal.ZERO;
         this.tienCuoiCaThucTe = tienCuoiCaThucTe != null ? tienCuoiCaThucTe : BigDecimal.ZERO;
-        this.tienChenhLech = tienChenhLech != null ? tienChenhLech : BigDecimal.ZERO;
         this.lyDoChenhLech = lyDoChenhLech;
         this.gioKetThucThucTe = gioKetThucThucTe;
         this.tienThuTienMat = BigDecimal.ZERO;
@@ -116,12 +113,11 @@ public class BangGiaoCa {
         this.tienCuoiCaThucTe = tienCuoiCaThucTe;
     }
 
+    /** Derived attribute: calculated as tienCuoiCaThucTe - tienCuoiCaHeThong (not stored as a field). */
     public BigDecimal getTienChenhLech() {
-        return tienChenhLech;
-    }
-
-    public void setTienChenhLech(BigDecimal tienChenhLech) {
-        this.tienChenhLech = tienChenhLech;
+        BigDecimal thucTe = tienCuoiCaThucTe != null ? tienCuoiCaThucTe : BigDecimal.ZERO;
+        BigDecimal heThong = tienCuoiCaHeThong != null ? tienCuoiCaHeThong : BigDecimal.ZERO;
+        return thucTe.subtract(heThong);
     }
 
     public BigDecimal getTienThuTienMat() { return tienThuTienMat; }

@@ -196,6 +196,10 @@ public class KhoLoHangPanel extends JPanel {
         setBorder(new EmptyBorder(14, 16, 14, 16));
         setBackground(ThemeColors.BACKGROUND);
 
+        // [UI SUB-TAB INDEX] 3 Tab con trong Quan ly Kho & Lo hang:
+        //   Tab 0: San pham & Don vi tinh Quy doi     -> taoTabSanPhamDonVi()
+        //   Tab 1: Quan ly Lo hang & Han su dung (FEFO)-> taoTabLoHangFEFO()
+        //   Tab 2: Diem Tai Dat Hang (ROP) & Nhap kho  -> taoTabDiemDatHangROP()
         tabbedPane = new JTabbedPane();
         tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 13));
 

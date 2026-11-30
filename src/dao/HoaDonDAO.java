@@ -278,9 +278,6 @@ public class HoaDonDAO {
             if (ct.getDonGiaLucBan() == null) {
                 ct.setDonGiaLucBan(BigDecimal.ZERO);
             }
-            if (ct.getThanhTien() == null) {
-                ct.setThanhTien(ct.getDonGiaLucBan().multiply(BigDecimal.valueOf(ct.getSoLuong())));
-            }
             if (ct.getDonGiaLucBan().compareTo(BigDecimal.ZERO) < 0
                     || ct.getThanhTien().compareTo(BigDecimal.ZERO) < 0) {
                 throw new IllegalArgumentException("Dòng hóa đơn " + (i + 1)
@@ -952,7 +949,6 @@ public class HoaDonDAO {
         hd.setGiamGia(rs.getBigDecimal("giamGia"));
         hd.setTienDoiDiem(getBigDecimalNeuCo(rs, "tienDoiDiem"));
         hd.setTienBuTruDoiTra(getBigDecimalNeuCo(rs, "tienBuTruDoiTra"));
-        hd.setThanhTien(rs.getBigDecimal("thanhTien"));
         hd.setPhuongThucThanhToan(rs.getString("phuongThucThanhToan"));
         hd.setTrangThaiHoaDon(rs.getString("trangThaiHoaDon"));
 

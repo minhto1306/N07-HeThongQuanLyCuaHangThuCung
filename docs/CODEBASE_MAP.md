@@ -2,18 +2,18 @@
 
 > **FOR ALL AI AGENTS:** Read this map and `CHECKPOINT.json` BEFORE opening raw `.java` files.
 > Use `StartLine-EndLine` targeted reads (`L<n>`) and run `python scripts/codebase_map.py --estimate <files>` before large reads.
-> **Generated:** 2026-11-30T18:45:42 | **Files:** 94 Java (33,046 LOC, ~405,949 raw tokens) + 30 SQL tables.
+> **Generated:** 2026-11-30T19:09:21 | **Files:** 94 Java (33,024 LOC, ~405,959 raw tokens) + 30 SQL tables.
 
 ## 1. Architectural Alerts (Auto-Detected)
 
-- `src/dao/HoaDonDAO.java` (Minh To): LARGE-FILE (972 LOC - read by line range only)
+- `src/dao/HoaDonDAO.java` (Minh To): LARGE-FILE (968 LOC - read by line range only)
 - `src/gui/BanGiaoCaPanel.java` (Le Anh Minh): LARGE-FILE (1211 LOC - read by line range only)
-- `src/gui/BanHangPOSPanel.java` (Minh To): LARGE-FILE (4445 LOC - read by line range only)
+- `src/gui/BanHangPOSPanel.java` (Minh To): LARGE-FILE (4444 LOC - read by line range only)
 - `src/gui/DoiTraHangPanel.java` (Minh To): LARGE-FILE (1060 LOC - read by line range only)
-- `src/gui/KhoLoHangPanel.java` (TDat): LARGE-FILE (987 LOC - read by line range only)
+- `src/gui/KhoLoHangPanel.java` (TDat): LARGE-FILE (991 LOC - read by line range only)
 - `src/gui/LichPhanCaPanel.java` (Le Anh Minh): LARGE-FILE (1083 LOC - read by line range only)
 - `src/gui/PetHotelPanel.java` (Hong Ngoc): LARGE-FILE (1047 LOC - read by line range only)
-- `src/gui/ThuCungDichVuPanel.java` (Hong Ngoc): LARGE-FILE (886 LOC - read by line range only)
+- `src/gui/ThuCungDichVuPanel.java` (Hong Ngoc): LARGE-FILE (892 LOC - read by line range only)
 - `src/gui/TongQuanPanel.java` (Le Anh Minh): LARGE-FILE (1042 LOC - read by line range only)
 - `src/utils/IconHelper.java` (Shared Kernel): LARGE-FILE (854 LOC - read by line range only)
 
@@ -56,8 +56,8 @@
 
 ### Package `src/entity/` (29 files)
 
-- **`src/entity/BangGiaoCa.java`** (`184 LOC`, sha:`bf47f5f9`, owner:`Shared Kernel`, status:`pending`)
-  - Public API: `L27: BangGiaoCa()` | `L71: getMaGiaoCa()` | `L75: setMaGiaoCa(String maGiaoCa)` | `L79: getNhanVien()` | `L83: setNhanVien(NhanVien nhanVien)` | `L87: getCaLamViec()` | `L91: setCaLamViec(CaLamViec caLamViec)` | `L95: getTienDauCa()` | `L99: setTienDauCa(BigDecimal tienDauCa)` | `L103: getTienCuoiCaHeThong()` | `L107: setTienCuoiCaHeThong(BigDecimal tienCuoiCaHeThong)` | `L111: getTienCuoiCaThucTe()` (+23 more)
+- **`src/entity/BangGiaoCa.java`** (`180 LOC`, sha:`20e4d3a3`, owner:`Shared Kernel`, status:`pending`)
+  - Public API: `L26: BangGiaoCa()` | `L68: getMaGiaoCa()` | `L72: setMaGiaoCa(String maGiaoCa)` | `L76: getNhanVien()` | `L80: setNhanVien(NhanVien nhanVien)` | `L84: getCaLamViec()` | `L88: setCaLamViec(CaLamViec caLamViec)` | `L92: getTienDauCa()` | `L96: setTienDauCa(BigDecimal tienDauCa)` | `L100: getTienCuoiCaHeThong()` | `L104: setTienCuoiCaHeThong(BigDecimal tienCuoiCaHeThong)` | `L108: getTienCuoiCaThucTe()` (+22 more)
 - **`src/entity/BangPhanCong.java`** (`90 LOC`, sha:`0bed40fc`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L16: BangPhanCong()` | `L18: BangPhanCong(String maPhanCong, NhanVien nhanVien, CaLamViec caLamViec, LocalDate ngayLamViec, String trangThaiCa)` | `L22: BangPhanCong(String maPhanCong, NhanVien nhanVien, CaLamViec caLamViec, LocalDate ngayLamViec, String trangThaiCa, String ghiChu)` | `L31: getMaPhanCong()` | `L35: setMaPhanCong(String maPhanCong)` | `L39: getNhanVien()` | `L43: setNhanVien(NhanVien nhanVien)` | `L47: getCaLamViec()` | `L51: setCaLamViec(CaLamViec caLamViec)` | `L55: getNgayLamViec()` | `L59: setNgayLamViec(LocalDate ngayLamViec)` | `L63: getTrangThaiCa()` (+4 more)
 - **`src/entity/CaLamViec.java`** (`64 LOC`, sha:`fce9f628`, owner:`Shared Kernel`, status:`pending`)
@@ -66,8 +66,8 @@
   - Public API: `L15: ChiTietDichVu()` | `L31: getDichVu()` | `L36: setDichVu(DichVu dichVu)` | `L41: getThuCung()` | `L45: setThuCung(ThuCung thuCung)` | `L49: getKtvThucHien()` | `L53: setKtvThucHien(NhanVien ktvThucHien)` | `L57: getTienHoaHong()` | `L61: setTienHoaHong(BigDecimal tienHoaHong)` | `L68: getTenKhoanMuc()` | `L76: getLoaiChiTiet()` | `L81: toString()`
 - **`src/entity/ChiTietDoiTra.java`** (`112 LOC`, sha:`64512da7`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L21: ChiTietDoiTra()` | `L26: ChiTietDoiTra(String maChiTietDoiTra, PhieuDoiTra phieuDoiTra, SanPham sanPham, int soLuongDoiTra, BigDecimal tienHoanLai)` | `L34: getMaChiTietDoiTra()` | `L38: setMaChiTietDoiTra(String maChiTietDoiTra)` | `L42: getPhieuDoiTra()` | `L46: setPhieuDoiTra(PhieuDoiTra phieuDoiTra)` | `L50: getSanPham()` | `L54: setSanPham(SanPham sanPham)` | `L58: getSoLuongDoiTra()` | `L62: setSoLuongDoiTra(int soLuongDoiTra)` | `L66: getTienHoanLai()` | `L70: setTienHoanLai(BigDecimal tienHoanLai)` (+11 more)
-- **`src/entity/ChiTietHoaDon.java`** (`121 LOC`, sha:`04348419`, owner:`Shared Kernel`, status:`pending`)
-  - Public API: `L27: ChiTietHoaDon()` | `L33: ChiTietHoaDon(String maChiTiet, HoaDon hoaDon, int soLuong, BigDecimal donGiaLucBan)` | `L41: getMaChiTiet()` | `L45: setMaChiTiet(String maChiTiet)` | `L49: getHoaDon()` | `L53: setHoaDon(HoaDon hoaDon)` | `L57: getSoLuong()` | `L61: setSoLuong(int soLuong)` | `L65: getDonGiaLucBan()` | `L69: setDonGiaLucBan(BigDecimal donGiaLucBan)` | `L73: getThanhTien()` | `L81: setThanhTien(BigDecimal thanhTien)` (+6 more)
+- **`src/entity/ChiTietHoaDon.java`** (`112 LOC`, sha:`161faedd`, owner:`Shared Kernel`, status:`pending`)
+  - Public API: `L26: ChiTietHoaDon()` | `L31: ChiTietHoaDon(String maChiTiet, HoaDon hoaDon, int soLuong, BigDecimal donGiaLucBan)` | `L38: getMaChiTiet()` | `L42: setMaChiTiet(String maChiTiet)` | `L46: getHoaDon()` | `L50: setHoaDon(HoaDon hoaDon)` | `L54: getSoLuong()` | `L58: setSoLuong(int soLuong)` | `L62: getDonGiaLucBan()` | `L66: setDonGiaLucBan(BigDecimal donGiaLucBan)` | `L71: getThanhTien()` | `L76: getSanPham()` (+5 more)
 - **`src/entity/ChiTietLichHen.java`** (`72 LOC`, sha:`658d8da4`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L13: ChiTietLichHen()` | `L15: ChiTietLichHen(String maChiTietLichHen, LichHen lichHen, ThuCung thuCung, DichVu dichVu, NhanVien ktvChiDinh)` | `L23: getMaChiTietLichHen()` | `L27: setMaChiTietLichHen(String maChiTietLichHen)` | `L31: getLichHen()` | `L35: setLichHen(LichHen lichHen)` | `L39: getThuCung()` | `L43: setThuCung(ThuCung thuCung)` | `L47: getDichVu()` | `L51: setDichVu(DichVu dichVu)` | `L55: getKtvChiDinh()` | `L59: setKtvChiDinh(NhanVien ktvChiDinh)` (+1 more)
 - **`src/entity/ChiTietXuatLo.java`** (`100 LOC`, sha:`90cbf55a`, owner:`Shared Kernel`, status:`pending`)
@@ -82,8 +82,8 @@
   - Public API: `L10: DonViTinh()` | `L12: DonViTinh(String maDonVi, String tenDonVi)` | `L17: getMaDonVi()` | `L21: setMaDonVi(String maDonVi)` | `L25: getTenDonVi()` | `L29: setTenDonVi(String tenDonVi)` | `L34: toString()`
 - **`src/entity/GoiSpaPass.java`** (`87 LOC`, sha:`c02b1fc2`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L21: GoiSpaPass()` | `L26: GoiSpaPass(String maGoi, String tenGoi, int soBuoi, BigDecimal donGiaGoi, int thoiHanNgay, boolean trangThaiHoatDong)` | `L35: getMaGoi()` | `L39: setMaGoi(String maGoi)` | `L43: getTenGoi()` | `L47: setTenGoi(String tenGoi)` | `L51: getSoBuoi()` | `L55: setSoBuoi(int soBuoi)` | `L59: getDonGiaGoi()` | `L63: setDonGiaGoi(BigDecimal donGiaGoi)` | `L67: getThoiHanNgay()` | `L71: setThoiHanNgay(int thoiHanNgay)` (+3 more)
-- **`src/entity/HoaDon.java`** (`173 LOC`, sha:`83755a69`, owner:`Shared Kernel`, status:`pending`)
-  - Public API: `L26: HoaDon()` | `L51: getMaHoaDon()` | `L55: setMaHoaDon(String maHoaDon)` | `L59: getKhachHang()` | `L63: setKhachHang(KhachHang khachHang)` | `L67: getNhanVien()` | `L71: setNhanVien(NhanVien nhanVien)` | `L75: getNgayLap()` | `L79: setNgayLap(LocalDateTime ngayLap)` | `L83: getThoiGianThanhToan()` | `L87: setThoiGianThanhToan(LocalDateTime thoiGianThanhToan)` | `L91: getGiamGia()` (+16 more)
+- **`src/entity/HoaDon.java`** (`177 LOC`, sha:`6e388343`, owner:`Shared Kernel`, status:`pending`)
+  - Public API: `L25: HoaDon()` | `L48: getMaHoaDon()` | `L52: setMaHoaDon(String maHoaDon)` | `L56: getKhachHang()` | `L60: setKhachHang(KhachHang khachHang)` | `L64: getNhanVien()` | `L68: setNhanVien(NhanVien nhanVien)` | `L72: getNgayLap()` | `L76: setNgayLap(LocalDateTime ngayLap)` | `L80: getThoiGianThanhToan()` | `L84: setThoiGianThanhToan(LocalDateTime thoiGianThanhToan)` | `L88: getGiamGia()` (+15 more)
 - **`src/entity/HoSoSucKhoe.java`** (`120 LOC`, sha:`f000c581`, owner:`Shared Kernel`, status:`pending`)
   - Public API: `L20: HoSoSucKhoe()` | `L37: getMaSucKhoe()` | `L41: setMaSucKhoe(String maSucKhoe)` | `L45: getThuCung()` | `L49: setThuCung(ThuCung thuCung)` | `L53: getNhanVienKiemTra()` | `L57: setNhanVienKiemTra(NhanVien nhanVienKiemTra)` | `L61: getCanNang()` | `L65: setCanNang(BigDecimal canNang)` | `L69: getNhietDo()` | `L73: setNhietDo(BigDecimal nhietDo)` | `L77: getTinhTrangVeRan()` (+8 more)
 - **`src/entity/HoSoThuCung.java`** (`87 LOC`, sha:`883f4e31`, owner:`Shared Kernel`, status:`pending`)
@@ -129,9 +129,9 @@
 - **`src/dao/GoiSpaPassDAO.java`** (`67 LOC`, sha:`96487dd2`, owner:`Hong Ngoc`, status:`pending`)
   - Imports: `entity.GoiSpaPass, utils.DBConnection`
   - Public API: `L20: getAllGoiSpaPass()` | `L42: findByMaGoi(String maGoi)`
-- **`src/dao/HoaDonDAO.java`** (`972 LOC`, sha:`250140fb`, owner:`Minh To`, status:`pending` | **FLAGS:** LARGE-FILE (972 LOC - read by line range only))
+- **`src/dao/HoaDonDAO.java`** (`968 LOC`, sha:`55a868ec`, owner:`Minh To`, status:`pending` | **FLAGS:** LARGE-FILE (968 LOC - read by line range only))
   - Imports: `entity.*, utils.DBConnection`
-  - Public API: `L30: thanhToanHoaDon(HoaDon hoaDon)` | `L35: thanhToanHoaDonKemDoiTra(HoaDon hoaDon, PhieuDoiTra phieuDoiTra)` | `L137: hoaDonGocCoThanhVien(String maHoaDon)` | `L419: getAllHoaDon()` | `L480: findById(String maHoaDon)` | `L504: getChiTietByHoaDon(String maHoaDon)` | `L635: luuPhieuDoiTra(PhieuDoiTra pdt, String sdtKhachHang, int diemKhauTru)` | `L681: luuPhieuDoiTra(PhieuDoiTra pdt)` | `L875: huyHoaDon(String maHoaDon)`
+  - Public API: `L30: thanhToanHoaDon(HoaDon hoaDon)` | `L35: thanhToanHoaDonKemDoiTra(HoaDon hoaDon, PhieuDoiTra phieuDoiTra)` | `L137: hoaDonGocCoThanhVien(String maHoaDon)` | `L416: getAllHoaDon()` | `L477: findById(String maHoaDon)` | `L501: getChiTietByHoaDon(String maHoaDon)` | `L632: luuPhieuDoiTra(PhieuDoiTra pdt, String sdtKhachHang, int diemKhauTru)` | `L678: luuPhieuDoiTra(PhieuDoiTra pdt)` | `L872: huyHoaDon(String maHoaDon)`
 - **`src/dao/KhachHangDAO.java`** (`165 LOC`, sha:`440df226`, owner:`Minh To`, status:`pending`)
   - Imports: `entity.KhachHang, utils.DBConnection`
   - Public API: `L29: getAllKhachHang()` | `L50: findBySoDienThoai(String soDienThoai)` | `L72: findByMaKhachHang(String maKhachHang)` | `L94: insert(KhachHang kh)` | `L120: update(KhachHang kh)` | `L146: delete(String maKhachHang)` | `L156: capNhatDiemTichLuy(String maKhachHang, int diemThayDoi)`
@@ -168,7 +168,7 @@
 
 ### Package `src/bus/` (13 files)
 
-- **`src/bus/BanHangBus.java`** (`773 LOC`, sha:`6dbbd798`, owner:`Minh To`, status:`pending`)
+- **`src/bus/BanHangBus.java`** (`751 LOC`, sha:`0af27f66`, owner:`Minh To`, status:`pending`)
   - Imports: `dao.HoaDonDAO, dao.KhachHangDAO, dao.LoHangDAO, entity.ChiTietDichVu, entity.ChiTietHoaDon, entity.ChiTietXuatLo, entity.DichVu, entity.HoaDon, entity.KhachHang, entity.LoHang` ...
   - Public API: `L36: getCachedKhachHang()` | `L59: dongBoKhachHangTuDatabase()` | `L63: dongBoKhachHangTuDatabase(boolean force)` | `L75: BanHangBus()` | `L88: khoiTaoHoaDonMoi(String maHoaDon, NhanVien nhanVien)` | `L102: getHoaDonHienTai()` | `L123: CatalogItem()` | `L132: layDanhSachMatHangCatalog()` | `L177: layTatCaHoaDon()` | `L189: luuHoaDonPOS(HoaDon hd)` | `L201: luuPhieuDoiTra(PhieuDoiTra pdt)` | `L211: luuHoaDonKemDoiTra(HoaDon hd, PhieuDoiTra pdt)` (+22 more)
 - **`src/bus/DangNhapBus.java`** (`246 LOC`, sha:`fe461599`, owner:`Le Anh Minh`, status:`pending`)
@@ -177,7 +177,7 @@
 - **`src/bus/DoiTraBus.java`** (`124 LOC`, sha:`c868b2e0`, owner:`Minh To`, status:`pending`)
   - Imports: `dao.HoaDonDAO, entity.PhieuDoiTra`
   - Public API: `L19: DoiTraBus()` | `L26: layMapSoLuongDaTra(String maHoaDon)` | `L36: luuPhieuDoiTra(PhieuDoiTra pdt, String sdtKhachHang, int diemKhauTru)` | `L100: luuPhieuDoiTra(PhieuDoiTra pdt)` | `L104: hoaDonGocCoThanhVien(String maHoaDon)`
-- **`src/bus/GiaoCaBus.java`** (`283 LOC`, sha:`cde5a85f`, owner:`Le Anh Minh`, status:`pending`)
+- **`src/bus/GiaoCaBus.java`** (`279 LOC`, sha:`335344e4`, owner:`Le Anh Minh`, status:`pending`)
   - Imports: `dao.BangGiaoCaDAO, entity.BangGiaoCa, entity.CaLamViec, entity.NhanVien`
   - Public API: `L24: GiaoCaBus()` | `L31: layCaBanGiaoGanNhat()` | `L43: tinhDoanhThuTienMatTuThoiDiem(LocalDateTime mocThoiGian)` | `L55: tinhDoanhThuChuyenKhoanTuThoiDiem(LocalDateTime mocThoiGian)` | `L67: tinhTongTienHoanTraTuThoiDiem(LocalDateTime mocThoiGian)` | `L81: tinhHoanTraTrongCa(LocalDateTime batDau, LocalDateTime ketThuc, String maNhanVien)` | `L88: layToanBoLichSuGiaoCa()` | `L100: phatSinhMaGiaoCa()` | `L111: luuBangGiaoCa(BangGiaoCa bgc)` | `L148: timMaCaDaGiao(String maNhanVien, String maCa, java.time.LocalDate ngay)` | `L156: timGiaoCaTrongNgay(String maNV, LocalDate ngay, String maCa)` | `L168: layDanhSachCaChoDuyet()` (+6 more)
 - **`src/bus/KhachHangBus.java`** (`50 LOC`, sha:`b05ba299`, owner:`Minh To`, status:`pending`)
@@ -212,11 +212,13 @@
 - **`src/gui/BanGiaoCaPanel.java`** (`1211 LOC`, sha:`c3cdc740`, owner:`Le Anh Minh`, status:`pending` | **FLAGS:** LARGE-FILE (1211 LOC - read by line range only))
   - Imports: `bus.DangNhapBus, bus.GiaoCaBus, bus.PhanCaBus, entity.BangGiaoCa, entity.CaLamViec, entity.NhanVien, entity.TaiKhoan, utils.IconHelper, utils.ThemeColors, utils.UserSession`
   - Public API: `L71: BanGiaoCaPanel()` | `L373: isCellEditable(int row, int col)` | `L409: getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column)` | `L465: lamMoiDuLieuCaHienTai()` | `L634: dongBoLichSuGiaoCaTuDatabase()` | `L678: thucHienGiaoCa()`
-- **`src/gui/BanHangPOSPanel.java`** (`4445 LOC`, sha:`92a12cf2`, owner:`Minh To`, status:`pending` | **FLAGS:** LARGE-FILE (4445 LOC - read by line range only))
+- **`src/gui/BanHangPOSPanel.java`** (`4444 LOC`, sha:`4f03a63a`, owner:`Minh To`, status:`pending` | **FLAGS:** LARGE-FILE (4444 LOC - read by line range only))
   - Imports: `bus.BanHangBus, bus.SpaPassBus, entity.DoiTraTransferData, entity.KhachHang, entity.TheSpaPass, utils.IconHelper, utils.ThemeColors, utils.UserSession`
+  - Sub-Tabs: `L847: 📦 Hàng Hóa Bán Lẻ` | `L848: ✂️ Dịch Vụ Spa & Chăm Sóc`
   - Public API: `L137: dongBoLichSuHoaDonTuDatabase()` | `L215: layDanhSachHoaDonDaThanhToan()` | `L220: laHoaDonHomNay(HoaDonDaThanhToan hd)` | `L227: coSanPhamBanLe(HoaDonDaThanhToan hd)` | `L238: coDichVuSpa(HoaDonDaThanhToan hd)` | `L249: laHoaDonHopLe(HoaDonDaThanhToan hd)` | `L259: tinhTongDoanhThuHomNay()` | `L270: demTongSoHoaDonHomNay()` | `L280: demSoDonBanLeHomNay()` | `L292: demSoDonDichVuHomNay()` | `L311: tinhDoanhThuDichVuSpaHomNay()` | `L327: tinhDoanhThuHangHoaHomNay()` (+62 more)
-- **`src/gui/BaoCaoThongKeDialog.java`** (`342 LOC`, sha:`6f127207`, owner:`Le Anh Minh`, status:`pending`)
+- **`src/gui/BaoCaoThongKeDialog.java`** (`350 LOC`, sha:`37891ba1`, owner:`Le Anh Minh`, status:`pending`)
   - Imports: `bus.ThongKeBus, utils.IconHelper, utils.ThemeColors, utils.UserSession`
+  - Sub-Tabs: `L122: Doanh thu & Lợi nhuận` | `L123: Top Bán chạy` | `L124: Hiệu suất KTV & Nhân sự` | `L125: Khách VIP & Điểm` | `L126: Pet Hotel & Đổi trả` | `L127: Cảnh báo FEFO` | `L128: Xuất - Nhập - Tồn` | `L130: Không có quyền`
   - Public API: `L42: BaoCaoThongKeDialog(Frame parent, int defaultTabIndex)` | `L48: moHopThoaiBaoCao(Component parentComp, int tabIndex)`
 - **`src/gui/BarChartPanel.java`** (`296 LOC`, sha:`32cd10b2`, owner:`Le Anh Minh`, status:`pending`)
   - Imports: `bus.ThongKeBus, utils.IconHelper, utils.ThemeColors`
@@ -239,9 +241,10 @@
 - **`src/gui/HoaDonPreviewDialog.java`** (`490 LOC`, sha:`478b56fb`, owner:`Minh To`, status:`pending`)
   - Imports: `utils.IconHelper, utils.ThemeColors`
   - Public API: `L144: isCellEditable(int r, int c)`
-- **`src/gui/KhoLoHangPanel.java`** (`987 LOC`, sha:`226b3bc4`, owner:`TDat`, status:`pending` | **FLAGS:** LARGE-FILE (987 LOC - read by line range only))
+- **`src/gui/KhoLoHangPanel.java`** (`991 LOC`, sha:`6a122167`, owner:`TDat`, status:`pending` | **FLAGS:** LARGE-FILE (991 LOC - read by line range only))
   - Imports: `utils.IconHelper, utils.ThemeColors, utils.UserSession`
-  - Public API: `L49: LoHangRecord(String soLo, String maSP, String tenSP, String nhaCungCap, String ngaySX, String hanSD, String giaNhap, int soLuongNhap, int soLuongTon, String donVi, String trangThaiFEFO)` | `L107: layDanhSachLoHangFEFO()` | `L112: demSoLoCanhBaoFEFO()` | `L116: dongBoLoHangTuDatabase()` | `L126: truTonKhoTheoFEFO(String maSP, int soLuongMua)` | `L153: congTonKho(String maSP, int soLuongHoan)` | `L190: KhoLoHangPanel()` | `L213: chonTabSanPham()` | `L217: chonTabLoHangFEFO()` | `L221: moTabCanhBaoHanDung()` | `L229: chonTabDiemDatHangROP()` | `L266: isCellEditable(int row, int col)` (+18 more)
+  - Sub-Tabs: `L207: Sản phẩm & Đơn vị tính Quy đổi` | `L209: Quản lý Lô hàng & Hạn sử dụng (FEFO)` | `L211: Điểm Tái Đặt Hàng (ROP) & Đề Xuất Nhập Kho`
+  - Public API: `L49: LoHangRecord(String soLo, String maSP, String tenSP, String nhaCungCap, String ngaySX, String hanSD, String giaNhap, int soLuongNhap, int soLuongTon, String donVi, String trangThaiFEFO)` | `L107: layDanhSachLoHangFEFO()` | `L112: demSoLoCanhBaoFEFO()` | `L116: dongBoLoHangTuDatabase()` | `L126: truTonKhoTheoFEFO(String maSP, int soLuongMua)` | `L153: congTonKho(String maSP, int soLuongHoan)` | `L190: KhoLoHangPanel()` | `L217: chonTabSanPham()` | `L221: chonTabLoHangFEFO()` | `L225: moTabCanhBaoHanDung()` | `L233: chonTabDiemDatHangROP()` | `L270: isCellEditable(int row, int col)` (+18 more)
 - **`src/gui/LichPhanCaPanel.java`** (`1083 LOC`, sha:`6f3ebeb2`, owner:`Le Anh Minh`, status:`pending` | **FLAGS:** LARGE-FILE (1083 LOC - read by line range only))
   - Imports: `bus.PhanCaBus, entity.BangPhanCong, entity.CaLamViec, entity.NhanVien, utils.IconHelper, utils.LichPhanCaExcelExporter, utils.ThemeColors, utils.UserSession`
   - Public API: `L62: LichPhanCaPanel()` | `L66: LichPhanCaPanel(PhanCaBus controller)` | `L78: thucHienPhanCa()` | `L82: traCuuLichCaNhan()` | `L285: isCellEditable(int row, int column)` | `L305: mouseClicked(MouseEvent e)` | `L323: mousePressed(MouseEvent e)` | `L335: mouseReleased(MouseEvent e)` | `L381: taiDuLieuMaTran()` | `L951: getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column)` | `L982: getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column)`
@@ -266,9 +269,10 @@
 - **`src/gui/ThietLapQuyDoiDialog.java`** (`399 LOC`, sha:`2fb9e4fd`, owner:`TDat`, status:`pending`)
   - Imports: `utils.IconHelper, utils.ThemeColors`
   - Public API: `L49: QuyDoiItem(String maSP, String tenSP, String donVi, int tyLe, boolean laCoSo, long giaBan)` | `L61: ThietLapQuyDoiDialog(Frame parent, OnQuyDoiUpdatedListener listener)` | `L264: isCellEditable(int row, int col)`
-- **`src/gui/ThuCungDichVuPanel.java`** (`886 LOC`, sha:`4a797cf7`, owner:`Hong Ngoc`, status:`pending` | **FLAGS:** LARGE-FILE (886 LOC - read by line range only))
+- **`src/gui/ThuCungDichVuPanel.java`** (`892 LOC`, sha:`de624322`, owner:`Hong Ngoc`, status:`pending` | **FLAGS:** LARGE-FILE (892 LOC - read by line range only))
   - Imports: `bus.BanHangBus, bus.SpaPassBus, bus.ThuCungBus, entity.HoSoSucKhoe, entity.HoSoThuCung, entity.KhachHang, entity.TheSpaPass, entity.ThuCung, utils.IconHelper, utils.ThemeColors`
-  - Public API: `L54: ThuCungDichVuPanel()` | `L77: chonTabHoSoThuCung()` | `L81: chonTabHoSoSucKhoe()` | `L85: chonTabLichHen()` | `L89: chonTabKhachHang()` | `L96: chonTabTheHoiVien()` | `L103: dangKyThuCungMoi()` | `L136: insertUpdate(DocumentEvent e)` | `L137: removeUpdate(DocumentEvent e)` | `L138: changedUpdate(DocumentEvent e)` | `L150: isCellEditable(int row, int col)` | `L252: isCellEditable(int row, int col)` (+16 more)
+  - Sub-Tabs: `L69: Hồ sơ Thú cưng & Microchip` | `L71: Hồ sơ Sức khỏe & Thể trạng` | `L73: Lịch hẹn & Phân công KTV` | `L75: Khách hàng Thành viên & Điểm VIP` | `L77: Thẻ Hội Viên & Gói Spa Pass`
+  - Public API: `L54: ThuCungDichVuPanel()` | `L83: chonTabHoSoThuCung()` | `L87: chonTabHoSoSucKhoe()` | `L91: chonTabLichHen()` | `L95: chonTabKhachHang()` | `L102: chonTabTheHoiVien()` | `L109: dangKyThuCungMoi()` | `L142: insertUpdate(DocumentEvent e)` | `L143: removeUpdate(DocumentEvent e)` | `L144: changedUpdate(DocumentEvent e)` | `L156: isCellEditable(int row, int col)` | `L258: isCellEditable(int row, int col)` (+16 more)
 - **`src/gui/TongQuanPanel.java`** (`1042 LOC`, sha:`70e8ba5d`, owner:`Le Anh Minh`, status:`pending` | **FLAGS:** LARGE-FILE (1042 LOC - read by line range only))
   - Imports: `bus.ThuCungBus, entity.ChiTietLichHen, entity.DichVu, entity.LichHen, entity.NhanVien, entity.ThuCung, utils.IconHelper, utils.ThemeColors`
   - Public API: `L92: TongQuanPanel()` | `L207: componentShown(ComponentEvent e)` | `L219: lamMoiDuLieuDashboardAll()` | `L228: lamMoiDuLieuDashboard()` | `L516: mouseClicked(java.awt.event.MouseEvent e)` | `L580: isCellEditable(int row, int column)` | `L587: mouseClicked(java.awt.event.MouseEvent e)` | `L610: isCellEditable(int row, int column)` | `L617: mouseClicked(java.awt.event.MouseEvent e)` | `L699: isCellEditable(int row, int col)` | `L719: isCellEditable(int row, int col)` | `L797: isCellEditable(int row, int col)` (+6 more)

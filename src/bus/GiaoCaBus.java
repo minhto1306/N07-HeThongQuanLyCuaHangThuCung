@@ -253,11 +253,7 @@ public class GiaoCaBus {
 
         caHienTai.setTienCuoiCaHeThong(tienHeThong);
         caHienTai.setTienCuoiCaThucTe(tienThucTe);
-        // note lai: tinh toan tien chenh lech chuyen ve dung tang BUS (null-safe)
-        BigDecimal chenhLech = (tienThucTe != null && tienHeThong != null)
-                ? tienThucTe.subtract(tienHeThong)
-                : BigDecimal.ZERO;
-        caHienTai.setTienChenhLech(chenhLech);
+        // tienChenhLech is derived dynamically in BangGiaoCa.getTienChenhLech()
         caHienTai.setGioKetThucThucTe(LocalDateTime.now());
         caHienTai.setTrangThai("CHO_DUYET");
 

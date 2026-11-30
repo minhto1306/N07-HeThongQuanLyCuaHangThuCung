@@ -229,9 +229,6 @@ public class BanHangBus {
 					continue;
 				if (ct.getDonGiaLucBan() == null)
 					ct.setDonGiaLucBan(BigDecimal.ZERO);
-				if (ct.getThanhTien() == null) {
-					ct.setThanhTien(ct.getDonGiaLucBan().multiply(BigDecimal.valueOf(Math.max(1, ct.getSoLuong()))));
-				}
 			}
 		}
 		if (diemThuHoiDoTraHang < 0) {
@@ -588,7 +585,6 @@ public class BanHangBus {
 			String maCT = hoaDonHienTai.getMaHoaDon() + "_SP" + (hoaDonHienTai.getDsChiTiet().size() + 1);
 			ChiTietXuatLo ctXuatLo = new ChiTietXuatLo(maCT, hoaDonHienTai, slXuat, donGiaXuat, lo, qdXuat);
 			ctXuatLo.setSoLuongXuatCoSo(xuatLoNayCoSo);
-			ctXuatLo.setThanhTien(donGiaXuat.multiply(BigDecimal.valueOf(slXuat)));
 			hoaDonHienTai.addChiTiet(ctXuatLo);
 
 			conLaiCoSo -= xuatLoNayCoSo;
@@ -750,24 +746,6 @@ public class BanHangBus {
 	// note lại: tính tổng tiền hóa đơn sau khi trừ giảm giá, đổi điểm và bù trừ đổi
 	// trả
 	public static void tinhTongTienHoaDon(entity.HoaDon hd) {
-		if (hd == null)
-			return;
-		java.math.BigDecimal tong = java.math.BigDecimal.ZERO;
-		if (hd.getDsChiTiet() != null) {
-			for (entity.ChiTietHoaDon ct : hd.getDsChiTiet()) {
-				if (ct != null && ct.getThanhTien() != null) {
-					tong = tong.add(ct.getThanhTien());
-				}
-			}
-		}
-		java.math.BigDecimal giam = hd.getGiamGia() != null ? hd.getGiamGia() : java.math.BigDecimal.ZERO;
-		java.math.BigDecimal doiDiem = hd.getTienDoiDiem() != null ? hd.getTienDoiDiem() : java.math.BigDecimal.ZERO;
-		java.math.BigDecimal buTru = hd.getTienBuTruDoiTra() != null ? hd.getTienBuTruDoiTra()
-				: java.math.BigDecimal.ZERO;
-		java.math.BigDecimal thanhTien = tong.subtract(giam).subtract(doiDiem).subtract(buTru);
-		if (thanhTien.compareTo(java.math.BigDecimal.ZERO) < 0) {
-			thanhTien = java.math.BigDecimal.ZERO;
-		}
-		hd.setThanhTien(thanhTien);
+		// thanhTien is now derived dynamically in HoaDon.getThanhTien()
 	}
 }

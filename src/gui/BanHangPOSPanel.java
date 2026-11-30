@@ -839,7 +839,9 @@ public class BanHangPOSPanel extends JPanel {
 		pnlTopAction.add(pnlBarcode, BorderLayout.CENTER);
 		pnlTopAction.add(pnlQuickNav, BorderLayout.EAST);
 
-		// JTabbedPane tách riêng Hàng hóa bán lẻ và Dịch vụ Spa
+		// [UI SUB-TAB INDEX] 2 Tab danh muc trong POS:
+		//   Tab 0: Hang Hoa Ban Le       -> taoTabHangHoaBanLe()
+		//   Tab 1: Dich Vu Spa & Cham Soc-> taoTabDichVuSpa()
 		tabPosCatalog = new JTabbedPane();
 		tabPosCatalog.setFont(new Font("Segoe UI", Font.BOLD, 12));
 		tabPosCatalog.addTab("📦 Hàng Hóa Bán Lẻ", taoTabHangHoaBanLe());
@@ -3076,7 +3078,6 @@ public class BanHangPOSPanel extends JPanel {
 			hdReal.setGiamGia(java.math.BigDecimal.valueOf(tienGiamGia - tienDoiDiem));
 			hdReal.setTienDoiDiem(java.math.BigDecimal.valueOf(tienDoiDiem));
 			hdReal.setTienBuTruDoiTra(java.math.BigDecimal.valueOf(tienKhauTruDoiTra));
-			hdReal.setThanhTien(java.math.BigDecimal.valueOf(canTra));
 			hdReal.setPhuongThucThanhToan(pttt);
 			hdReal.setTrangThaiHoaDon("Đã thanh toán");
 
@@ -3182,7 +3183,6 @@ public class BanHangPOSPanel extends JPanel {
 								entity.ChiTietXuatLo ct = new entity.ChiTietXuatLo(maHD + "_CT" + (ctSeq++), hdReal,
 										slXuat, donGiaXuat, candidate, qdXuat);
 								ct.setSoLuongXuatCoSo(take);
-								ct.setThanhTien(ctTotal);
 								hdReal.addChiTiet(ct);
 								remainingCoSo -= take;
 							}
@@ -3238,7 +3238,6 @@ public class BanHangPOSPanel extends JPanel {
 
 					entity.ChiTietDichVu ct = new entity.ChiTietDichVu(maHD + "_CT" + (ctSeq++), hdReal, sl, dg, dv,
 							null, ktvThucHien, hoaHong);
-					ct.setThanhTien(thanhTienDV);
 					hdReal.addChiTiet(ct);
 				}
 			}

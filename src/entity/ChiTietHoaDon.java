@@ -18,7 +18,6 @@ public abstract class ChiTietHoaDon {
     protected HoaDon hoaDon;
     protected int soLuong;
     protected BigDecimal donGiaLucBan = BigDecimal.ZERO;
-    protected BigDecimal thanhTien = BigDecimal.ZERO;
 
     // Liên kết trực tiếp sản phẩm hoặc dịch vụ
     protected SanPham sanPham;
@@ -27,7 +26,6 @@ public abstract class ChiTietHoaDon {
     public ChiTietHoaDon() {
         this.soLuong = 1;
         this.donGiaLucBan = BigDecimal.ZERO;
-        this.thanhTien = BigDecimal.ZERO;
     }
 
     public ChiTietHoaDon(String maChiTiet, HoaDon hoaDon, int soLuong, BigDecimal donGiaLucBan) {
@@ -35,7 +33,6 @@ public abstract class ChiTietHoaDon {
         this.hoaDon = hoaDon;
         this.soLuong = Math.max(1, soLuong);
         this.donGiaLucBan = donGiaLucBan != null && donGiaLucBan.compareTo(BigDecimal.ZERO) >= 0 ? donGiaLucBan : BigDecimal.ZERO;
-        this.thanhTien = this.donGiaLucBan.multiply(BigDecimal.valueOf(this.soLuong));
     }
 
     public String getMaChiTiet() {
@@ -70,16 +67,10 @@ public abstract class ChiTietHoaDon {
         this.donGiaLucBan = donGiaLucBan != null ? donGiaLucBan : BigDecimal.ZERO;
     }
 
+    /** Derived attribute: calculated on-the-fly from donGiaLucBan * soLuong (not stored as a field). */
     public BigDecimal getThanhTien() {
-        if (this.thanhTien == null) {
-            BigDecimal dg = this.donGiaLucBan != null ? this.donGiaLucBan : BigDecimal.ZERO;
-            this.thanhTien = dg.multiply(BigDecimal.valueOf(Math.max(1, this.soLuong)));
-        }
-        return this.thanhTien;
-    }
-
-    public void setThanhTien(BigDecimal thanhTien) {
-        this.thanhTien = thanhTien != null && thanhTien.compareTo(BigDecimal.ZERO) >= 0 ? thanhTien : BigDecimal.ZERO;
+        BigDecimal dg = this.donGiaLucBan != null ? this.donGiaLucBan : BigDecimal.ZERO;
+        return dg.multiply(BigDecimal.valueOf(Math.max(0, this.soLuong)));
     }
 
     public SanPham getSanPham() {

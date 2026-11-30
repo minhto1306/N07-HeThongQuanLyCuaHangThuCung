@@ -56,6 +56,12 @@ public class ThuCungDichVuPanel extends JPanel {
         setBorder(new EmptyBorder(14, 16, 14, 16));
         setBackground(ThemeColors.BACKGROUND);
 
+        // [UI SUB-TAB INDEX] 5 Tab con trong Quan ly Thu cung & Dich vu:
+        //   Tab 0: Ho so Thu cung & Microchip      -> taoTabHoSoThuCung()
+        //   Tab 1: Ho so Suc khoe & The trang      -> taoTabHoSoSucKhoe()
+        //   Tab 2: Lich hen & Phan cong KTV        -> new QuanLyLichHenPanel(controller)
+        //   Tab 3: Khach hang Thanh vien & Diem VIP-> taoTabQuanLyKhachHang()
+        //   Tab 4: The Hoi Vien & Goi Spa Pass     -> taoTabQuanLyTheHoiVien()
         tabbedPane = new JTabbedPane();
         tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 13));
 

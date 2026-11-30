@@ -18,7 +18,6 @@ public class HoaDon {
     private BigDecimal giamGia;
     private BigDecimal tienDoiDiem;
     private BigDecimal tienBuTruDoiTra;
-    private BigDecimal thanhTien;
     private String phuongThucThanhToan; // Tiền mặt, Chuyển khoản, Thẻ
     private String trangThaiHoaDon;     // Chờ thanh toán, Đã thanh toán, Đã hủy
     private List<ChiTietHoaDon> dsChiTiet;
@@ -28,7 +27,6 @@ public class HoaDon {
         this.giamGia = BigDecimal.ZERO;
         this.tienDoiDiem = BigDecimal.ZERO;
         this.tienBuTruDoiTra = BigDecimal.ZERO;
-        this.thanhTien = BigDecimal.ZERO;
         this.trangThaiHoaDon = "Chờ thanh toán";
         this.dsChiTiet = new ArrayList<>();
     }
@@ -45,7 +43,6 @@ public class HoaDon {
         this.phuongThucThanhToan = phuongThucThanhToan;
         this.trangThaiHoaDon = trangThaiHoaDon != null ? trangThaiHoaDon : "Chờ thanh toán";
         this.dsChiTiet = new ArrayList<>();
-        this.thanhTien = BigDecimal.ZERO;
     }
 
     public String getMaHoaDon() {
@@ -114,14 +111,21 @@ public class HoaDon {
         this.tienBuTruDoiTra = tienBuTruDoiTra != null ? tienBuTruDoiTra : BigDecimal.ZERO;
     }
 
+    /** Derived attribute: calculated from dsChiTiet minus giamGia, tienDoiDiem, tienBuTruDoiTra. */
     public BigDecimal getThanhTien() {
-        if (this.thanhTien == null || this.thanhTien.compareTo(BigDecimal.ZERO) == 0) {
+        BigDecimal tong = BigDecimal.ZERO;
+        if (this.dsChiTiet != null) {
+            for (ChiTietHoaDon ct : this.dsChiTiet) {
+                if (ct != null && ct.getThanhTien() != null) {
+                    tong = tong.add(ct.getThanhTien());
+                }
+            }
         }
-        return thanhTien;
-    }
-
-    public void setThanhTien(BigDecimal thanhTien) {
-        this.thanhTien = thanhTien;
+        BigDecimal giam = this.giamGia != null ? this.giamGia : BigDecimal.ZERO;
+        BigDecimal doiDiem = this.tienDoiDiem != null ? this.tienDoiDiem : BigDecimal.ZERO;
+        BigDecimal buTru = this.tienBuTruDoiTra != null ? this.tienBuTruDoiTra : BigDecimal.ZERO;
+        BigDecimal net = tong.subtract(giam).subtract(doiDiem).subtract(buTru);
+        return net.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : net;
     }
 
     public String getPhuongThucThanhToan() {

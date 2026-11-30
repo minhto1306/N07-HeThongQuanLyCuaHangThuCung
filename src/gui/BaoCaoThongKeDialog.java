@@ -82,6 +82,14 @@ public class BaoCaoThongKeDialog extends JDialog {
         header.add(titles, BorderLayout.WEST);
         header.add(filter, BorderLayout.EAST);
 
+        // [UI SUB-TAB INDEX] 7 Tab bao cao dong (them qua themTab(...) o taiLaiTatCaBaoCao):
+        //   0: Doanh thu & Loi nhuan   -> taoTabDoanhThuLoiNhuan()
+        //   1: Top Ban chay            -> taoTabTopBanChay()
+        //   2: Hieu suat KTV & Nhan su -> taoTabHieuSuatNhanSu()
+        //   3: Khach VIP & Diem        -> taoTabKhachHangVIP()
+        //   4: Pet Hotel & Doi tra     -> taoTabPetHotelVaDoiTra()
+        //   5: Canh bao FEFO           -> taoTabCanhBaoFEFO()
+        //   6: Xuat - Nhap - Ton       -> taoTabXuatNhapTon()
         tabbedPane = new JTabbedPane();
         tabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 12));

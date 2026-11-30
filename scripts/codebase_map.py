@@ -89,6 +89,8 @@ def parse_java_file(path: Path) -> dict:
     fields: List[Tuple[str, str]] = []
     flags: List[str] = []
 
+    subtabs: List[str] = []
+    tab_re = re.compile(r'(?:addTab|themTab)\s*\([^"]*?"([^"]+)"')
     for idx, line in enumerate(lines, start=1):
         if m := CLASS_RE.match(line):
             classes.append(f"{m.group(1)} {m.group(2)}")
@@ -99,6 +101,9 @@ def parse_java_file(path: Path) -> dict:
             methods.append((idx, sig))
         if m := FIELD_RE.match(line):
             fields.append((m.group(1), m.group(2)))
+        if pkg == "gui":
+            if tm := tab_re.search(line):
+                subtabs.append(f"L{idx}: {tm.group(1).strip()}")
 
     if loc > 800:
         flags.append(f"LARGE-FILE ({loc} LOC - read by line range only)")
@@ -128,6 +133,7 @@ def parse_java_file(path: Path) -> dict:
         "imports": sorted(set(imports)),
         "methods": methods,
         "fields": fields,
+        "subtabs": subtabs,
         "flags": flags,
     }
 
@@ -315,6 +321,8 @@ def build_map_and_checkpoint() -> None:
             lines.append(f"- **`{x['path']}`** (`{x['loc']} LOC`, sha:`{x['sha256']}`, owner:`{x['owner']}`, status:`{cp_status}`{flag_str})")
             if x["imports"]:
                 lines.append(f"  - Imports: `{', '.join(x['imports'][:10])}`" + (" ..." if len(x["imports"]) > 10 else ""))
+            if x.get("subtabs"):
+                lines.append(f"  - Sub-Tabs: `{'` | `'.join(x['subtabs'])}`")
             if x["methods"]:
                 shown = [sig for _, sig in x["methods"][:12]]
                 extra = f" (+{len(x['methods']) - 12} more)" if len(x["methods"]) > 12 else ""
