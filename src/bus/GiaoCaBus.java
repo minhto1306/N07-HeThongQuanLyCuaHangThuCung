@@ -211,7 +211,7 @@ public class GiaoCaBus {
     /**
      * Bắt đầu một ca làm việc mới: Nhập số tiền mặt đầu ca
      */
-    public boolean moCa(String maGiaoCa, NhanVien nv, CaLamViec ca, BigDecimal tienDauCa) throws SQLException {
+    public boolean moCa(String maGiaoCa, NhanVien nv, CaLamViec ca, BigDecimal tienDauCa) {
         if (!utils.UserSession.canAccessNhom1GiaoCa()) {
             throw new SecurityException("Người dùng hiện tại không có quyền thực hiện mở ca làm việc!");
         }
@@ -233,13 +233,31 @@ public class GiaoCaBus {
         this.caHienTai.setGioBatDauCa(LocalDateTime.now());
         this.caHienTai.setTrangThai("DANG_MO");
 
-        return bangGiaoCaDAO.moCaLamViec(this.caHienTai);
+        try {
+            return bangGiaoCaDAO.moCaLamViec(this.caHienTai);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lỗi mở ca làm việc: " + e.getMessage(), e);
+        }
+    }
+
+    public static BigDecimal tinhTienCuoiCaHeThong(BangGiaoCa bgc) {
+        if (bgc == null) return BigDecimal.ZERO;
+        BigDecimal dau = bgc.getTienDauCa() != null ? bgc.getTienDauCa() : BigDecimal.ZERO;
+        BigDecimal thu = bgc.getTienThuTienMat() != null ? bgc.getTienThuTienMat() : BigDecimal.ZERO;
+        BigDecimal hoan = bgc.getTienHoanTra() != null ? bgc.getTienHoanTra() : BigDecimal.ZERO;
+        return dau.add(thu).subtract(hoan);
+    }
+
+    public static BigDecimal tinhTienChenhLech(BangGiaoCa bgc) {
+        if (bgc == null) return BigDecimal.ZERO;
+        BigDecimal thucTe = bgc.getTienCuoiCaThucTe() != null ? bgc.getTienCuoiCaThucTe() : BigDecimal.ZERO;
+        return thucTe.subtract(tinhTienCuoiCaHeThong(bgc));
     }
 
     /**
      * Chốt ca làm việc cuối ngày: Đối soát tiền mặt lý thuyết vs thực tế
      */
-    public boolean chotCa(BigDecimal tienHeThong, BigDecimal tienThucTe, String lyDoChenhLech) throws SQLException {
+    public boolean chotCa(BigDecimal tienHeThong, BigDecimal tienThucTe, String lyDoChenhLech) {
         if (!utils.UserSession.canAccessNhom1GiaoCa()) {
             throw new SecurityException("Người dùng hiện tại không có quyền thực hiện chốt ca làm việc!");
         }
@@ -251,20 +269,24 @@ public class GiaoCaBus {
             throw new IllegalArgumentException("Tiền hệ thống và tiền kiểm đếm không được âm");
         }
 
-        caHienTai.setTienCuoiCaHeThong(tienHeThong);
+        // tienCuoiCaHeThong is derived dynamically on BangGiaoCa (tienDauCa + tienThuTienMat - tienHoanTra)
         caHienTai.setTienCuoiCaThucTe(tienThucTe);
         // tienChenhLech is derived dynamically in BangGiaoCa.getTienChenhLech()
         caHienTai.setGioKetThucThucTe(LocalDateTime.now());
         caHienTai.setTrangThai("CHO_DUYET");
 
-        if (caHienTai.getTienChenhLech().compareTo(BigDecimal.ZERO) != 0) {
+        if (tinhTienChenhLech(caHienTai).compareTo(BigDecimal.ZERO) != 0) {
             if (lyDoChenhLech == null || lyDoChenhLech.trim().isEmpty()) {
                 throw new IllegalArgumentException("Phát hiện chênh lệch két tiền mặt! Bắt buộc phải nhập lý do giải trình.");
             }
             caHienTai.setLyDoChenhLech(lyDoChenhLech);
         }
 
-        return bangGiaoCaDAO.chotKetCa(this.caHienTai);
+        try {
+            return bangGiaoCaDAO.chotKetCa(this.caHienTai);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lỗi chốt ca làm việc: " + e.getMessage(), e);
+        }
     }
 
     public BangGiaoCa getCaHienTai() {

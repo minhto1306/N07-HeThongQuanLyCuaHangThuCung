@@ -31,6 +31,12 @@ import java.util.List;
  * Bao gồm quản lý Hồ sơ thú cưng (Microchip), Hồ sơ sức khỏe thể trạng, Lịch hẹn chăm sóc và Khách hàng Thành viên (CRUD).
  * Thiết kế chuẩn phong cách Warm Peach / Soft Apricot, tích hợp Lucide Icons đồng bộ.
  */
+/*
+ * MỤC LỤC CHỨC NĂNG — ThuCungDichVuPanel
+ * - Dựng các Tab Thú cưng/Hội viên: taoTabHoSoThuCung(), taoTabHoSoSucKhoe(), taoTabQuanLyKhachHang(), taoTabQuanLyTheHoiVien()
+ * - Mở Dialog & Nghiệp vụ         : moDialogDangKyThuCung(), moDialogKhamSucKhoe(), moDialogPhatHanhTheMoi(), moDialogGiaHanHoacNapBuoi()
+ * - Luồng BUS / DAO               : ThuCungBus / SpaPassBus / BanHangBus -> ThuCungDAO / TheSpaPassDAO / KhachHangDAO
+ */
 public class ThuCungDichVuPanel extends JPanel {
 
     private final ThuCungBus controller = new ThuCungBus();
@@ -532,8 +538,7 @@ public class ThuCungDichVuPanel extends JPanel {
             int diem = 0;
             try {
                 diem = Math.max(0, Integer.parseInt(txtDiem.getText().trim()));
-            } catch (NumberFormatException ignored) {
-            }
+            } catch (NumberFormatException ignored) { System.err.println("[ThuCungDichVuPanel] " + ignored.getMessage()); }
             String email = txtEmail.getText().trim();
             String diaChi = txtDiaChi.getText().trim();
             BanHangBus.luuHoacCapNhatKhachHang(sdt, ten, diem, email, diaChi);
@@ -584,8 +589,7 @@ public class ThuCungDichVuPanel extends JPanel {
             int diemMoi = 0;
             try {
                 diemMoi = Math.max(0, Integer.parseInt(txtDiem.getText().trim()));
-            } catch (NumberFormatException ignored) {
-            }
+            } catch (NumberFormatException ignored) { System.err.println("[ThuCungDichVuPanel] " + ignored.getMessage()); }
             String emailMoi = txtEmail.getText().trim();
             String diaChiMoi = txtDiaChi.getText().trim();
             if (BanHangBus.capNhatThongTinKhachHang(maKH, tenMoi, sdtMoi, diemMoi, emailMoi, diaChiMoi)) {
@@ -736,7 +740,7 @@ public class ThuCungDichVuPanel extends JPanel {
                     the.getTenGoi(),
                     the.getTongSoBuoi() + " buổi",
                     the.getSoBuoiDaDung() + " buổi",
-                    the.getSoBuoiConLai() + " buổi",
+                    SpaPassBus.tinhSoBuoiConLai(the) + " buổi",
                     String.format("%,d đ", the.getDonGiaGoi()),
                     the.getNgayKichHoat() != null ? the.getNgayKichHoat().format(df) : "",
                     the.getNgayHetHan() != null ? the.getNgayHetHan().format(df) : "",
@@ -826,7 +830,7 @@ public class ThuCungDichVuPanel extends JPanel {
 
         Object[] msg = {
                 "Mã thẻ: " + the.getMaThe() + " - Khách hàng: " + tenKhach,
-                "Số buổi hiện tại: " + the.getSoBuoiConLai() + "/" + the.getTongSoBuoi() + " buổi (Hạn: " + the.getNgayHetHanStr() + ")",
+                "Số buổi hiện tại: " + SpaPassBus.tinhSoBuoiConLai(the) + "/" + the.getTongSoBuoi() + " buổi (Hạn: " + the.getNgayHetHanStr() + ")",
                 "Số buổi nạp thêm:", txtSoBuoiNap,
                 "Số ngày gia hạn thêm (ngày):", txtSoNgayGiaHan
         };
@@ -846,7 +850,7 @@ public class ThuCungDichVuPanel extends JPanel {
                     TheSpaPass theCapNhat = SpaPassBus.timTheTheoMa(maThe);
                     JOptionPane.showMessageDialog(this,
                             "Đã nạp thêm " + buoi + " buổi và gia hạn " + ngay + " ngày cho thẻ [" + maThe + "] thành công!\n"
-                                    + "- Số buổi khả dụng mới: " + (theCapNhat != null ? theCapNhat.getSoBuoiConLai() + "/" + theCapNhat.getTongSoBuoi() : the.getSoBuoiConLai()) + " buổi\n"
+                                    + "- Số buổi khả dụng mới: " + (theCapNhat != null ? SpaPassBus.tinhSoBuoiConLai(theCapNhat) + "/" + theCapNhat.getTongSoBuoi() : SpaPassBus.tinhSoBuoiConLai(the)) + " buổi\n"
                                     + "- Hạn sử dụng mới: " + (theCapNhat != null ? theCapNhat.getNgayHetHanStr() : the.getNgayHetHanStr()),
                             "Thành công", JOptionPane.INFORMATION_MESSAGE);
                 } else {

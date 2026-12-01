@@ -26,6 +26,12 @@ import java.util.List;
  * - Kỹ thuật viên (NVCS): Xem danh sách ca phục vụ, nhận việc, cập nhật tiến độ ("Đang tắm", "Đang sấy", "Hoàn thành").
  * - Thu ngân (NVTN) & Quản lý (NVQL): Tiếp nhận lịch mới, điều phối chuyển ca, hủy lịch, chuyển sang Hóa đơn thanh toán POS.
  */
+/*
+ * MỤC LỤC CHỨC NĂNG — QuanLyLichHenPanel
+ * - Khởi tạo giao diện & Bảng     : khoiTaoGiaoDien(), taoPanelKpiSummary(), taoPanelToolbar(), taoPanelTable()
+ * - Mở màn hình Đặt lịch hẹn      : moDialogDatLich() -> DatLichHenDialog -> ThuCungBus.datLichHenMoi() -> LichHenDAO
+ * - Lọc, Cập nhật & Chuyển POS    : taiDuLieuLichHen(), apDungBoLoc(), capNhatTrangThaiChon(), chuyenSangHoaDonPOS()
+ */
 public class QuanLyLichHenPanel extends JPanel {
 
     private final ThuCungBus controller;
@@ -65,11 +71,11 @@ public class QuanLyLichHenPanel extends JPanel {
         setBorder(new EmptyBorder(14, 16, 14, 16));
         setBackground(ThemeColors.BACKGROUND);
 
-        initUI();
+        khoiTaoGiaoDien();
         taiDuLieuLichHen();
     }
 
-    private void initUI() {
+    private void khoiTaoGiaoDien() {
         // 1. Phía trên: 4 Thẻ KPI Tóm tắt trạng thái + Thanh tìm kiếm & Bộ lọc đa tiêu chí
         JPanel pnlTop = new JPanel(new BorderLayout(0, 10));
         pnlTop.setOpaque(false);
@@ -426,6 +432,7 @@ public class QuanLyLichHenPanel extends JPanel {
         return pnl;
     }
 
+    // [FLOW] QuanLyLichHenPanel.moDialogDatLich -> DatLichHenDialog -> ThuCungBus.datLichHenMoi -> LichHenDAO.insertLichHen
     public void moDialogDatLich() {
         Frame topFrame = (Frame) SwingUtilities.getWindowAncestor(this);
         DatLichHenDialog dialog = new DatLichHenDialog(topFrame, controller, this::taiDuLieuLichHen);

@@ -87,14 +87,6 @@ public class LichHen {
         this.dsChiTiet = dsChiTiet;
     }
 
-    public void addChiTiet(ChiTietLichHen chiTiet) {
-        if (this.dsChiTiet.size() < 3) { // Tối đa 3 thú cưng/dịch vụ theo nghiệp vụ SRS
-            this.dsChiTiet.add(chiTiet);
-        } else {
-            throw new IllegalStateException("Một lịch hẹn chỉ phục vụ tối đa 3 dịch vụ / thú cưng!");
-        }
-    }
-
     @Override
     public String toString() {
         return "LichHen{" +

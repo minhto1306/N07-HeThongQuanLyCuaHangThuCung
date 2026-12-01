@@ -151,12 +151,6 @@ public class PhieuDoiTra {
         this.dsChiTietDoiTra = dsChiTietDoiTra;
     }
 
-    public void addChiTietDoiTra(ChiTietDoiTra chiTiet) {
-        this.dsChiTietDoiTra.add(chiTiet);
-    }
-
-
-
     @Override
     public String toString() {
         return "PhieuDoiTra{" +

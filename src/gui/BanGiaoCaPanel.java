@@ -21,7 +21,6 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.text.DecimalFormat;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
@@ -34,6 +33,12 @@ import java.util.List;
  * Hỗ trợ đầy đủ 2 kịch bản thực tế:
  * 1. Xác thực Kép tại quầy (Dual-Control): Thu ngân chốt ca -> Quản lý (admin) hoặc ca sau nhập mật khẩu xác nhận ngay tại chỗ -> In biên bản K80.
  * 2. Bàn giao chờ duyệt (Async Handover): Thu ngân gửi phiếu "⏳ Chờ QL duyệt" rồi đăng xuất -> Quản lý (admin) đăng nhập vào sau và bấm "✅ Quản lý Duyệt & Xác nhận Két".
+ */
+/*
+ * MỤC LỤC CHỨC NĂNG — BanGiaoCaPanel
+ * - Dựng Form kết ca & Lịch sử    : taoPanelBienBanKetCa(), taoPanelLichSuGiaoCa()
+ * - Tính toán đối soát (gọi BUS)  : lamMoiDuLieuCaHienTai(), GiaoCaBus.tinhTienCuoiCaHeThong(), GiaoCaBus.tinhTienChenhLech()
+ * - Chốt ca, Duyệt ca & In K80    : thucHienGiaoCa(), luuBienBanGiaoCaXuongCSDL(), duyetBienBanGiaoCaDangChon(), hienThiBienBanGiaoCaK80()
  */
 public class BanGiaoCaPanel extends JPanel {
 
@@ -641,9 +646,9 @@ public class BanGiaoCaPanel extends JPanel {
                     String maCa = bgc.getCaLamViec() != null && bgc.getCaLamViec().getMaCa() != null ? bgc.getCaLamViec().getMaCa() : "CA01";
                     String tenNV = bgc.getNhanVien() != null && bgc.getNhanVien().getHoTen() != null ? bgc.getNhanVien().getHoTen() : "Lê Anh Minh";
                     long dauCa = bgc.getTienDauCa() != null ? bgc.getTienDauCa().longValue() : 0L;
-                    long ht = bgc.getTienCuoiCaHeThong() != null ? bgc.getTienCuoiCaHeThong().longValue() : 0L;
+                    long ht = GiaoCaBus.tinhTienCuoiCaHeThong(bgc) != null ? GiaoCaBus.tinhTienCuoiCaHeThong(bgc).longValue() : 0L;
                     long tt = bgc.getTienCuoiCaThucTe() != null ? bgc.getTienCuoiCaThucTe().longValue() : 0L;
-                    long cl = bgc.getTienChenhLech() != null ? bgc.getTienChenhLech().longValue() : 0L;
+                    long cl = GiaoCaBus.tinhTienChenhLech(bgc) != null ? GiaoCaBus.tinhTienChenhLech(bgc).longValue() : 0L;
                     String gioKT = bgc.getGioKetThucThucTe() != null ? bgc.getGioKetThucThucTe().format(dtf) : "Đang mở";
                     String ghiChu = taoMoTaTrangThai(bgc);
                     modelLichSu.addRow(new Object[]{
@@ -810,7 +815,7 @@ public class BanGiaoCaPanel extends JPanel {
             int maxNum = 0;
             try {
                 maxNum = Integer.parseInt(maGC.substring(2));
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { System.err.println("[BanGiaoCaPanel] " + ignored.getMessage()); }
 
             for (int i = 0; i < modelLichSu.getRowCount(); i++) {
                 String m = String.valueOf(modelLichSu.getValueAt(i, 0));
@@ -818,7 +823,7 @@ public class BanGiaoCaPanel extends JPanel {
                     try {
                         int n = Integer.parseInt(m.substring(2).replaceAll("[^0-9]", ""));
                         if (n >= maxNum) maxNum = n + 1;
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) { System.err.println("[BanGiaoCaPanel] " + ignored.getMessage()); }
                 }
             }
             maGC = String.format("GC%03d", maxNum > 0 ? maxNum : 1);
@@ -841,7 +846,7 @@ public class BanGiaoCaPanel extends JPanel {
             bgc.setTrangThai("CHO_DUYET");
             bgc.setGioBatDauCa(layMocBatDauCaDangChon());
             if (!giaoCaBus.luuBangGiaoCa(bgc)) {
-                throw new SQLException("Không có bản ghi bàn giao ca nào được lưu.");
+                throw new IllegalStateException("Không có bản ghi bàn giao ca nào được lưu.");
             }
             maGC = bgc.getMaGiaoCa();
         } catch (Exception e) {
@@ -956,9 +961,9 @@ public class BanGiaoCaPanel extends JPanel {
             String maCa = bgc.getCaLamViec() != null ? bgc.getCaLamViec().getMaCa() : "CA01";
             String tenNV = bgc.getNhanVien() != null ? bgc.getNhanVien().getHoTen() : "Thu ngân";
             long dauCa = bgc.getTienDauCa() != null ? bgc.getTienDauCa().longValue() : 0L;
-            long ht = bgc.getTienCuoiCaHeThong() != null ? bgc.getTienCuoiCaHeThong().longValue() : 0L;
+            long ht = GiaoCaBus.tinhTienCuoiCaHeThong(bgc) != null ? GiaoCaBus.tinhTienCuoiCaHeThong(bgc).longValue() : 0L;
             long tt = bgc.getTienCuoiCaThucTe() != null ? bgc.getTienCuoiCaThucTe().longValue() : 0L;
-            long cl = bgc.getTienChenhLech() != null ? bgc.getTienChenhLech().longValue() : 0L;
+            long cl = GiaoCaBus.tinhTienChenhLech(bgc) != null ? GiaoCaBus.tinhTienChenhLech(bgc).longValue() : 0L;
             String ktStr = bgc.getGioKetThucThucTe() != null ? bgc.getGioKetThucThucTe().format(dtf) : "";
             String note = bgc.getLyDoChenhLech() != null ? bgc.getLyDoChenhLech() : "";
 
@@ -1027,9 +1032,9 @@ public class BanGiaoCaPanel extends JPanel {
                 BangGiaoCa b = dsCho.get(r);
                 lblDetailNV.setText("<html>Thu ngân: <b>" + (b.getNhanVien() != null ? b.getNhanVien().getHoTen() : "") + "</b></html>");
                 lblDetailCa.setText("<html>Ca trực: <b>" + (b.getCaLamViec() != null ? b.getCaLamViec().getMaCa() : "") + "</b></html>");
-                lblDetailLT.setText("<html>Lý thuyết két: <b>" + df.format(b.getTienCuoiCaHeThong()) + "</b></html>");
+                lblDetailLT.setText("<html>Lý thuyết két: <b>" + df.format(GiaoCaBus.tinhTienCuoiCaHeThong(b)) + "</b></html>");
                 lblDetailTT.setText("<html>Thực tế kiểm đếm: <b>" + df.format(b.getTienCuoiCaThucTe()) + "</b></html>");
-                long clVal = b.getTienChenhLech() != null ? b.getTienChenhLech().longValue() : 0L;
+                long clVal = GiaoCaBus.tinhTienChenhLech(b) != null ? GiaoCaBus.tinhTienChenhLech(b).longValue() : 0L;
                 lblDetailCL.setText("<html>Chênh lệch: <b>" + (clVal > 0 ? "+" : "") + df.format(clVal) + "</b></html>");
                 lblDetailCL.setForeground(clVal == 0 ? ThemeColors.SUCCESS : (clVal < 0 ? ThemeColors.DANGER : ThemeColors.WARNING));
                 lblDetailNote.setText("<html>Giải trình: <i>" + (b.getLyDoChenhLech() != null ? b.getLyDoChenhLech() : "") + "</i></html>");
@@ -1077,9 +1082,9 @@ public class BanGiaoCaPanel extends JPanel {
             String maCa = caDangDuyet.getCaLamViec() != null ? caDangDuyet.getCaLamViec().getMaCa() : "CA01";
             String tenNV = caDangDuyet.getNhanVien() != null ? caDangDuyet.getNhanVien().getHoTen() : "Thu ngân";
             long dauCa = caDangDuyet.getTienDauCa() != null ? caDangDuyet.getTienDauCa().longValue() : 1000000L;
-            long lyThuyet = caDangDuyet.getTienCuoiCaHeThong() != null ? caDangDuyet.getTienCuoiCaHeThong().longValue() : 0L;
+            long lyThuyet = GiaoCaBus.tinhTienCuoiCaHeThong(caDangDuyet) != null ? GiaoCaBus.tinhTienCuoiCaHeThong(caDangDuyet).longValue() : 0L;
             long thucTe = caDangDuyet.getTienCuoiCaThucTe() != null ? caDangDuyet.getTienCuoiCaThucTe().longValue() : 0L;
-            long chenhLech = caDangDuyet.getTienChenhLech() != null ? caDangDuyet.getTienChenhLech().longValue() : 0L;
+            long chenhLech = GiaoCaBus.tinhTienChenhLech(caDangDuyet) != null ? GiaoCaBus.tinhTienChenhLech(caDangDuyet).longValue() : 0L;
             String thoiDiem = caDangDuyet.getGioKetThucThucTe() != null ? caDangDuyet.getGioKetThucThucTe().format(dtf) : LocalDateTime.now().format(dtf);
 
             String lyDoGoc = caDangDuyet.getLyDoChenhLech() != null
@@ -1121,7 +1126,7 @@ public class BanGiaoCaPanel extends JPanel {
         String maGC = String.valueOf(modelLichSu.getValueAt(row, 0));
         try {
             BangGiaoCa bgc = giaoCaBus.layBangGiaoCaTheoMa(maGC);
-            if (bgc == null) throw new SQLException("Không tìm thấy biên bản " + maGC);
+            if (bgc == null) throw new IllegalStateException("Không tìm thấy biên bản " + maGC);
             String maCa = bgc.getCaLamViec() != null ? bgc.getCaLamViec().getMaCa() : "";
             String thuNganGiao = bgc.getNhanVien() != null ? bgc.getNhanVien().getHoTen() : "";
             String nguoiNhan = bgc.getQuanLyDuyet() != null && bgc.getQuanLyDuyet().getHoTen() != null
@@ -1131,8 +1136,8 @@ public class BanGiaoCaPanel extends JPanel {
             hienThiBienBanGiaoCaK80(maGC, maCa, thuNganGiao, nguoiNhan,
                     bgc.getTienDauCa().longValue(), bgc.getTienThuTienMat().longValue(),
                     bgc.getTienChuyenKhoan().longValue(), bgc.getTienHoanTra().longValue(),
-                    bgc.getTienCuoiCaHeThong().longValue(), bgc.getTienCuoiCaThucTe().longValue(),
-                    bgc.getTienChenhLech().longValue(), taoMoTaTrangThai(bgc), thoiDiem, thoiGianDuyet);
+                    GiaoCaBus.tinhTienCuoiCaHeThong(bgc).longValue(), bgc.getTienCuoiCaThucTe().longValue(),
+                    GiaoCaBus.tinhTienChenhLech(bgc).longValue(), taoMoTaTrangThai(bgc), thoiDiem, thoiGianDuyet);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Không thể tải dữ liệu lịch sử K80:\n" + ex.getMessage(),
                     "Lỗi dữ liệu", JOptionPane.ERROR_MESSAGE);

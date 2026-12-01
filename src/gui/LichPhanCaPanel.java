@@ -37,6 +37,12 @@ import java.util.List;
  * - Menu chuột phải (JPopupMenu): Phân công thêm nhân sự, đổi ca, sửa ghi chú, xóa khỏi ca.
  * - Phân quyền cá nhân hóa: Nhân viên mặc định lọc xem lịch cá nhân, Quản lý toàn quyền điều phối.
  */
+/*
+ * MỤC LỤC CHỨC NĂNG — LichPhanCaPanel
+ * - Khởi tạo ma trận phân ca      : khoiTaoGiaoDien(), taoPanelThanhDieuHuong(), taoBangMaTran()
+ * - Nạp & Lưu phân công           : taiDuLieuMaTran(), xuLyLuuPhanCong() -> PhanCaBus -> PhanCaDAO
+ * - Mở Dialog thao tác ca         : moDialogThemNhanVienVaoCa(), moDialogDoiCa(), moDialogXepCaNhanh(), xuatLichLamViec()
+ */
 public class LichPhanCaPanel extends JPanel {
 
     private final PhanCaBus controller;
@@ -71,7 +77,7 @@ public class LichPhanCaPanel extends JPanel {
         setBorder(new EmptyBorder(14, 18, 14, 18));
         setBackground(ThemeColors.BACKGROUND);
 
-        initUI();
+        khoiTaoGiaoDien();
         taiDuLieuMaTran();
     }
 
@@ -86,7 +92,7 @@ public class LichPhanCaPanel extends JPanel {
         }
     }
 
-    private void initUI() {
+    private void khoiTaoGiaoDien() {
         // 1. Header Toolbar
         JPanel pnlHeader = new JPanel(new BorderLayout(0, 8));
         pnlHeader.setOpaque(false);

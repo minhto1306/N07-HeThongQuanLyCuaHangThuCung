@@ -136,7 +136,7 @@ public class VNPayDialog extends JDialog {
 
                     // Đóng server sau khi phản hồi
                     new Thread(() -> {
-                        try { Thread.sleep(1200); } catch (InterruptedException ignored) {}
+                        try { Thread.sleep(1200); } catch (InterruptedException ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
                         dungServer();
                     }).start();
 
@@ -173,7 +173,7 @@ public class VNPayDialog extends JDialog {
             try {
                 localServer.stop(0);
                 localServer = null;
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
         }
     }
 
@@ -384,7 +384,7 @@ public class VNPayDialog extends JDialog {
                     Timer t = new Timer(1500, evt -> btnCopy.setText("Copy"));
                     t.setRepeats(false);
                     t.start();
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
             });
             pnl.add(btnCopy, gbc);
         } else {
@@ -415,7 +415,7 @@ public class VNPayDialog extends JDialog {
                             return ImageIO.read(in);
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
 
                 // Fallback nếu mất mạng: Tự vẽ một khung icon VNPay
                 return taoHinhAnhFallback(260, 260);
@@ -430,7 +430,7 @@ public class VNPayDialog extends JDialog {
                         lblQRCode.setText(null);
                         lblQRCode.setIcon(new ImageIcon(scaled));
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
             }
         };
 
@@ -472,7 +472,7 @@ public class VNPayDialog extends JDialog {
                     String key = URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8.name());
                     String value = URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8.name());
                     result.put(key, value);
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
             }
         }
         return result;

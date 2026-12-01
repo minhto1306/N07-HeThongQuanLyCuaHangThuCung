@@ -125,7 +125,7 @@ public class TheSpaPassDAO {
             ps.setInt(1, the.getTongSoBuoi());
             ps.setInt(2, the.getSoBuoiDaDung());
             ps.setDate(3, Date.valueOf(the.getNgayHetHan() != null ? the.getNgayHetHan() : LocalDate.now().plusDays(90)));
-            ps.setString(4, the.getTrangThai());
+            ps.setString(4, (the.getTrangThai() != null && !the.getTrangThai().isBlank()) ? the.getTrangThai() : "ĐANG HOẠT ĐỘNG");
             ps.setString(5, the.getMaThe());
             return ps.executeUpdate() > 0;
         }

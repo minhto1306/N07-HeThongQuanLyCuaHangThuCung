@@ -46,35 +46,34 @@ public class BangGiaoCaDAO {
                 || giaoCa.getCaLamViec().getMaCa() == null) {
             throw new IllegalArgumentException("Bàn giao ca phải xác định nhân viên và ca làm việc");
         }
-        String sql = "INSERT INTO BangGiaoCa (maGiaoCa, maNhanVien, maCa, tienDauCa, tienCuoiCaHeThong, tienCuoiCaThucTe, tienChenhLech, " +
+        String sql = "INSERT INTO BangGiaoCa (maGiaoCa, maNhanVien, maCa, tienDauCa, tienCuoiCaThucTe, tienChenhLech, " +
                      "tienThuTienMat, tienChuyenKhoan, tienHoanTra, lyDoChenhLech, gioBatDauCa, gioKetThucThucTe, trangThai, maQuanLyDuyet, thoiGianDuyet) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, giaoCa.getMaGiaoCa());
             ps.setString(2, giaoCa.getNhanVien().getMaNhanVien());
             ps.setString(3, giaoCa.getCaLamViec().getMaCa());
             ps.setBigDecimal(4, giaoCa.getTienDauCa());
-            ps.setBigDecimal(5, giaoCa.getTienCuoiCaHeThong());
-            ps.setBigDecimal(6, giaoCa.getTienCuoiCaThucTe());
-            ps.setBigDecimal(7, giaoCa.getTienChenhLech());
-            ps.setBigDecimal(8, giaoCa.getTienThuTienMat());
-            ps.setBigDecimal(9, giaoCa.getTienChuyenKhoan());
-            ps.setBigDecimal(10, giaoCa.getTienHoanTra());
-            ps.setString(11, giaoCa.getLyDoChenhLech());
-            if (giaoCa.getGioBatDauCa() != null) ps.setTimestamp(12, Timestamp.valueOf(giaoCa.getGioBatDauCa()));
-            else ps.setNull(12, Types.TIMESTAMP);
+            ps.setBigDecimal(5, giaoCa.getTienCuoiCaThucTe());
+            ps.setBigDecimal(6, bus.GiaoCaBus.tinhTienChenhLech(giaoCa));
+            ps.setBigDecimal(7, giaoCa.getTienThuTienMat());
+            ps.setBigDecimal(8, giaoCa.getTienChuyenKhoan());
+            ps.setBigDecimal(9, giaoCa.getTienHoanTra());
+            ps.setString(10, giaoCa.getLyDoChenhLech());
+            if (giaoCa.getGioBatDauCa() != null) ps.setTimestamp(11, Timestamp.valueOf(giaoCa.getGioBatDauCa()));
+            else ps.setNull(11, Types.TIMESTAMP);
 
             if (giaoCa.getGioKetThucThucTe() != null) {
-                ps.setTimestamp(13, Timestamp.valueOf(giaoCa.getGioKetThucThucTe()));
+                ps.setTimestamp(12, Timestamp.valueOf(giaoCa.getGioKetThucThucTe()));
             } else {
-                ps.setNull(13, Types.TIMESTAMP);
+                ps.setNull(12, Types.TIMESTAMP);
             }
-            ps.setString(14, giaoCa.getTrangThai() != null ? giaoCa.getTrangThai() : "CHO_DUYET");
-            if (giaoCa.getQuanLyDuyet() != null) ps.setString(15, giaoCa.getQuanLyDuyet().getMaNhanVien());
-            else ps.setNull(15, Types.NVARCHAR);
-            if (giaoCa.getThoiGianDuyet() != null) ps.setTimestamp(16, Timestamp.valueOf(giaoCa.getThoiGianDuyet()));
-            else ps.setNull(16, Types.TIMESTAMP);
+            ps.setString(13, giaoCa.getTrangThai() != null ? giaoCa.getTrangThai() : "CHO_DUYET");
+            if (giaoCa.getQuanLyDuyet() != null) ps.setString(14, giaoCa.getQuanLyDuyet().getMaNhanVien());
+            else ps.setNull(14, Types.NVARCHAR);
+            if (giaoCa.getThoiGianDuyet() != null) ps.setTimestamp(15, Timestamp.valueOf(giaoCa.getThoiGianDuyet()));
+            else ps.setNull(15, Types.TIMESTAMP);
             return ps.executeUpdate() > 0;
         }
     }
@@ -83,24 +82,23 @@ public class BangGiaoCaDAO {
      * Chốt kết ca và ghi nhận đối soát chênh lệch tiền mặt
      */
     public boolean updateBangGiaoCaToanDien(BangGiaoCa giaoCa) throws SQLException {
-        String sql = "UPDATE BangGiaoCa SET tienDauCa=?, tienCuoiCaHeThong=?, tienCuoiCaThucTe=?, tienChenhLech=?, " +
+        String sql = "UPDATE BangGiaoCa SET tienDauCa=?, tienCuoiCaThucTe=?, tienChenhLech=?, " +
                      "tienThuTienMat=?, tienChuyenKhoan=?, tienHoanTra=?, lyDoChenhLech=?, gioBatDauCa=?, " +
                      "gioKetThucThucTe=?, trangThai=? WHERE maGiaoCa=?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setBigDecimal(1, giaoCa.getTienDauCa());
-            ps.setBigDecimal(2, giaoCa.getTienCuoiCaHeThong());
-            ps.setBigDecimal(3, giaoCa.getTienCuoiCaThucTe());
-            ps.setBigDecimal(4, giaoCa.getTienChenhLech());
-            ps.setBigDecimal(5, giaoCa.getTienThuTienMat());
-            ps.setBigDecimal(6, giaoCa.getTienChuyenKhoan());
-            ps.setBigDecimal(7, giaoCa.getTienHoanTra());
-            ps.setString(8, giaoCa.getLyDoChenhLech());
-            if (giaoCa.getGioBatDauCa() != null) ps.setTimestamp(9, Timestamp.valueOf(giaoCa.getGioBatDauCa()));
-            else ps.setNull(9, Types.TIMESTAMP);
-            ps.setTimestamp(10, Timestamp.valueOf(giaoCa.getGioKetThucThucTe() != null ? giaoCa.getGioKetThucThucTe() : LocalDateTime.now()));
-            ps.setString(11, giaoCa.getTrangThai() != null ? giaoCa.getTrangThai() : "CHO_DUYET");
-            ps.setString(12, giaoCa.getMaGiaoCa());
+            ps.setBigDecimal(2, giaoCa.getTienCuoiCaThucTe());
+            ps.setBigDecimal(3, bus.GiaoCaBus.tinhTienChenhLech(giaoCa));
+            ps.setBigDecimal(4, giaoCa.getTienThuTienMat());
+            ps.setBigDecimal(5, giaoCa.getTienChuyenKhoan());
+            ps.setBigDecimal(6, giaoCa.getTienHoanTra());
+            ps.setString(7, giaoCa.getLyDoChenhLech());
+            if (giaoCa.getGioBatDauCa() != null) ps.setTimestamp(8, Timestamp.valueOf(giaoCa.getGioBatDauCa()));
+            else ps.setNull(8, Types.TIMESTAMP);
+            ps.setTimestamp(9, Timestamp.valueOf(giaoCa.getGioKetThucThucTe() != null ? giaoCa.getGioKetThucThucTe() : LocalDateTime.now()));
+            ps.setString(10, giaoCa.getTrangThai() != null ? giaoCa.getTrangThai() : "CHO_DUYET");
+            ps.setString(11, giaoCa.getMaGiaoCa());
             return ps.executeUpdate() > 0;
         }
     }
@@ -131,7 +129,7 @@ public class BangGiaoCaDAO {
                     Timestamp kt = rs.getTimestamp("gioKetThucThucTe");
                     BangGiaoCa bgc = new BangGiaoCa(
                             rs.getString("maGiaoCa"), nv, ca,
-                            rs.getBigDecimal("tienDauCa"), rs.getBigDecimal("tienCuoiCaHeThong"),
+                            rs.getBigDecimal("tienDauCa"), BigDecimal.ZERO,
                             rs.getBigDecimal("tienCuoiCaThucTe"), rs.getBigDecimal("tienChenhLech"),
                             rs.getString("lyDoChenhLech"), kt != null ? kt.toLocalDateTime() : null);
                     boSungThongTinK80(bgc, rs);
@@ -143,20 +141,19 @@ public class BangGiaoCaDAO {
     }
 
     public boolean chotKetCa(BangGiaoCa giaoCa) throws SQLException {
-        String sql = "UPDATE BangGiaoCa SET tienCuoiCaHeThong=?, tienCuoiCaThucTe=?, tienChenhLech=?, tienThuTienMat=?, " +
+        String sql = "UPDATE BangGiaoCa SET tienCuoiCaThucTe=?, tienChenhLech=?, tienThuTienMat=?, " +
                      "tienChuyenKhoan=?, tienHoanTra=?, lyDoChenhLech=?, gioKetThucThucTe=?, trangThai=? WHERE maGiaoCa=?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setBigDecimal(1, giaoCa.getTienCuoiCaHeThong());
-            ps.setBigDecimal(2, giaoCa.getTienCuoiCaThucTe());
-            ps.setBigDecimal(3, giaoCa.getTienChenhLech());
-            ps.setBigDecimal(4, giaoCa.getTienThuTienMat());
-            ps.setBigDecimal(5, giaoCa.getTienChuyenKhoan());
-            ps.setBigDecimal(6, giaoCa.getTienHoanTra());
-            ps.setString(7, giaoCa.getLyDoChenhLech());
-            ps.setTimestamp(8, Timestamp.valueOf(giaoCa.getGioKetThucThucTe() != null ? giaoCa.getGioKetThucThucTe() : LocalDateTime.now()));
-            ps.setString(9, giaoCa.getTrangThai() != null ? giaoCa.getTrangThai() : "CHO_DUYET");
-            ps.setString(10, giaoCa.getMaGiaoCa());
+            ps.setBigDecimal(1, giaoCa.getTienCuoiCaThucTe());
+            ps.setBigDecimal(2, bus.GiaoCaBus.tinhTienChenhLech(giaoCa));
+            ps.setBigDecimal(3, giaoCa.getTienThuTienMat());
+            ps.setBigDecimal(4, giaoCa.getTienChuyenKhoan());
+            ps.setBigDecimal(5, giaoCa.getTienHoanTra());
+            ps.setString(6, giaoCa.getLyDoChenhLech());
+            ps.setTimestamp(7, Timestamp.valueOf(giaoCa.getGioKetThucThucTe() != null ? giaoCa.getGioKetThucThucTe() : LocalDateTime.now()));
+            ps.setString(8, giaoCa.getTrangThai() != null ? giaoCa.getTrangThai() : "CHO_DUYET");
+            ps.setString(9, giaoCa.getMaGiaoCa());
             return ps.executeUpdate() > 0;
         }
     }
@@ -193,7 +190,7 @@ public class BangGiaoCaDAO {
                         nv,
                         ca,
                         rs.getBigDecimal("tienDauCa"),
-                        rs.getBigDecimal("tienCuoiCaHeThong"),
+                        BigDecimal.ZERO,
                         rs.getBigDecimal("tienCuoiCaThucTe"),
                         rs.getBigDecimal("tienChenhLech"),
                         rs.getString("lyDoChenhLech"),
@@ -248,7 +245,7 @@ public class BangGiaoCaDAO {
                 BangGiaoCa bgc = new BangGiaoCa(
                         rs.getString("maGiaoCa"), nv, ca,
                         rs.getBigDecimal("tienDauCa"),
-                        rs.getBigDecimal("tienCuoiCaHeThong"),
+                        BigDecimal.ZERO,
                         rs.getBigDecimal("tienCuoiCaThucTe"),
                         rs.getBigDecimal("tienChenhLech"),
                         rs.getString("lyDoChenhLech"),
@@ -261,22 +258,38 @@ public class BangGiaoCaDAO {
         return null;
     }
 
+    private static final String HOA_DON_CT_CTE =
+            "WITH HD_CT AS (" +
+            " SELECT maHoaDon, SUM(tong) AS tongCT FROM (" +
+            "  SELECT maHoaDon, (soLuong * donGiaLucBan) AS tong FROM ChiTietHoaDon_SanPham" +
+            "  UNION ALL" +
+            "  SELECT maHoaDon, (soLuong * donGiaLucBan) AS tong FROM ChiTietHoaDon_DichVu" +
+            " ) x GROUP BY maHoaDon" +
+            ") ";
+    private static final String HOA_DON_NET_EXPR =
+            "(CASE WHEN (ISNULL(ct.tongCT, 0) - ISNULL(h.giamGia, 0) - ISNULL(h.tienDoiDiem, 0) - ISNULL(h.tienBuTruDoiTra, 0)) > 0 " +
+            "THEN (ISNULL(ct.tongCT, 0) - ISNULL(h.giamGia, 0) - ISNULL(h.tienDoiDiem, 0) - ISNULL(h.tienBuTruDoiTra, 0)) ELSE 0 END)";
+
     /** Tổng hóa đơn tiền mặt phát sinh sau lần bàn giao gần nhất. */
     public long tinhDoanhThuTienMatTuThoiDiem(LocalDateTime tuThoiDiem) {
-        String sql = "SELECT ISNULL(SUM(thanhTien), 0) AS tongTienMat FROM HoaDon " +
-                     "WHERE thoiGianThanhToan > ? " +
-                     "AND (trangThaiHoaDon = N'Đã thanh toán' OR trangThaiHoaDon IS NULL) " +
-                     "AND (phuongThucThanhToan LIKE N'%Tiền mặt%' OR phuongThucThanhToan IS NULL)";
+        String sql = HOA_DON_CT_CTE +
+                     "SELECT ISNULL(SUM(" + HOA_DON_NET_EXPR + "), 0) AS tongTienMat FROM HoaDon h " +
+                     "LEFT JOIN HD_CT ct ON ct.maHoaDon = h.maHoaDon " +
+                     "WHERE h.thoiGianThanhToan > ? " +
+                     "AND (h.trangThaiHoaDon = N'Đã thanh toán' OR h.trangThaiHoaDon IS NULL) " +
+                     "AND (h.phuongThucThanhToan LIKE N'%Tiền mặt%' OR h.phuongThucThanhToan IS NULL)";
         return tinhTongTheoThoiDiem(sql, "tongTienMat", tuThoiDiem, "doanh thu tiền mặt theo ca");
     }
 
     /** Tổng hóa đơn chuyển khoản phát sinh sau lần bàn giao gần nhất (chỉ tham khảo). */
     public long tinhDoanhThuChuyenKhoanTuThoiDiem(LocalDateTime tuThoiDiem) {
-        String sql = "SELECT ISNULL(SUM(thanhTien), 0) AS tongCK FROM HoaDon " +
-                     "WHERE thoiGianThanhToan > ? " +
-                     "AND (trangThaiHoaDon = N'Đã thanh toán' OR trangThaiHoaDon IS NULL) " +
-                     "AND phuongThucThanhToan IS NOT NULL " +
-                     "AND phuongThucThanhToan NOT LIKE N'%Tiền mặt%'";
+        String sql = HOA_DON_CT_CTE +
+                     "SELECT ISNULL(SUM(" + HOA_DON_NET_EXPR + "), 0) AS tongCK FROM HoaDon h " +
+                     "LEFT JOIN HD_CT ct ON ct.maHoaDon = h.maHoaDon " +
+                     "WHERE h.thoiGianThanhToan > ? " +
+                     "AND (h.trangThaiHoaDon = N'Đã thanh toán' OR h.trangThaiHoaDon IS NULL) " +
+                     "AND h.phuongThucThanhToan IS NOT NULL " +
+                     "AND h.phuongThucThanhToan NOT LIKE N'%Tiền mặt%'";
         return tinhTongTheoThoiDiem(sql, "tongCK", tuThoiDiem, "doanh thu chuyển khoản theo ca");
     }
 
@@ -290,11 +303,13 @@ public class BangGiaoCaDAO {
     public long tinhDoanhThuTrongCa(LocalDateTime batDau, LocalDateTime ketThuc,
                                     String maNhanVien, boolean tienMat) {
         String dieuKienThanhToan = tienMat
-                ? "(phuongThucThanhToan LIKE N'%Tiền mặt%' OR phuongThucThanhToan IS NULL)"
-                : "phuongThucThanhToan IS NOT NULL AND phuongThucThanhToan NOT LIKE N'%Tiền mặt%'";
-        String sql = "SELECT ISNULL(SUM(thanhTien),0) tong FROM HoaDon "
-                + "WHERE thoiGianThanhToan>=? AND thoiGianThanhToan<=? AND maNhanVien=? "
-                + "AND trangThaiHoaDon=N'Đã thanh toán' AND " + dieuKienThanhToan;
+                ? "(h.phuongThucThanhToan LIKE N'%Tiền mặt%' OR h.phuongThucThanhToan IS NULL)"
+                : "h.phuongThucThanhToan IS NOT NULL AND h.phuongThucThanhToan NOT LIKE N'%Tiền mặt%'";
+        String sql = HOA_DON_CT_CTE
+                + "SELECT ISNULL(SUM(" + HOA_DON_NET_EXPR + "),0) tong FROM HoaDon h "
+                + "LEFT JOIN HD_CT ct ON ct.maHoaDon = h.maHoaDon "
+                + "WHERE h.thoiGianThanhToan>=? AND h.thoiGianThanhToan<=? AND h.maNhanVien=? "
+                + "AND h.trangThaiHoaDon=N'Đã thanh toán' AND " + dieuKienThanhToan;
         return tinhTongTrongKhoang(sql, batDau, ketThuc, maNhanVien);
     }
 
@@ -366,7 +381,7 @@ public class BangGiaoCaDAO {
                             nv,
                             ca,
                             rs.getBigDecimal("tienDauCa"),
-                            rs.getBigDecimal("tienCuoiCaHeThong"),
+                            BigDecimal.ZERO,
                             rs.getBigDecimal("tienCuoiCaThucTe"),
                             rs.getBigDecimal("tienChenhLech"),
                             rs.getString("lyDoChenhLech"),
@@ -384,11 +399,13 @@ public class BangGiaoCaDAO {
      * Tính tổng doanh thu Tiền mặt thực thu trong ngày hôm nay từ bảng HoaDon
      */
     public long tinhDoanhThuTienMatTrongNgay() {
-        String sql = "SELECT ISNULL(SUM(thanhTien), 0) AS tongTienMat " +
-                     "FROM HoaDon " +
-                     "WHERE CAST(ngayLap AS DATE) = CAST(GETDATE() AS DATE) " +
-                     "  AND (trangThaiHoaDon = N'Đã thanh toán' OR trangThaiHoaDon IS NULL) " +
-                     "  AND (phuongThucThanhToan LIKE N'%Tiền mặt%' OR phuongThucThanhToan IS NULL)";
+        String sql = HOA_DON_CT_CTE +
+                     "SELECT ISNULL(SUM(" + HOA_DON_NET_EXPR + "), 0) AS tongTienMat " +
+                     "FROM HoaDon h " +
+                     "LEFT JOIN HD_CT ct ON ct.maHoaDon = h.maHoaDon " +
+                     "WHERE CAST(h.ngayLap AS DATE) = CAST(GETDATE() AS DATE) " +
+                     "  AND (h.trangThaiHoaDon = N'Đã thanh toán' OR h.trangThaiHoaDon IS NULL) " +
+                     "  AND (h.phuongThucThanhToan LIKE N'%Tiền mặt%' OR h.phuongThucThanhToan IS NULL)";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -405,12 +422,14 @@ public class BangGiaoCaDAO {
      * Tính tổng doanh thu Chuyển khoản / QR / VNPay / Thẻ trong ngày hôm nay từ bảng HoaDon
      */
     public long tinhDoanhThuChuyenKhoanTrongNgay() {
-        String sql = "SELECT ISNULL(SUM(thanhTien), 0) AS tongCK " +
-                     "FROM HoaDon " +
-                     "WHERE CAST(ngayLap AS DATE) = CAST(GETDATE() AS DATE) " +
-                     "  AND (trangThaiHoaDon = N'Đã thanh toán' OR trangThaiHoaDon IS NULL) " +
-                     "  AND phuongThucThanhToan IS NOT NULL " +
-                     "  AND phuongThucThanhToan NOT LIKE N'%Tiền mặt%'";
+        String sql = HOA_DON_CT_CTE +
+                     "SELECT ISNULL(SUM(" + HOA_DON_NET_EXPR + "), 0) AS tongCK " +
+                     "FROM HoaDon h " +
+                     "LEFT JOIN HD_CT ct ON ct.maHoaDon = h.maHoaDon " +
+                     "WHERE CAST(h.ngayLap AS DATE) = CAST(GETDATE() AS DATE) " +
+                     "  AND (h.trangThaiHoaDon = N'Đã thanh toán' OR h.trangThaiHoaDon IS NULL) " +
+                     "  AND h.phuongThucThanhToan IS NOT NULL " +
+                     "  AND h.phuongThucThanhToan NOT LIKE N'%Tiền mặt%'";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -509,7 +528,7 @@ public class BangGiaoCaDAO {
                         nv,
                         ca,
                         rs.getBigDecimal("tienDauCa"),
-                        rs.getBigDecimal("tienCuoiCaHeThong"),
+                        BigDecimal.ZERO,
                         rs.getBigDecimal("tienCuoiCaThucTe"),
                         rs.getBigDecimal("tienChenhLech"),
                         rs.getString("lyDoChenhLech"),
@@ -547,7 +566,7 @@ public class BangGiaoCaDAO {
                 Timestamp kt = rs.getTimestamp("gioKetThucThucTe");
                 BangGiaoCa bgc = new BangGiaoCa(
                         rs.getString("maGiaoCa"), nv, ca,
-                        rs.getBigDecimal("tienDauCa"), rs.getBigDecimal("tienCuoiCaHeThong"),
+                        rs.getBigDecimal("tienDauCa"), BigDecimal.ZERO,
                         rs.getBigDecimal("tienCuoiCaThucTe"), rs.getBigDecimal("tienChenhLech"),
                         rs.getString("lyDoChenhLech"), kt != null ? kt.toLocalDateTime() : null);
                 boSungThongTinK80(bgc, rs);

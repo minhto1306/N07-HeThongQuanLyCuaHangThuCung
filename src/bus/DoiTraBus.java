@@ -93,7 +93,7 @@ public class DoiTraBus {
             return hoaDonDAO.luuPhieuDoiTra(pdt, sdtKhachHang, diemKhauTru);
         } catch (SQLException e) {
             System.err.println("[DoiTraBus] Lỗi luuPhieuDoiTra: " + e.getMessage());
-            return false;
+            throw new IllegalStateException(e.getMessage(), e);
         }
     }
 

@@ -6,7 +6,6 @@ import java.math.BigDecimal;
  * Thực thể Chi tiết đổi trả mặt hàng
  */
 public class ChiTietDoiTra {
-    private String maChiTietDoiTra;
     private PhieuDoiTra phieuDoiTra;
     private SanPham sanPham;
     private int soLuongDoiTra;
@@ -23,20 +22,11 @@ public class ChiTietDoiTra {
         this.tienHoanLai = BigDecimal.ZERO;
     }
 
-    public ChiTietDoiTra(String maChiTietDoiTra, PhieuDoiTra phieuDoiTra, SanPham sanPham, int soLuongDoiTra, BigDecimal tienHoanLai) {
-        this.maChiTietDoiTra = maChiTietDoiTra;
+    public ChiTietDoiTra(PhieuDoiTra phieuDoiTra, SanPham sanPham, int soLuongDoiTra, BigDecimal tienHoanLai) {
         this.phieuDoiTra = phieuDoiTra;
         this.sanPham = sanPham;
         this.soLuongDoiTra = soLuongDoiTra;
         this.tienHoanLai = tienHoanLai != null ? tienHoanLai : BigDecimal.ZERO;
-    }
-
-    public String getMaChiTietDoiTra() {
-        return maChiTietDoiTra;
-    }
-
-    public void setMaChiTietDoiTra(String maChiTietDoiTra) {
-        this.maChiTietDoiTra = maChiTietDoiTra;
     }
 
     public PhieuDoiTra getPhieuDoiTra() {
@@ -103,7 +93,7 @@ public class ChiTietDoiTra {
     @Override
     public String toString() {
         return "ChiTietDoiTra{" +
-                "maChiTietDoiTra='" + maChiTietDoiTra + '\'' +
+                "phieuDoiTra=" + (phieuDoiTra != null ? phieuDoiTra.getMaPhieuDoiTra() : "null") +
                 ", sanPham=" + (sanPham != null ? sanPham.getTenSanPham() : "null") +
                 ", soLuongDoiTra=" + soLuongDoiTra +
                 ", tienHoanLai=" + tienHoanLai +

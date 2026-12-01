@@ -501,7 +501,7 @@ public class LoginForm extends JFrame {
             try {
                 com.formdev.flatlaf.FlatLightLaf.setup();
                 UIManager.put("PasswordField.showRevealButton", true);
-            } catch (Exception ignored2) {}
+            } catch (Exception ignored2) { System.err.println("[LoginForm] " + ignored2.getMessage()); }
         }
 
         SwingUtilities.invokeLater(() -> new LoginForm().setVisible(true));

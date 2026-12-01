@@ -31,6 +31,12 @@ import java.util.regex.Pattern;
  * Thiết kế giao diện tông Warm Peach / Soft Apricot, tích hợp Lucide Icons đồng bộ.
  * Hỗ trợ kết nối trực tiếp với NhapSanPhamVaLoHangDialog và ThietLapQuyDoiDialog.
  */
+/*
+ * MỤC LỤC CHỨC NĂNG — KhoLoHangPanel
+ * - Dựng 3 Tab Kho                : taoTabSanPhamDonVi(), taoTabLoHangFEFO(), taoTabDiemDatHangROP()
+ * - Xuất / Nhập tồn theo FEFO     : truTonKhoTheoFEFO(), congTonKho(), tinhToanDanhSachROP()
+ * - Mở Dialog & Đồng bộ           : moDialogNhapHang(), moDialogQuyDoi(), moDialogDeXuatNhapHang() -> KhoLoHangBus -> SanPhamDAO / LoHangDAO
+ */
 public class KhoLoHangPanel extends JPanel {
 
     public static class LoHangRecord {
@@ -134,7 +140,7 @@ public class KhoLoHangPanel extends JPanel {
                 int tru = Math.min(lo.soLuongTon, canTru);
                 lo.soLuongTon -= tru;
                 canTru -= tru;
-                try { khoBus.truTonKho(lo.soLo, tru); } catch (Exception ignored) {}
+                try { khoBus.truTonKho(lo.soLo, tru); } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
                 if (lo.soLuongTon == 0) {
                     lo.trangThaiFEFO = "ĐÃ HẾT TỒN LÔ";
                 } else if (lo.soLuongTon <= 10 && !lo.trangThaiFEFO.toUpperCase().contains("CẬN DATE")
@@ -158,7 +164,7 @@ public class KhoLoHangPanel extends JPanel {
             boolean match = lo.maSP.equalsIgnoreCase(maSP) || lo.tenSP.equalsIgnoreCase(maSP);
             if (match) {
                 lo.soLuongTon += soLuongHoan;
-                try { khoBus.congTonKho(lo.soLo, soLuongHoan); } catch (Exception ignored) {}
+                try { khoBus.congTonKho(lo.soLo, soLuongHoan); } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
                 if ("ĐÃ HẾT TỒN LÔ".equalsIgnoreCase(lo.trangThaiFEFO)) {
                     lo.trangThaiFEFO = "AN TOÀN (> 6 tháng)";
                 }
@@ -393,7 +399,7 @@ public class KhoLoHangPanel extends JPanel {
                 }
                 return;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
         modelSanPham.addRow(new Object[]{"SP001", "Hạt Royal Canin Kitten 2kg", "Thức ăn thú cưng", "Gói", "1", "Có", "380,000 đ", "Dành cho mèo con dưới 12 tháng"});
         modelSanPham.addRow(new Object[]{"SP002", "Pate Whiskas Vị Cá Thu 85g", "Thức ăn thú cưng", "Lon", "1", "Có", "20,000 đ", "Pate dinh dưỡng mèo"});
     }
@@ -658,7 +664,7 @@ public class KhoLoHangPanel extends JPanel {
                         ncc = lo.nhaCungCap;
                         try {
                             giaNhap = Long.parseLong(lo.giaNhap.replaceAll("[^0-9]", ""));
-                        } catch (Exception ignored) {}
+                        } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
                         break;
                     }
                 }

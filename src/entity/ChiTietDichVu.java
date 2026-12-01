@@ -17,9 +17,9 @@ public class ChiTietDichVu extends ChiTietHoaDon {
         this.tienHoaHong = BigDecimal.ZERO;
     }
 
-    public ChiTietDichVu(String maChiTiet, HoaDon hoaDon, int soLuong, BigDecimal donGiaLucBan,
+    public ChiTietDichVu(HoaDon hoaDon, int soLuong, BigDecimal donGiaLucBan,
                          DichVu dichVu, ThuCung thuCung, NhanVien ktvThucHien, BigDecimal tienHoaHong) {
-        super(maChiTiet, hoaDon, soLuong, donGiaLucBan);
+        super(hoaDon, soLuong, donGiaLucBan);
         this.dichVu = dichVu;
         super.dichVu = dichVu;
         this.thuCung = thuCung;
@@ -80,11 +80,9 @@ public class ChiTietDichVu extends ChiTietHoaDon {
     @Override
     public String toString() {
         return "ChiTietDichVu{" +
-                "maChiTiet='" + maChiTiet + '\'' +
-                ", tenKhoanMuc='" + getTenKhoanMuc() + '\'' +
+                "tenKhoanMuc='" + getTenKhoanMuc() + '\'' +
                 ", soLuong=" + soLuong +
                 ", donGia=" + donGiaLucBan +
-                ", thanhTien=" + getThanhTien() +
                 ", hoaHong=" + tienHoaHong +
                 '}';
     }

@@ -11,7 +11,6 @@ public class BangGiaoCa {
     private NhanVien nhanVien;
     private CaLamViec caLamViec;
     private BigDecimal tienDauCa;
-    private BigDecimal tienCuoiCaHeThong;
     private BigDecimal tienCuoiCaThucTe;
     private BigDecimal tienThuTienMat;
     private BigDecimal tienChuyenKhoan;
@@ -25,7 +24,6 @@ public class BangGiaoCa {
 
     public BangGiaoCa() {
         this.tienDauCa = BigDecimal.ZERO;
-        this.tienCuoiCaHeThong = BigDecimal.ZERO;
         this.tienCuoiCaThucTe = BigDecimal.ZERO;
         this.tienThuTienMat = BigDecimal.ZERO;
         this.tienChuyenKhoan = BigDecimal.ZERO;
@@ -40,7 +38,6 @@ public class BangGiaoCa {
         this.nhanVien = nhanVien;
         this.caLamViec = caLamViec;
         this.tienDauCa = tienDauCa != null ? tienDauCa : BigDecimal.ZERO;
-        this.tienCuoiCaHeThong = tienCuoiCaHeThong != null ? tienCuoiCaHeThong : BigDecimal.ZERO;
         this.tienCuoiCaThucTe = tienCuoiCaThucTe != null ? tienCuoiCaThucTe : BigDecimal.ZERO;
         this.lyDoChenhLech = lyDoChenhLech;
         this.gioKetThucThucTe = gioKetThucThucTe;
@@ -97,27 +94,12 @@ public class BangGiaoCa {
         this.tienDauCa = tienDauCa;
     }
 
-    public BigDecimal getTienCuoiCaHeThong() {
-        return tienCuoiCaHeThong;
-    }
-
-    public void setTienCuoiCaHeThong(BigDecimal tienCuoiCaHeThong) {
-        this.tienCuoiCaHeThong = tienCuoiCaHeThong;
-    }
-
     public BigDecimal getTienCuoiCaThucTe() {
         return tienCuoiCaThucTe;
     }
 
     public void setTienCuoiCaThucTe(BigDecimal tienCuoiCaThucTe) {
         this.tienCuoiCaThucTe = tienCuoiCaThucTe;
-    }
-
-    /** Derived attribute: calculated as tienCuoiCaThucTe - tienCuoiCaHeThong (not stored as a field). */
-    public BigDecimal getTienChenhLech() {
-        BigDecimal thucTe = tienCuoiCaThucTe != null ? tienCuoiCaThucTe : BigDecimal.ZERO;
-        BigDecimal heThong = tienCuoiCaHeThong != null ? tienCuoiCaHeThong : BigDecimal.ZERO;
-        return thucTe.subtract(heThong);
     }
 
     public BigDecimal getTienThuTienMat() { return tienThuTienMat; }
@@ -156,14 +138,6 @@ public class BangGiaoCa {
     /**
      * Tự động tính chênh lệch giữa tiền thực tế và tiền hệ thống
      */
-    /**
-     * Tự động tính chênh lệch giữa tiền thực tế và tiền hệ thống.
-     * note lai: logic tinh toan chinh da chuyen ve GiaoCaBus, giu lai method nay de tuong thich nguoc an toan.
-     */
-    public void capNhatTienChenhLech() {
-        // tienChenhLech is derived dynamically in getTienChenhLech()
-    }
-
     @Override
     public String toString() {
         return "BangGiaoCa{" +
@@ -172,7 +146,6 @@ public class BangGiaoCa {
                 ", caLamViec=" + (caLamViec != null ? caLamViec.getTenCa() : "null") +
                 ", tienDauCa=" + tienDauCa +
                 ", tienCuoiCaThucTe=" + tienCuoiCaThucTe +
-                ", tienChenhLech=" + getTienChenhLech() +
                 '}';
     }
 }

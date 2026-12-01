@@ -28,6 +28,12 @@ import java.util.List;
  * - Trực quan trạng thái Happy Hues 15: Phòng Trống (#c3f0ca), Đang có khách (#ffc6c7), Đang dọn dẹp (#fef3c7).
  * - Quy trình nghiệp vụ: Check-in, Nhật ký dinh dưỡng & chăm sóc trong ngày, Check-out tự động đẩy sang POS.
  */
+/*
+ * MỤC LỤC CHỨC NĂNG — PetHotelPanel
+ * - Khởi tạo lưới phòng & KPI     : khoiTaoGiaoDien(), taoTheKpi(), locVaHienThiGridPhong(), taoThePhongCard()
+ * - Check-in / Check-out phòng    : moDialogCheckIn(), thucHienCheckOut(), hoanTatCheckOutSauThanhToan()
+ * - Luồng BUS / DAO               : PetHotelBus -> PhongLuuTruDAO (PhongLuuTru, LichSuLuuTru)
+ */
 public class PetHotelPanel extends JPanel {
 
     private final DecimalFormat dfMoney = new DecimalFormat("#,### đ");
@@ -137,8 +143,8 @@ public class PetHotelPanel extends JPanel {
         lblKpiPhongTrong = new JLabel("6", SwingConstants.LEFT);
         lblKpiDangDonDep = new JLabel("1", SwingConstants.LEFT);
 
-        pnlKPIs.add(taoTheKpi("TỔNG SỐ PHÒNG", lblKpiTongPhong, "Quy mô 12 chuồng tiêu chuẩn/VIP", ThemeColors.SURFACE, ThemeColors.TEXT_PRIMARY, IconHelper.BOXES));
-        pnlKPIs.add(taoTheKpi("ĐANG CÓ KHÁCH", lblKpiDangLuuTru, "Công suất 42% đang lưu trú", new Color(0xFF, 0xEB, 0xEE), new Color(0x9E, 0x22, 0x38), IconHelper.PAW));
+        pnlKPIs.add(taoTheKpi("TỔNG SỐ PHÒNG", lblKpiTongPhong, "Tổng số chuồng tiêu chuẩn/VIP", ThemeColors.SURFACE, ThemeColors.TEXT_PRIMARY, IconHelper.BOXES));
+        pnlKPIs.add(taoTheKpi("ĐANG CÓ KHÁCH", lblKpiDangLuuTru, "Phòng đang có thú cưng lưu trú", new Color(0xFF, 0xEB, 0xEE), new Color(0x9E, 0x22, 0x38), IconHelper.PAW));
         pnlKPIs.add(taoTheKpi("PHÒNG TRỐNG", lblKpiPhongTrong, "Sẵn sàng tiếp nhận ngay", new Color(0xED, 0xFA, 0xEE), new Color(0x23, 0x4E, 0x27), IconHelper.CHECK));
         pnlKPIs.add(taoTheKpi("ĐANG DỌN DẸP", lblKpiDangDonDep, "Khử trùng tia cực tím & đệm", new Color(0xFE, 0xF3, 0xC7), new Color(0x92, 0x40, 0x0E), IconHelper.REFRESH));
 
@@ -573,7 +579,7 @@ public class PetHotelPanel extends JPanel {
                 try {
                     String rawPhi = txtEditPhi.getText().trim().replaceAll("[^0-9]", "");
                     p.setPhiDichVuPhatSinh(rawPhi.isEmpty() ? 0L : Long.parseLong(rawPhi));
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) { System.err.println("[PetHotelPanel] " + ignored.getMessage()); }
                 luuPhongXuongDB(p);
                 locVaHienThiGridPhong();
                 capNhatKhungChiTiet(p);

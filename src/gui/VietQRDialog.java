@@ -296,7 +296,7 @@ public class VietQRDialog extends JDialog {
                     Timer t = new Timer(1500, evt -> btnCopy.setText("Copy"));
                     t.setRepeats(false);
                     t.start();
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) { System.err.println("[VietQRDialog] " + ignored.getMessage()); }
             });
             pnl.add(btnCopy, gbc);
         } else {

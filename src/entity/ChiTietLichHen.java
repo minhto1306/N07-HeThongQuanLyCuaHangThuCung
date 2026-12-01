@@ -4,7 +4,6 @@ package entity;
  * Thực thể Chi tiết lịch hẹn
  */
 public class ChiTietLichHen {
-    private String maChiTietLichHen;
     private LichHen lichHen;
     private ThuCung thuCung;
     private DichVu dichVu;
@@ -12,20 +11,11 @@ public class ChiTietLichHen {
 
     public ChiTietLichHen() {}
 
-    public ChiTietLichHen(String maChiTietLichHen, LichHen lichHen, ThuCung thuCung, DichVu dichVu, NhanVien ktvChiDinh) {
-        this.maChiTietLichHen = maChiTietLichHen;
+    public ChiTietLichHen(LichHen lichHen, ThuCung thuCung, DichVu dichVu, NhanVien ktvChiDinh) {
         this.lichHen = lichHen;
         this.thuCung = thuCung;
         this.dichVu = dichVu;
         this.ktvChiDinh = ktvChiDinh;
-    }
-
-    public String getMaChiTietLichHen() {
-        return maChiTietLichHen;
-    }
-
-    public void setMaChiTietLichHen(String maChiTietLichHen) {
-        this.maChiTietLichHen = maChiTietLichHen;
     }
 
     public LichHen getLichHen() {
@@ -63,7 +53,7 @@ public class ChiTietLichHen {
     @Override
     public String toString() {
         return "ChiTietLichHen{" +
-                "maChiTietLichHen='" + maChiTietLichHen + '\'' +
+                "lichHen=" + (lichHen != null ? lichHen.getMaLichHen() : "null") +
                 ", thuCung=" + (thuCung != null ? thuCung.getTenThuCung() : "null") +
                 ", dichVu=" + (dichVu != null ? dichVu.getTenDichVu() : "null") +
                 ", ktvChiDinh=" + (ktvChiDinh != null ? ktvChiDinh.getHoTen() : "null") +

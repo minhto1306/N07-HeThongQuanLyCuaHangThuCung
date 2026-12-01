@@ -125,7 +125,6 @@ public class SpaPassBus {
                 java.time.LocalDate.now(),
                 java.time.LocalDate.now().plusMonths(6)
         );
-        the.setSoBuoiConLai(soBuoi);
         the.setSoBuoiDaDung(0);
         the.setTrangThai("ĐANG HOẠT ĐỘNG");
         try {
@@ -164,13 +163,11 @@ public class SpaPassBus {
         if (the == null) return false;
 
         int oldTongBuoi = the.getTongSoBuoi();
-        int oldConLai = the.getSoBuoiConLai();
         java.time.LocalDate oldNgayHetHan = the.getNgayHetHan();
         String oldTrangThai = the.getTrangThai();
 
         if (soBuoi > 0) {
             the.setTongSoBuoi(the.getTongSoBuoi() + soBuoi);
-            the.setSoBuoiConLai(the.getSoBuoiConLai() + soBuoi);
         }
         if (soNgayGiaHan > 0) {
             the.setNgayHetHan(the.getNgayHetHan() != null ? the.getNgayHetHan().plusDays(soNgayGiaHan) : java.time.LocalDate.now().plusDays(soNgayGiaHan));
@@ -189,20 +186,21 @@ public class SpaPassBus {
 
         // Rollback memory if DB update fails
         the.setTongSoBuoi(oldTongBuoi);
-        the.setSoBuoiConLai(oldConLai);
         the.setNgayHetHan(oldNgayHetHan);
         the.setTrangThai(oldTrangThai);
         return false;
+    }
+
+    public static int tinhSoBuoiConLai(TheSpaPass the) {
+        if (the == null) return 0;
+        return Math.max(0, the.getTongSoBuoi() - the.getSoBuoiDaDung());
     }
 
     // note lai: logic trang thai va kiem tra the con dung duoc khong chuyen tu entity sang BUS
     // entity TheSpaPass chi thuan POJO chua data thoi
     public static void capNhatTrangThai(TheSpaPass the) {
         if (the == null) return;
-        if (the.getTongSoBuoi() > 0 && the.getSoBuoiDaDung() > 0) {
-            the.setSoBuoiConLai(Math.max(0, the.getTongSoBuoi() - the.getSoBuoiDaDung()));
-        }
-        if (the.getSoBuoiConLai() <= 0) {
+        if (tinhSoBuoiConLai(the) <= 0) {
             the.setTrangThai("ĐÃ HẾT BUỔI");
         } else if (the.getNgayHetHan() != null && java.time.LocalDate.now().isAfter(the.getNgayHetHan())) {
             the.setTrangThai("HẾT HẠN SỬ DỤNG");
@@ -218,6 +216,6 @@ public class SpaPassBus {
     public static boolean coTheSuDung(TheSpaPass the) {
         if (the == null) return false;
         capNhatTrangThai(the);
-        return "ĐANG HOẠT ĐỘNG".equalsIgnoreCase(the.getTrangThai()) && the.getSoBuoiConLai() > 0;
+        return "ĐANG HOẠT ĐỘNG".equalsIgnoreCase(the.getTrangThai()) && tinhSoBuoiConLai(the) > 0;
     }
 }

@@ -34,6 +34,12 @@ import java.util.Map;
  * - Tích hợp 2 biểu đồ Graphics2D chuyên nghiệp: BarChartPanel (Doanh thu 7 ngày) và DonutChartPanel (Cơ cấu doanh thu & Tiến độ dịch vụ).
  * - Bảng JTable hiển thị rõ ràng với badge trạng thái màu sắc, tự động đồng bộ real-time với POS và Kho FEFO.
  */
+/*
+ * MỤC LỤC CHỨC NĂNG — TongQuanPanel
+ * - Chuyển 3 chế độ Dashboard     : taoViewOperational(), taoViewStrategic(), taoViewAnalytical(), switchMode()
+ * - Nạp số liệu & Biểu đồ         : lamMoiDuLieuDashboardAll(), lamMoiDuLieuDashboard() -> ThongKeBus / ThuCungBus -> BaoCaoThongKeDAO
+ * - Xuất báo cáo                  : xuatBaoCaoDoanhThu(), xuatThongKeDichVu() -> BaoCaoThongKeDialog
+ */
 public class TongQuanPanel extends JPanel {
 
     private static final List<TongQuanPanel> INSTANCES = new ArrayList<>();
@@ -382,7 +388,7 @@ public class TongQuanPanel extends JPanel {
                             try {
                                 String num = mon[6].toString().replaceAll("[^0-9]", "").trim();
                                 if (!num.isEmpty()) tt = Long.parseLong(num);
-                            } catch (Exception ignored) {}
+                            } catch (Exception ignored) { System.err.println("[TongQuanPanel] " + ignored.getMessage()); }
                             if (!spAgg.containsKey(ma)) {
                                 spAgg.put(ma, new Object[]{ma, ten, loai, sl, tt});
                             } else {
@@ -421,7 +427,7 @@ public class TongQuanPanel extends JPanel {
                         });
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { System.err.println("[TongQuanPanel] " + ignored.getMessage()); }
         }
 
         // 6. Cập nhật số liệu Chế độ Phân tích (Analytical View - từ CSDL thực tế)

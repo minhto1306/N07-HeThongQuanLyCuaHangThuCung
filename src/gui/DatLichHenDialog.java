@@ -464,7 +464,7 @@ public class DatLichHenDialog extends JDialog {
             int idx = dvStr.lastIndexOf("- ");
             try {
                 return Integer.parseInt(dvStr.substring(idx + 2, dvStr.length() - 2).trim());
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { System.err.println("[DatLichHenDialog] " + ignored.getMessage()); }
         }
         return 45;
     }
@@ -515,7 +515,7 @@ public class DatLichHenDialog extends JDialog {
                                         bookedSlots.add(slot);
                                     }
                                 }
-                            } catch (Exception ignored) {}
+                            } catch (Exception ignored) { System.err.println("[DatLichHenDialog] " + ignored.getMessage()); }
                         }
                     }
                 }
@@ -612,7 +612,7 @@ public class DatLichHenDialog extends JDialog {
         KhachHang kh = null;
         try {
             kh = new dao.KhachHangDAO().findBySoDienThoai(sdt);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { System.err.println("[DatLichHenDialog] " + ignored.getMessage()); }
         if (kh == null) {
             kh = new KhachHang(utils.MaTuSinhHelper.sinhMaKhachHang(), hoTen, sdt, 0);
         }
@@ -674,7 +674,7 @@ public class DatLichHenDialog extends JDialog {
         }
 
         LichHen lh = new LichHen(maLH, kh, ktv, henDateTime, "Đã đặt", sbNote.toString());
-        lh.addChiTiet(new ChiTietLichHen(maLH + "_1", lh, tc, dv, ktv));
+        lh.getDsChiTiet().add(new ChiTietLichHen(lh, tc, dv, ktv));
 
         boolean ok = controller.datLichHenMoi(lh);
         if (ok) {

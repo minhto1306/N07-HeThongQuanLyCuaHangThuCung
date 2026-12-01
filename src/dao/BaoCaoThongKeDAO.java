@@ -103,9 +103,9 @@ public class BaoCaoThongKeDAO {
         String sql =
                 "WITH CT_Rev AS (" +
                 " SELECT maHoaDon, SUM(doanhThuHang) doanhThuHang, SUM(doanhThuDV) doanhThuDV FROM (" +
-                "  SELECT maHoaDon, CAST(thanhTien AS BIGINT) doanhThuHang, CAST(0 AS BIGINT) doanhThuDV FROM ChiTietHoaDon_SanPham" +
+                "  SELECT maHoaDon, CAST(soLuong * donGiaLucBan AS BIGINT) doanhThuHang, CAST(0 AS BIGINT) doanhThuDV FROM ChiTietHoaDon_SanPham" +
                 "  UNION ALL" +
-                "  SELECT maHoaDon, CAST(0 AS BIGINT) doanhThuHang, CAST(thanhTien AS BIGINT) doanhThuDV FROM ChiTietHoaDon_DichVu" +
+                "  SELECT maHoaDon, CAST(0 AS BIGINT) doanhThuHang, CAST(soLuong * donGiaLucBan AS BIGINT) doanhThuDV FROM ChiTietHoaDon_DichVu" +
                 " ) t GROUP BY maHoaDon" +
                 ")," +
                 "CT_Cost AS (" +
@@ -121,8 +121,10 @@ public class BaoCaoThongKeDAO {
                 ")" +
                 " SELECT h.maHoaDon, COALESCE(h.thoiGianThanhToan,h.ngayLap) thoiGian," +
                 " COALESCE(kh.hoTen,N'Khách vãng lai') khachHang, COALESCE(nv.hoTen,N'Không xác định') thuNgan," +
-                " CAST(COALESCE(h.thanhTien,0)+COALESCE(h.giamGia,0) AS BIGINT) tienHang," +
-                " CAST(COALESCE(h.giamGia,0) AS BIGINT) giamGia, CAST(COALESCE(h.thanhTien,0) AS BIGINT) doanhThuThuan," +
+                " CAST(COALESCE(rev.doanhThuHang,0)+COALESCE(rev.doanhThuDV,0) AS BIGINT) tienHang," +
+                " CAST(COALESCE(h.giamGia,0) AS BIGINT) giamGia," +
+                " CAST(CASE WHEN (COALESCE(rev.doanhThuHang,0)+COALESCE(rev.doanhThuDV,0)-COALESCE(h.giamGia,0)-COALESCE(h.tienDoiDiem,0)-COALESCE(h.tienBuTruDoiTra,0)) > 0" +
+                "  THEN (COALESCE(rev.doanhThuHang,0)+COALESCE(rev.doanhThuDV,0)-COALESCE(h.giamGia,0)-COALESCE(h.tienDoiDiem,0)-COALESCE(h.tienBuTruDoiTra,0)) ELSE 0 END AS BIGINT) doanhThuThuan," +
                 " CAST(COALESCE(rev.doanhThuHang,0) AS BIGINT) doanhThuHang," +
                 " CAST(COALESCE(rev.doanhThuDV,0) AS BIGINT) doanhThuDV," +
                 " CAST(COALESCE(cost.giaVonHang,0) + COALESCE(cost.giaVonDV,0) AS BIGINT) giaVon," +
@@ -166,7 +168,7 @@ public class BaoCaoThongKeDAO {
         String sql =
                 "SELECT ma, ten, phanNhom, donViTinh, SUM(soLuong) soLuong, SUM(doanhThu) doanhThu FROM (" +
                 " SELECT ct.maSanPham ma, COALESCE(sp.tenSanPham, N'Sản phẩm') ten, N'Hàng hóa' phanNhom," +
-                " COALESCE(sp.donViCoSo, N'Đơn vị') donViTinh, ct.soLuong, CAST(ct.thanhTien AS BIGINT) doanhThu" +
+                " COALESCE(sp.donViCoSo, N'Đơn vị') donViTinh, ct.soLuong, CAST(ct.soLuong * ct.donGiaLucBan AS BIGINT) doanhThu" +
                 " FROM ChiTietHoaDon_SanPham ct" +
                 " JOIN HoaDon h ON h.maHoaDon=ct.maHoaDon" +
                 " LEFT JOIN SanPham sp ON sp.maSanPham=ct.maSanPham" +
@@ -174,7 +176,7 @@ public class BaoCaoThongKeDAO {
                 " AND COALESCE(h.thoiGianThanhToan,h.ngayLap)>=? AND COALESCE(h.thoiGianThanhToan,h.ngayLap)<?" +
                 " UNION ALL" +
                 " SELECT ct.maDichVu ma, COALESCE(d.tenDichVu, N'Dịch vụ') ten, N'Dịch vụ' phanNhom," +
-                " N'Lượt' donViTinh, ct.soLuong, CAST(ct.thanhTien AS BIGINT) doanhThu" +
+                " N'Lượt' donViTinh, ct.soLuong, CAST(ct.soLuong * ct.donGiaLucBan AS BIGINT) doanhThu" +
                 " FROM ChiTietHoaDon_DichVu ct" +
                 " JOIN HoaDon h ON h.maHoaDon=ct.maHoaDon" +
                 " LEFT JOIN DichVu d ON d.maDichVu=ct.maDichVu" +
@@ -207,9 +209,12 @@ public class BaoCaoThongKeDAO {
     public List<HieuSuatNhanSuRow> getHieuSuatNhanSu(LocalDateTime tu, LocalDateTime den) throws SQLException {
         String sql =
                 "WITH PC AS (SELECT maNhanVien,COUNT(*) soCa FROM BangPhanCong WHERE ngayLamViec>=CAST(? AS date) AND ngayLamViec<CAST(? AS date) GROUP BY maNhanVien)," +
-                " HD AS (SELECT maNhanVien,COUNT(*) soHD,SUM(CAST(thanhTien AS BIGINT)) doanhThu FROM HoaDon" +
-                " WHERE trangThaiHoaDon=N'Đã thanh toán' AND COALESCE(thoiGianThanhToan,ngayLap)>=? AND COALESCE(thoiGianThanhToan,ngayLap)<? GROUP BY maNhanVien)," +
-                " DV AS (SELECT dv.maKtvThucHien,COUNT(*) soDV,SUM(CAST(dv.thanhTien AS BIGINT)) doanhThuDV,SUM(CAST(COALESCE(dv.tienHoaHong,0) AS BIGINT)) hoaHong" +
+                " HD AS (SELECT h.maNhanVien,COUNT(*) soHD,SUM(CAST(CASE WHEN (COALESCE(ct.tongCT,0)-COALESCE(h.giamGia,0)-COALESCE(h.tienDoiDiem,0)-COALESCE(h.tienBuTruDoiTra,0)) > 0" +
+                "  THEN (COALESCE(ct.tongCT,0)-COALESCE(h.giamGia,0)-COALESCE(h.tienDoiDiem,0)-COALESCE(h.tienBuTruDoiTra,0)) ELSE 0 END AS BIGINT)) doanhThu FROM HoaDon h" +
+                "  OUTER APPLY (SELECT COALESCE((SELECT SUM(sp.soLuong*sp.donGiaLucBan) FROM ChiTietHoaDon_SanPham sp WHERE sp.maHoaDon=h.maHoaDon),0)" +
+                "   + COALESCE((SELECT SUM(dv.soLuong*dv.donGiaLucBan) FROM ChiTietHoaDon_DichVu dv WHERE dv.maHoaDon=h.maHoaDon),0) AS tongCT) ct" +
+                " WHERE h.trangThaiHoaDon=N'Đã thanh toán' AND COALESCE(h.thoiGianThanhToan,h.ngayLap)>=? AND COALESCE(h.thoiGianThanhToan,h.ngayLap)<? GROUP BY h.maNhanVien)," +
+                " DV AS (SELECT dv.maKtvThucHien,COUNT(*) soDV,SUM(CAST(dv.soLuong * dv.donGiaLucBan AS BIGINT)) doanhThuDV,SUM(CAST(COALESCE(dv.tienHoaHong,0) AS BIGINT)) hoaHong" +
                 " FROM ChiTietHoaDon_DichVu dv JOIN HoaDon h ON h.maHoaDon=dv.maHoaDon" +
                 " WHERE h.trangThaiHoaDon=N'Đã thanh toán' AND COALESCE(h.thoiGianThanhToan,h.ngayLap)>=? AND COALESCE(h.thoiGianThanhToan,h.ngayLap)<? GROUP BY dv.maKtvThucHien)" +
                 " SELECT nv.maNhanVien,nv.hoTen,nv.chucVu,COALESCE(tk.trangThaiHoatDong,1) hoatDong," +

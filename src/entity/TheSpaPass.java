@@ -17,7 +17,6 @@ public class TheSpaPass {
     private String tenGoi;
     private int tongSoBuoi;
     private int soBuoiDaDung;
-    private int soBuoiConLai;
     private long donGiaGoi;
     private LocalDate ngayKichHoat;
     private LocalDate ngayHetHan;
@@ -40,10 +39,10 @@ public class TheSpaPass {
         this.tenGoi = tenGoi;
         this.tongSoBuoi = tongSoBuoi;
         this.soBuoiDaDung = soBuoiDaDung;
-        this.soBuoiConLai = Math.max(0, tongSoBuoi - soBuoiDaDung);
         this.donGiaGoi = donGiaGoi;
         this.ngayKichHoat = ngayKichHoat != null ? ngayKichHoat : LocalDate.now();
         this.ngayHetHan = ngayHetHan != null ? ngayHetHan : LocalDate.now().plusDays(90);
+        this.trangThai = "ĐANG HOẠT ĐỘNG";
     }
 
     // note lai: may ham cap nhat trang thai va kiem tra the con dung duoc khong
@@ -66,9 +65,6 @@ public class TheSpaPass {
 
     public int getSoBuoiDaDung() { return soBuoiDaDung; }
     public void setSoBuoiDaDung(int soBuoiDaDung) { this.soBuoiDaDung = soBuoiDaDung; }
-
-    public int getSoBuoiConLai() { return soBuoiConLai; }
-    public void setSoBuoiConLai(int soBuoiConLai) { this.soBuoiConLai = soBuoiConLai; }
 
     public long getDonGiaGoi() { return donGiaGoi; }
     public void setDonGiaGoi(long donGiaGoi) { this.donGiaGoi = donGiaGoi; }
@@ -97,7 +93,8 @@ public class TheSpaPass {
                 "maThe='" + maThe + '\'' +
                 ", sdtKhachHang='" + sdtKhachHang + '\'' +
                 ", tenGoi='" + tenGoi + '\'' +
-                ", soBuoiConLai=" + soBuoiConLai + "/" + tongSoBuoi +
+                ", tongSoBuoi=" + tongSoBuoi +
+                ", soBuoiDaDung=" + soBuoiDaDung +
                 ", trangThai='" + trangThai + '\'' +
                 '}';
     }

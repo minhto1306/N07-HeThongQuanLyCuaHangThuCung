@@ -104,7 +104,7 @@ public class HoaDonDAO {
         if (hoaDon.getKhachHang() == null || hoaDon.getKhachHang().getMaKhachHang() == null) {
             throw new SQLException("Không thể trừ điểm khi hóa đơn chưa liên kết khách hàng");
         }
-        int diemVuaCong = hoaDon.getThanhTien()
+        int diemVuaCong = bus.BanHangBus.tinhTongTienHoaDon(hoaDon)
                 .divide(new BigDecimal("100000"), 0, RoundingMode.DOWN).intValue();
         String sql = "UPDATE KhachHang SET diemTichLuy="
                 + "CASE WHEN diemTichLuy-?-?-?<0 THEN ? ELSE diemTichLuy-?-? END "
@@ -167,8 +167,8 @@ public class HoaDonDAO {
         }
 
         String sqlInsertSnapshot = "INSERT INTO LichSuLuuTru (maPhong, tenThuCung, tenChu, sdtChu, thoiGianCheckIn, "
-                + "thoiGianCheckOut, soNgayLuuTru, donGiaNgay, phiPhatSinh, tongTien, ghiChu, maHoaDon, trangThaiThanhToan) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, N'DA_THANH_TOAN')";
+                + "thoiGianCheckOut, soNgayLuuTru, donGiaNgay, phiPhatSinh, ghiChu, maHoaDon, trangThaiThanhToan) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, N'DA_THANH_TOAN')";
 
         String sqlPhong = "UPDATE PhongLuuTru SET trangThai=N'ĐANG DỌN DẸP' WHERE maPhong=? AND trangThai=N'ĐANG CÓ KHÁCH'";
 
@@ -188,9 +188,8 @@ public class HoaDonDAO {
                     psSnap.setInt(7, snap.getSoNgayLuuTru());
                     psSnap.setLong(8, snap.getDonGiaNgay());
                     psSnap.setLong(9, snap.getPhiPhatSinh());
-                    psSnap.setLong(10, snap.getTongTien());
-                    psSnap.setString(11, snap.getGhiChu());
-                    psSnap.setString(12, hoaDon != null ? hoaDon.getMaHoaDon() : null);
+                    psSnap.setString(10, snap.getGhiChu());
+                    psSnap.setString(11, hoaDon != null ? hoaDon.getMaHoaDon() : null);
                     if (psSnap.executeUpdate() != 1) {
                         throw new SQLException("Không thể ghi nhận lịch sử lưu trú cho phòng [" + maPhong + "]");
                     }
@@ -279,10 +278,10 @@ public class HoaDonDAO {
                 ct.setDonGiaLucBan(BigDecimal.ZERO);
             }
             if (ct.getDonGiaLucBan().compareTo(BigDecimal.ZERO) < 0
-                    || ct.getThanhTien().compareTo(BigDecimal.ZERO) < 0) {
+                    || bus.BanHangBus.tinhThanhTien(ct).compareTo(BigDecimal.ZERO) < 0) {
                 throw new IllegalArgumentException("Dòng hóa đơn " + (i + 1)
                         + " [" + ct.getTenKhoanMuc() + "]: đơn giá và thành tiền không được âm"
-                        + " (đơn giá=" + ct.getDonGiaLucBan() + ", thành tiền=" + ct.getThanhTien() + ")");
+                        + " (đơn giá=" + ct.getDonGiaLucBan() + ", thành tiền=" + bus.BanHangBus.tinhThanhTien(ct) + ")");
             }
         }
     }
@@ -299,13 +298,13 @@ public class HoaDonDAO {
     }
 
     private void luuHoaDonTrongTransaction(Connection conn, HoaDon hoaDon) throws SQLException {
-        String sqlHoaDon = "INSERT INTO HoaDon (maHoaDon, maKhachHang, maNhanVien, ngayLap, thoiGianThanhToan, giamGia, tienDoiDiem, tienBuTruDoiTra, thanhTien, phuongThucThanhToan, trangThaiHoaDon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sqlHoaDon = "INSERT INTO HoaDon (maHoaDon, maKhachHang, maNhanVien, ngayLap, thoiGianThanhToan, giamGia, tienDoiDiem, tienBuTruDoiTra, phuongThucThanhToan, trangThaiHoaDon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         String sqlUpsertCTSP = "IF EXISTS (SELECT 1 FROM ChiTietHoaDon_SanPham WHERE maHoaDon = ? AND maSanPham = ?) " +
-                "UPDATE ChiTietHoaDon_SanPham SET soLuong = soLuong + ?, thanhTien = thanhTien + ? WHERE maHoaDon = ? AND maSanPham = ? " +
-                "ELSE INSERT INTO ChiTietHoaDon_SanPham (maHoaDon, maSanPham, soLuong, donGiaLucBan, thanhTien) VALUES (?, ?, ?, ?, ?)";
+                "UPDATE ChiTietHoaDon_SanPham SET soLuong = soLuong + ? WHERE maHoaDon = ? AND maSanPham = ? " +
+                "ELSE INSERT INTO ChiTietHoaDon_SanPham (maHoaDon, maSanPham, soLuong, donGiaLucBan) VALUES (?, ?, ?, ?)";
         String sqlCTXuatLo = "INSERT INTO ChiTietXuatLo (maHoaDon, maSanPham, soLo, maQuyDoi, soLuongXuatCoSo) VALUES (?, ?, ?, ?, ?)";
         String sqlTruKho = "UPDATE LoHang SET soLuongTon = soLuongTon - ? WHERE soLo = ? AND soLuongTon >= ?";
-        String sqlCTDichVu = "INSERT INTO ChiTietHoaDon_DichVu (maHoaDon, maDichVu, soLuong, donGiaLucBan, thanhTien, maThuCung, maKtvThucHien, tienHoaHong) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        String sqlCTDichVu = "INSERT INTO ChiTietHoaDon_DichVu (maHoaDon, maDichVu, soLuong, donGiaLucBan, maThuCung, maKtvThucHien, tienHoaHong) VALUES (?, ?, ?, ?, ?, ?, ?)";
         String sqlTichDiem = "UPDATE KhachHang SET diemTichLuy = diemTichLuy + ? WHERE maKhachHang = ?";
 
         bus.BanHangBus.tinhTongTienHoaDon(hoaDon);
@@ -322,9 +321,8 @@ public class HoaDonDAO {
             ps.setBigDecimal(6, hoaDon.getGiamGia() != null ? hoaDon.getGiamGia() : BigDecimal.ZERO);
             ps.setBigDecimal(7, hoaDon.getTienDoiDiem() != null ? hoaDon.getTienDoiDiem() : BigDecimal.ZERO);
             ps.setBigDecimal(8, hoaDon.getTienBuTruDoiTra() != null ? hoaDon.getTienBuTruDoiTra() : BigDecimal.ZERO);
-            ps.setBigDecimal(9, hoaDon.getThanhTien());
-            ps.setString(10, hoaDon.getPhuongThucThanhToan() != null ? hoaDon.getPhuongThucThanhToan() : "Tiền mặt");
-            ps.setString(11, "Đã thanh toán");
+            ps.setString(9, hoaDon.getPhuongThucThanhToan() != null ? hoaDon.getPhuongThucThanhToan() : "Tiền mặt");
+            ps.setString(10, "Đã thanh toán");
             if (ps.executeUpdate() != 1) {
                 throw new SQLException("Không thể ghi hóa đơn " + hoaDon.getMaHoaDon());
             }
@@ -344,7 +342,6 @@ public class HoaDonDAO {
                     }
                 }
                 String maDV = ct.getDichVu() != null ? ct.getDichVu().getMaDichVu() : null;
-                ct.setMaChiTiet(hoaDon.getMaHoaDon() + "_" + (maSP != null ? maSP : (maDV != null ? maDV : "CT" + (index++))));
 
                 if (ct instanceof ChiTietXuatLo) {
                     ChiTietXuatLo xuatLo = (ChiTietXuatLo) ct;
@@ -357,14 +354,12 @@ public class HoaDonDAO {
                     psSP.setString(1, hoaDon.getMaHoaDon());
                     psSP.setString(2, maSP);
                     psSP.setInt(3, ct.getSoLuong());
-                    psSP.setBigDecimal(4, ct.getThanhTien());
-                    psSP.setString(5, hoaDon.getMaHoaDon());
-                    psSP.setString(6, maSP);
-                    psSP.setString(7, hoaDon.getMaHoaDon());
-                    psSP.setString(8, maSP);
-                    psSP.setInt(9, ct.getSoLuong());
-                    psSP.setBigDecimal(10, ct.getDonGiaLucBan());
-                    psSP.setBigDecimal(11, ct.getThanhTien());
+                    psSP.setString(4, hoaDon.getMaHoaDon());
+                    psSP.setString(5, maSP);
+                    psSP.setString(6, hoaDon.getMaHoaDon());
+                    psSP.setString(7, maSP);
+                    psSP.setInt(8, ct.getSoLuong());
+                    psSP.setBigDecimal(9, ct.getDonGiaLucBan());
                     psSP.executeUpdate();
 
                     psXuat.setString(1, hoaDon.getMaHoaDon());
@@ -389,17 +384,16 @@ public class HoaDonDAO {
                     psDV.setString(2, dv.getDichVu().getMaDichVu());
                     psDV.setInt(3, ct.getSoLuong());
                     psDV.setBigDecimal(4, ct.getDonGiaLucBan());
-                    psDV.setBigDecimal(5, ct.getThanhTien());
-                    psDV.setString(6, dv.getThuCung() != null ? dv.getThuCung().getMaThuCung() : null);
-                    psDV.setString(7, dv.getKtvThucHien() != null ? dv.getKtvThucHien().getMaNhanVien() : null);
-                    psDV.setBigDecimal(8, dv.getTienHoaHong() != null ? dv.getTienHoaHong() : BigDecimal.ZERO);
+                    psDV.setString(5, dv.getThuCung() != null ? dv.getThuCung().getMaThuCung() : null);
+                    psDV.setString(6, dv.getKtvThucHien() != null ? dv.getKtvThucHien().getMaNhanVien() : null);
+                    psDV.setBigDecimal(7, dv.getTienHoaHong() != null ? dv.getTienHoaHong() : BigDecimal.ZERO);
                     psDV.executeUpdate();
                 }
             }
         }
 
         if (hoaDon.getKhachHang() != null && hoaDon.getKhachHang().getMaKhachHang() != null) {
-            int diemCong = hoaDon.getThanhTien().divide(new BigDecimal("100000"), 0, RoundingMode.DOWN).intValue();
+            int diemCong = bus.BanHangBus.tinhTongTienHoaDon(hoaDon).divide(new BigDecimal("100000"), 0, RoundingMode.DOWN).intValue();
             if (diemCong > 0) {
                 try (PreparedStatement ps = conn.prepareStatement(sqlTichDiem)) {
                     ps.setInt(1, diemCong);
@@ -435,7 +429,7 @@ public class HoaDonDAO {
         if (map.isEmpty()) return list;
 
         String sqlAllCT = "SELECT CONCAT(sp.maHoaDon, '_', sp.maSanPham) AS maChiTiet, sp.maHoaDon, 'SAN_PHAM' AS loaiChiTiet, " +
-                "sp.soLuong, sp.donGiaLucBan, sp.thanhTien, " +
+                "sp.soLuong, sp.donGiaLucBan, (sp.soLuong * sp.donGiaLucBan) AS thanhTien, " +
                 "xl.soLo, xl.maQuyDoi, xl.soLuongXuatCoSo, sp.maSanPham, s.tenSanPham, dvt.tenDonVi, " +
                 "NULL AS maDichVu, NULL AS tenDichVu, 0 AS thoiLuongPhut, NULL AS maThuCung, NULL AS tenThuCung, NULL AS maKtvThucHien, CAST(0 AS DECIMAL(18,2)) AS tienHoaHong " +
                 "FROM ChiTietHoaDon_SanPham sp " +
@@ -445,7 +439,7 @@ public class HoaDonDAO {
                 "LEFT JOIN DonViTinh dvt ON qd.maDonVi = dvt.maDonVi " +
                 "UNION ALL " +
                 "SELECT CONCAT(dv.maHoaDon, '_', dv.maDichVu) AS maChiTiet, dv.maHoaDon, 'DICH_VU' AS loaiChiTiet, " +
-                "dv.soLuong, dv.donGiaLucBan, dv.thanhTien, " +
+                "dv.soLuong, dv.donGiaLucBan, (dv.soLuong * dv.donGiaLucBan) AS thanhTien, " +
                 "NULL AS soLo, NULL AS maQuyDoi, 0 AS soLuongXuatCoSo, NULL AS maSanPham, NULL AS tenSanPham, NULL AS tenDonVi, " +
                 "dv.maDichVu, d.tenDichVu, d.thoiLuongPhut, dv.maThuCung, tc.tenThuCung, dv.maKtvThucHien, dv.tienHoaHong " +
                 "FROM ChiTietHoaDon_DichVu dv " +
@@ -463,7 +457,7 @@ public class HoaDonDAO {
                     ChiTietHoaDon ct = mapResultSetToChiTiet(rs);
                     if (ct != null) {
                         ct.setHoaDon(hd);
-                        hd.addChiTiet(ct);
+                        hd.getDsChiTiet().add(ct);
                     }
                 }
             }
@@ -501,7 +495,7 @@ public class HoaDonDAO {
     public List<ChiTietHoaDon> getChiTietByHoaDon(String maHoaDon) throws SQLException {
         List<ChiTietHoaDon> list = new ArrayList<>();
         String sql = "SELECT CONCAT(sp.maHoaDon, '_', sp.maSanPham) AS maChiTiet, sp.maHoaDon, 'SAN_PHAM' AS loaiChiTiet, " +
-                "sp.soLuong, sp.donGiaLucBan, sp.thanhTien, " +
+                "sp.soLuong, sp.donGiaLucBan, (sp.soLuong * sp.donGiaLucBan) AS thanhTien, " +
                 "xl.soLo, xl.maQuyDoi, xl.soLuongXuatCoSo, sp.maSanPham, s.tenSanPham, dvt.tenDonVi, " +
                 "NULL AS maDichVu, NULL AS tenDichVu, 0 AS thoiLuongPhut, NULL AS maThuCung, NULL AS tenThuCung, NULL AS maKtvThucHien, CAST(0 AS DECIMAL(18,2)) AS tienHoaHong " +
                 "FROM ChiTietHoaDon_SanPham sp " +
@@ -512,7 +506,7 @@ public class HoaDonDAO {
                 "WHERE sp.maHoaDon = ? " +
                 "UNION ALL " +
                 "SELECT CONCAT(dv.maHoaDon, '_', dv.maDichVu) AS maChiTiet, dv.maHoaDon, 'DICH_VU' AS loaiChiTiet, " +
-                "dv.soLuong, dv.donGiaLucBan, dv.thanhTien, " +
+                "dv.soLuong, dv.donGiaLucBan, (dv.soLuong * dv.donGiaLucBan) AS thanhTien, " +
                 "NULL AS soLo, NULL AS maQuyDoi, 0 AS soLuongXuatCoSo, NULL AS maSanPham, NULL AS tenSanPham, NULL AS tenDonVi, " +
                 "dv.maDichVu, d.tenDichVu, d.thoiLuongPhut, dv.maThuCung, tc.tenThuCung, dv.maKtvThucHien, dv.tienHoaHong " +
                 "FROM ChiTietHoaDon_DichVu dv " +
@@ -556,7 +550,6 @@ public class HoaDonDAO {
             }
 
             ChiTietXuatLo c = new ChiTietXuatLo(
-                    rs.getString("maChiTiet"),
                     null,
                     rs.getInt("soLuong"),
                     rs.getBigDecimal("donGiaLucBan"),
@@ -583,7 +576,6 @@ public class HoaDonDAO {
             ktv.setMaNhanVien(rs.getString("maKtvThucHien"));
 
             return new ChiTietDichVu(
-                    rs.getString("maChiTiet"),
                     null,
                     rs.getInt("soLuong"),
                     rs.getBigDecimal("donGiaLucBan"),

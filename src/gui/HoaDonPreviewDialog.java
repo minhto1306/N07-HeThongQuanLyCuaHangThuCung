@@ -227,7 +227,7 @@ public class HoaDonPreviewDialog extends JDialog {
             pnlLoyalty.setAlignmentX(Component.LEFT_ALIGNMENT);
             pnlLoyalty.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
 
-            String loyaltyStr = "★ Điểm tích lũy cộng thêm: +" + diemCongThem + " điểm"
+            String loyaltyStr = "Điểm tích lũy cộng thêm: +" + diemCongThem + " điểm"
                     + (tongDiemSauTT > 0 ? "  |  Tổng điểm hiện có: " + tongDiemSauTT + " điểm" : "");
             JLabel lblLoyalty = new JLabel(loyaltyStr, SwingConstants.CENTER);
             lblLoyalty.setFont(new Font("Segoe UI", Font.BOLD, 11));

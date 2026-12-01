@@ -102,9 +102,7 @@ public class LichHenDAO {
                         ktv.setHoTen(rs.getString("tenKtv"));
                     }
 
-                    String compositeKey = maLichHen + "|" + rs.getString("maThuCung") + "|" + rs.getString("maDichVu");
                     ChiTietLichHen ct = new ChiTietLichHen(
-                            compositeKey,
                             lh,
                             tc,
                             dv,
@@ -212,17 +210,15 @@ public class LichHenDAO {
     /**
      * Phân công KTV chỉ định cho chi tiết lịch hẹn
      */
-    public boolean capNhatKtvChiDinh(String maChiTietLichHen, String maKtv) throws SQLException {
-        if (maChiTietLichHen == null) return false;
-        String[] parts = maChiTietLichHen.split("\\|");
-        if (parts.length != 3) return false;
+    public boolean capNhatKtvChiDinh(String maLichHen, String maThuCung, String maDichVu, String maKtv) throws SQLException {
+        if (maLichHen == null || maThuCung == null || maDichVu == null) return false;
         String sql = "UPDATE ChiTietLichHen SET maKtvChiDinh = ? WHERE maLichHen = ? AND maThuCung = ? AND maDichVu = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maKtv);
-            ps.setString(2, parts[0]);
-            ps.setString(3, parts[1]);
-            ps.setString(4, parts[2]);
+            ps.setString(2, maLichHen);
+            ps.setString(3, maThuCung);
+            ps.setString(4, maDichVu);
             return ps.executeUpdate() > 0;
         }
     }

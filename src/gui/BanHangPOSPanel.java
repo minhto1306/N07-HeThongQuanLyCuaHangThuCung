@@ -19,7 +19,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.sql.SQLException;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -79,6 +78,13 @@ import utils.UserSession;
  * POS (Catalog Grid Cards + Giỏ hàng 1 chạm). 2. Tab 2: Hóa đơn chờ / Đang thao
  * tác trong ngày (Lưới thẻ Grid Cards 1 chạm khôi phục). 3. Tab 3: Lịch sử Hóa
  * đơn đã thanh toán (Bảng JTable đối soát, bộ lọc ngày, In lại HĐ, Xuất Excel).
+ */
+/*
+ * MỤC LỤC CHỨC NĂNG — BanHangPOSPanel
+ * - Dựng Tab & Giao diện POS      : taoTabPosBanHang(), taoTabHangHoaBanLe(), taoTabDichVuSpa()
+ * - Đồng bộ dữ liệu & Tồn kho     : dongBoToanBoCatalogVaGiaoDien(), dongBoTonKhoCatalogTuDatabase(), dongBoLichSuHoaDonTuDatabase()
+ * - Thanh toán & Tính tiền        : thucHienThanhToan() -> BanHangBus -> HoaDonDAO
+ * - Mở Dialog con                 : VietQRDialog, VNPayDialog, HoaDonPreviewDialog, EmailPreviewDialog
  */
 public class BanHangPOSPanel extends JPanel {
 
@@ -156,7 +162,7 @@ public class BanHangPOSPanel extends JPanel {
 							? hdDb.getNhanVien().getHoTen()
 							: "Lê Anh Minh";
 					long giam = hdDb.getGiamGia() != null ? hdDb.getGiamGia().longValue() : 0L;
-					long thanh = hdDb.getThanhTien() != null ? hdDb.getThanhTien().longValue() : 0L;
+					long thanh = BanHangBus.tinhTongTienHoaDon(hdDb) != null ? BanHangBus.tinhTongTienHoaDon(hdDb).longValue() : 0L;
 					item.giamGia = giam;
 					item.tongThanhToan = thanh;
 					item.tongTienHang = thanh + giam;
@@ -169,7 +175,7 @@ public class BanHangPOSPanel extends JPanel {
 						for (entity.ChiTietHoaDon ct : hdDb.getDsChiTiet()) {
 							long dg = ct.getDonGiaLucBan() != null ? ct.getDonGiaLucBan().longValue() : 0L;
 							int sl = ct.getSoLuong();
-							long tt = ct.getThanhTien() != null ? ct.getThanhTien().longValue() : (dg * sl);
+							long tt = BanHangBus.tinhThanhTien(ct) != null ? BanHangBus.tinhThanhTien(ct).longValue() : (dg * sl);
 							if (ct instanceof entity.ChiTietXuatLo) {
 								entity.ChiTietXuatLo ctx = (entity.ChiTietXuatLo) ct;
 								String maSP = (ctx.getLoHang() != null && ctx.getLoHang().getSanPham() != null)
@@ -716,8 +722,7 @@ public class BanHangPOSPanel extends JPanel {
 			return;
 		try {
 			spnDiemDung.commitEdit();
-		} catch (Exception ignored) {
-		}
+		} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 		int soDiemChon = ((Number) spnDiemDung.getValue()).intValue();
 		if (soDiemChon < 0) {
 			soDiemChon = 0;
@@ -1079,8 +1084,7 @@ public class BanHangPOSPanel extends JPanel {
 			themSanPhamVaoGio(found);
 			try {
 				Toolkit.getDefaultToolkit().beep();
-			} catch (Exception ignored) {
-			}
+			} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 			if (txtQuetBarcode != null) {
 				txtQuetBarcode.setText("");
 				txtQuetBarcode.requestFocusInWindow();
@@ -1441,8 +1445,7 @@ public class BanHangPOSPanel extends JPanel {
 				Object slObj = modelGioHang.getValueAt(i, 4);
 				try {
 					count += Integer.parseInt(slObj.toString().replaceAll("\\D+", ""));
-				} catch (Exception ignored) {
-				}
+				} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 			}
 		}
 		return count;
@@ -2272,8 +2275,7 @@ public class BanHangPOSPanel extends JPanel {
 			if (isManager) {
 				try {
 					diemMoi = Math.max(0, Integer.parseInt(txtDiem.getText().trim()));
-				} catch (NumberFormatException ignored) {
-				}
+				} catch (NumberFormatException ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 			}
 			boolean ok = false;
 			if (khHienTai != null) {
@@ -2374,7 +2376,7 @@ public class BanHangPOSPanel extends JPanel {
 				if (theSpaPassHienTai != null) {
 					if (lblSpaPassStatus != null) {
 						lblSpaPassStatus
-								.setText(theSpaPassHienTai.getTenThe() + ": Còn " + theSpaPassHienTai.getSoBuoiConLai()
+								.setText(theSpaPassHienTai.getTenThe() + ": Còn " + SpaPassBus.tinhSoBuoiConLai(theSpaPassHienTai)
 										+ "/" + theSpaPassHienTai.getTongSoBuoi() + " buổi");
 						lblSpaPassStatus.setForeground(ThemeColors.PRIMARY_ACTIVE);
 					}
@@ -3042,8 +3044,7 @@ public class BanHangPOSPanel extends JPanel {
 		try {
 			if (spnDiemDung != null)
 				spnDiemDung.commitEdit();
-		} catch (Exception ignored) {
-		}
+		} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 		int diemDaDung = (spnDiemDung != null && diemHienCo > 0) ? ((Number) spnDiemDung.getValue()).intValue() : 0;
 		if (diemDaDung < 0)
 			diemDaDung = 0;
@@ -3136,8 +3137,7 @@ public class BanHangPOSPanel extends JPanel {
 								qd = listQd.get(0);
 							}
 						}
-					} catch (Exception ignored) {
-					}
+					} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 
 					int tyLe = (qd != null && qd.getTyLeQuyDoi() > 0) ? qd.getTyLeQuyDoi() : 1;
 					int soLuongCoSoCanXuat = Math.multiplyExact(sl, tyLe);
@@ -3180,10 +3180,10 @@ public class BanHangPOSPanel extends JPanel {
 									slXuat = take;
 								}
 
-								entity.ChiTietXuatLo ct = new entity.ChiTietXuatLo(maHD + "_CT" + (ctSeq++), hdReal,
+								entity.ChiTietXuatLo ct = new entity.ChiTietXuatLo(hdReal,
 										slXuat, donGiaXuat, candidate, qdXuat);
 								ct.setSoLuongXuatCoSo(take);
-								hdReal.addChiTiet(ct);
+								hdReal.getDsChiTiet().add(ct);
 								remainingCoSo -= take;
 							}
 						}
@@ -3212,7 +3212,7 @@ public class BanHangPOSPanel extends JPanel {
 					entity.NhanVien ktvThucHien = nv;
 					String tenDong = String.valueOf(modelGioHang.getValueAt(i, 2));
 					try {
-						List<entity.NhanVien> dsAllNV = new bus.NhanVienBus().layDanhSachNhanVien();
+						List<entity.NhanVien> dsAllNV = busThanhToan.layDanhSachNhanVien();
 						for (entity.NhanVien n : dsAllNV) {
 							if (tenDong.contains(n.getHoTen()) || tenDong.contains(n.getMaNhanVien())) {
 								ktvThucHien = n;
@@ -3229,16 +3229,15 @@ public class BanHangPOSPanel extends JPanel {
 								}
 							}
 						}
-					} catch (Exception ignored) {
-					}
+					} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 
 					java.math.BigDecimal thanhTienDV = dg.multiply(java.math.BigDecimal.valueOf(sl));
 					java.math.BigDecimal hoaHong = thanhTienDV.multiply(new java.math.BigDecimal("0.10")).setScale(0,
 							java.math.RoundingMode.HALF_UP);
 
-					entity.ChiTietDichVu ct = new entity.ChiTietDichVu(maHD + "_CT" + (ctSeq++), hdReal, sl, dg, dv,
+					entity.ChiTietDichVu ct = new entity.ChiTietDichVu(hdReal, sl, dg, dv,
 							null, ktvThucHien, hoaHong);
-					hdReal.addChiTiet(ct);
+					hdReal.getDsChiTiet().add(ct);
 				}
 			}
 
@@ -3265,15 +3264,14 @@ public class BanHangPOSPanel extends JPanel {
 								: bus.TaiChinhHoaDonBus.CHUYEN_KHOAN) : bus.TaiChinhHoaDonBus.KHONG_HOAN_TIEN);
 				pdt.setTrangThaiDoiTra("Hoàn thành");
 
-				int idx = 1;
 				if (thongTinDoiTraHienTai.getDsMonTra() != null) {
 					for (DoiTraTransferData.MonTraLai mon : thongTinDoiTraHienTai.getDsMonTra()) {
-						entity.ChiTietDoiTra ctDoiTra = new entity.ChiTietDoiTra(pdt.getMaPhieuDoiTra() + "_" + (idx++),
+						entity.ChiTietDoiTra ctDoiTra = new entity.ChiTietDoiTra(
 								pdt, new entity.SanPham(mon.getMaSP(), null, "", ""), mon.getSoLuong(),
 								java.math.BigDecimal.valueOf(mon.getThanhTien()));
 						ctDoiTra.setSoLo(mon.getSoLo());
 						ctDoiTra.setSoLuongCoSoHoan(mon.getSoLuongCoSoHoan());
-						pdt.addChiTietDoiTra(ctDoiTra);
+						pdt.getDsChiTietDoiTra().add(ctDoiTra);
 					}
 				}
 				java.math.BigDecimal tongChiTietTra = java.math.BigDecimal.ZERO;
@@ -3329,7 +3327,7 @@ public class BanHangPOSPanel extends JPanel {
 			boolean okHD = busThanhToan.luuGiaoDichPosDayDu(hdReal, pdt, maTheSuDung, theMoi, dsMaPhongHotel,
 					dsSnapshotsHotel, diemDaDung, diemKhauTruDT);
 			if (!okHD) {
-				throw new SQLException("Lưu hóa đơn và cập nhật kho không thành công trong CSDL SQL Server!");
+				throw new IllegalStateException("Lưu hóa đơn và cập nhật kho không thành công trong CSDL SQL Server!");
 			}
 		} catch (Exception ex) {
 			System.err.println("[BanHangPOSPanel] Lỗi ghi Hóa đơn CSDL: " + ex.getMessage());
@@ -3537,7 +3535,7 @@ public class BanHangPOSPanel extends JPanel {
 		}
 		JOptionPane.showMessageDialog(this,
 				"Đã áp dụng 1 buổi Spa Grooming (0 đ) từ thẻ " + theSpaPassHienTai.getTenThe() + "!\n"
-						+ "Số buổi còn lại sau đơn này: " + (theSpaPassHienTai.getSoBuoiConLai() - 1) + "/"
+						+ "Số buổi còn lại sau đơn này: " + (SpaPassBus.tinhSoBuoiConLai(theSpaPassHienTai) - 1) + "/"
 						+ theSpaPassHienTai.getTongSoBuoi() + " buổi.",
 				"Spa Pass Punch Card", JOptionPane.INFORMATION_MESSAGE);
 	}
@@ -3599,7 +3597,7 @@ public class BanHangPOSPanel extends JPanel {
 						continue;
 				}
 				model.addRow(new Object[] { the.getMaThe(), the.getTenKhachHang(), the.getSdtKhachHang(),
-						the.getTenGoi(), the.getTongSoBuoi(), the.getSoBuoiDaDung(), the.getSoBuoiConLai(),
+						the.getTenGoi(), the.getTongSoBuoi(), the.getSoBuoiDaDung(), SpaPassBus.tinhSoBuoiConLai(the),
 						the.getNgayHetHanStr(), the.getTrangThai() });
 			}
 		};
@@ -3649,7 +3647,7 @@ public class BanHangPOSPanel extends JPanel {
 					txtTenKhachHang.setText(the.getTenKhachHang());
 				if (lblSpaPassStatus != null) {
 					lblSpaPassStatus.setText(
-							the.getTenThe() + ": Còn " + the.getSoBuoiConLai() + "/" + the.getTongSoBuoi() + " buổi");
+							the.getTenThe() + ": Còn " + SpaPassBus.tinhSoBuoiConLai(the) + "/" + the.getTongSoBuoi() + " buổi");
 					lblSpaPassStatus.setForeground(ThemeColors.PRIMARY_ACTIVE);
 				}
 				if (btnDungSpaPass != null) {
@@ -4331,8 +4329,7 @@ public class BanHangPOSPanel extends JPanel {
 						if (datePart.length() >= 10) {
 							hdDate = java.time.LocalDate.parse(datePart.substring(0, 10), dFmt);
 						}
-					} catch (Exception ignored) {
-					}
+					} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 				}
 				if (hdDate == null) {
 					matchNgay = false;

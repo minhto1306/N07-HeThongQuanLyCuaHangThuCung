@@ -29,6 +29,12 @@ import java.util.List;
  * 1. Kịch bản A: Trả hàng - Hoàn tiền (Khấu trừ điểm VIP, Hoàn kho nếu nguyên tem).
  * 2. Kịch bản B: Đổi sang món khác (Bù/hoàn chênh lệch, Cập nhật kho cả món cũ và mới).
  */
+/*
+ * MỤC LỤC CHỨC NĂNG — DoiTraHangPanel
+ * - Dựng giao diện Đổi trả        : taoHeader(), taoKhuVucTraCuu(), taoKhuVucBangSanPham(), taoKhuVucKichBanNghiepVu()
+ * - Tra cứu & Tính toán hoàn/bù   : thucHienTraCuuHoaDon(), capNhatTinhToanKichBan(), tinhGiaHoanSauGiamGia()
+ * - Lưu phiếu đổi trả             : thucHienXacNhanDoiTra() -> DoiTraBus -> HoaDonDAO
+ */
 public class DoiTraHangPanel extends JPanel {
 
     private final DoiTraBus doiTraBus = new DoiTraBus();
@@ -152,11 +158,11 @@ public class DoiTraHangPanel extends JPanel {
         txtTraCuu.addActionListener(e -> thucHienTraCuuHoaDon());
 
         JButton btnTim = ThemeColors.createSecondaryButton("Tra cứu HĐ", IconHelper.getIcon(IconHelper.SEARCH, 14, ThemeColors.TEXT_PRIMARY));
-        btnTim.setPreferredSize(new Dimension(110, 34));
+        btnTim.setPreferredSize(new Dimension(130, 34));
         btnTim.addActionListener(e -> thucHienTraCuuHoaDon());
 
         JButton btnChonLichSu = ThemeColors.createSecondaryButton("Chọn từ Lịch sử", IconHelper.getIcon(IconHelper.RECEIPT, 14, ThemeColors.TEXT_SECONDARY));
-        btnChonLichSu.setPreferredSize(new Dimension(140, 34));
+        btnChonLichSu.setPreferredSize(new Dimension(165, 34));
         btnChonLichSu.addActionListener(e -> hienThiDialogChonHoaDonLichSu());
 
         JPanel pnlButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -436,7 +442,7 @@ public class DoiTraHangPanel extends JPanel {
                 btnXacNhanInPhieu.setText("XÁC NHẬN & IN PHIẾU HOÀN TIỀN (80MM)");
                 btnXacNhanInPhieu.setIcon(IconHelper.getIcon(IconHelper.RECEIPT, 16, Color.WHITE));
                 btnXacNhanInPhieu.setBackground(ThemeColors.PRIMARY);
-                btnXacNhanInPhieu.setPreferredSize(new Dimension(340, 44));
+                btnXacNhanInPhieu.setPreferredSize(new Dimension(390, 44));
             }
         } else {
             pnlKichBanBDetails.setBackground(ThemeColors.SURFACE);
@@ -459,7 +465,7 @@ public class DoiTraHangPanel extends JPanel {
         btnXacNhanInPhieu.setFont(new Font("Segoe UI", Font.BOLD, 14));
         btnXacNhanInPhieu.setBackground(ThemeColors.PRIMARY);
         btnXacNhanInPhieu.setForeground(Color.WHITE);
-        btnXacNhanInPhieu.setPreferredSize(new Dimension(340, 44));
+        btnXacNhanInPhieu.setPreferredSize(new Dimension(390, 44));
         btnXacNhanInPhieu.setFocusPainted(false);
         btnXacNhanInPhieu.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnXacNhanInPhieu.setBorder(new CompoundBorder(
@@ -638,7 +644,7 @@ public class DoiTraHangPanel extends JPanel {
                     if (valSlTra instanceof Integer) {
                         slTra = (Integer) valSlTra;
                     } else if (valSlTra != null) {
-                        try { slTra = Integer.parseInt(valSlTra.toString().trim()); } catch (Exception ignored) {}
+                        try { slTra = Integer.parseInt(valSlTra.toString().trim()); } catch (Exception ignored) { System.err.println("[DoiTraHangPanel] " + ignored.getMessage()); }
                     }
 
                     // Giới hạn slTra không vượt quá slMua và >= 1
@@ -743,7 +749,8 @@ public class DoiTraHangPanel extends JPanel {
                 String lyDo = (String) modelSanPham.getValueAt(i, 8);
                 String tinhTrang = (String) modelSanPham.getValueAt(i, 9);
                 boolean nguyenTem = tinhTrang != null && tinhTrang.contains("nguyên tem");
-                String soLo = modelSanPham.getValueAt(i, 10) != null ? modelSanPham.getValueAt(i, 10).toString() : null;
+                String rawSoLo = modelSanPham.getValueAt(i, 10) != null ? modelSanPham.getValueAt(i, 10).toString().trim() : null;
+                String soLo = (rawSoLo == null || rawSoLo.isEmpty() || "—".equals(rawSoLo) || "--".equals(rawSoLo)) ? null : rawSoLo;
                 int slCoSoMoiDonVi = modelSanPham.getValueAt(i, 11) instanceof Number
                         ? ((Number) modelSanPham.getValueAt(i, 11)).intValue() : 1;
 
@@ -788,7 +795,7 @@ public class DoiTraHangPanel extends JPanel {
                     if (cfQuaHan != JOptionPane.YES_OPTION) return;
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { System.err.println("[DoiTraHangPanel] " + ignored.getMessage()); }
 
         // Nếu chọn Kịch bản B: Chuyển dữ liệu sang màn hình Bán hàng POS để thanh toán chênh lệch
         if (!laKichBanA) {
@@ -902,7 +909,6 @@ public class DoiTraHangPanel extends JPanel {
                 int sl = (Integer) mon[3];
                 long thanhTien = (Long) mon[5];
                 entity.ChiTietDoiTra chiTiet = new entity.ChiTietDoiTra(
-                        pdt.getMaPhieuDoiTra() + "_" + (idx++),
                         pdt, new entity.SanPham(ma, null, "", ""), sl,
                         java.math.BigDecimal.valueOf(thanhTien)
                 );
@@ -910,7 +916,7 @@ public class DoiTraHangPanel extends JPanel {
                     chiTiet.setSoLo((String) mon[8]);
                     chiTiet.setSoLuongCoSoHoan((Integer) mon[9]);
                 }
-                pdt.addChiTietDoiTra(chiTiet);
+                pdt.getDsChiTietDoiTra().add(chiTiet);
             }
             if (!doiTraBus.luuPhieuDoiTra(pdt, currentHoaDon.sdt, diemKhauTru)) {
                 throw new IllegalStateException("Không lưu được phiếu đổi trả; giao dịch đã được rollback an toàn");

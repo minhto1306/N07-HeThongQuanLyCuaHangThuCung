@@ -73,7 +73,7 @@ public class PhongLuuTruDAO {
                                       java.time.LocalDateTime checkIn, java.time.LocalDateTime checkOut,
                                       long soNgay, long donGia, long phiPhatSinh, long tongTien, String ghiChu) throws SQLException {
         String sql = "INSERT INTO LichSuLuuTru (maPhong, tenThuCung, tenChu, sdtChu, thoiGianCheckIn, thoiGianCheckOut, " +
-                     "soNgayLuuTru, donGiaNgay, phiPhatSinh, tongTien, ghiChu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                     "soNgayLuuTru, donGiaNgay, phiPhatSinh, ghiChu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maPhong);
@@ -87,8 +87,7 @@ public class PhongLuuTruDAO {
             ps.setInt(7, (int) soNgay);
             ps.setBigDecimal(8, java.math.BigDecimal.valueOf(donGia));
             ps.setBigDecimal(9, java.math.BigDecimal.valueOf(phiPhatSinh));
-            ps.setBigDecimal(10, java.math.BigDecimal.valueOf(tongTien));
-            ps.setString(11, ghiChu != null ? ghiChu : "");
+            ps.setString(10, ghiChu != null ? ghiChu : "");
             return ps.executeUpdate() > 0;
         }
     }
@@ -96,8 +95,8 @@ public class PhongLuuTruDAO {
     public boolean hoanTatCheckOutDaThanhToan(PhongLuuTru p, long soNgay, long tongTien,
                                                String maHoaDon) throws SQLException {
         String sqlLichSu = "INSERT INTO LichSuLuuTru (maPhong, tenThuCung, tenChu, sdtChu, thoiGianCheckIn, "
-                + "thoiGianCheckOut, soNgayLuuTru, donGiaNgay, phiPhatSinh, tongTien, ghiChu, maHoaDon, trangThaiThanhToan) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, N'DA_THANH_TOAN')";
+                + "thoiGianCheckOut, soNgayLuuTru, donGiaNgay, phiPhatSinh, ghiChu, maHoaDon, trangThaiThanhToan) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, N'DA_THANH_TOAN')";
         String sqlPhong = "UPDATE PhongLuuTru SET trangThai=N'ĐANG DỌN DẸP' "
                 + "WHERE maPhong=? AND trangThai=N'ĐANG CÓ KHÁCH'";
         Connection conn = null;
@@ -114,9 +113,8 @@ public class PhongLuuTruDAO {
                 ps.setLong(7, soNgay);
                 ps.setLong(8, p.getDonGiaNgay());
                 ps.setLong(9, p.getPhiDichVuPhatSinh());
-                ps.setLong(10, tongTien);
-                ps.setString(11, p.getGhiChuChamSoc());
-                ps.setString(12, maHoaDon);
+                ps.setString(10, p.getGhiChuChamSoc());
+                ps.setString(11, maHoaDon);
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = conn.prepareStatement(sqlPhong)) {

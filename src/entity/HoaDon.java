@@ -111,23 +111,6 @@ public class HoaDon {
         this.tienBuTruDoiTra = tienBuTruDoiTra != null ? tienBuTruDoiTra : BigDecimal.ZERO;
     }
 
-    /** Derived attribute: calculated from dsChiTiet minus giamGia, tienDoiDiem, tienBuTruDoiTra. */
-    public BigDecimal getThanhTien() {
-        BigDecimal tong = BigDecimal.ZERO;
-        if (this.dsChiTiet != null) {
-            for (ChiTietHoaDon ct : this.dsChiTiet) {
-                if (ct != null && ct.getThanhTien() != null) {
-                    tong = tong.add(ct.getThanhTien());
-                }
-            }
-        }
-        BigDecimal giam = this.giamGia != null ? this.giamGia : BigDecimal.ZERO;
-        BigDecimal doiDiem = this.tienDoiDiem != null ? this.tienDoiDiem : BigDecimal.ZERO;
-        BigDecimal buTru = this.tienBuTruDoiTra != null ? this.tienBuTruDoiTra : BigDecimal.ZERO;
-        BigDecimal net = tong.subtract(giam).subtract(doiDiem).subtract(buTru);
-        return net.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : net;
-    }
-
     public String getPhuongThucThanhToan() {
         return phuongThucThanhToan;
     }
@@ -152,16 +135,6 @@ public class HoaDon {
         this.dsChiTiet = dsChiTiet;
     }
 
-    public void addChiTiet(ChiTietHoaDon chiTiet) {
-        this.dsChiTiet.add(chiTiet);
-    }
-
-    public void removeChiTiet(ChiTietHoaDon chiTiet) {
-        this.dsChiTiet.remove(chiTiet);
-    }
-
-
-
     @Override
     public String toString() {
         return "HoaDon{" +
@@ -170,7 +143,6 @@ public class HoaDon {
                 ", nhanVien=" + (nhanVien != null ? nhanVien.getHoTen() : "null") +
                 ", ngayLap=" + ngayLap +
                 ", soDong=" + (dsChiTiet != null ? dsChiTiet.size() : 0) +
-                ", thanhTien=" + getThanhTien() +
                 ", trangThai='" + trangThaiHoaDon + '\'' +
                 '}';
     }

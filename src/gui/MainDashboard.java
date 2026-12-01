@@ -26,6 +26,12 @@ import java.util.List;
  * - Thanh bên Sectional Sidebar phân nhóm 6 cụm chức năng có Section Header rõ ràng, hỗ trợ cuộn mượt mà.
  * - Tông màu Warm Peach / Soft Apricot / Nude sang trọng, FlatLaf hiện đại, khử răng cưa toàn diện.
  */
+/*
+ * MỤC LỤC CHỨC NĂNG — MainDashboard
+ * - Khởi tạo khung chính & Menu   : khoiTaoGiaoDien(), taoJMenuBarHuongChucNang(), taoTopNavigationBar()
+ * - Điều hướng màn hình theo quyền: chonManHinhMacDinhTheoVaiTro(), dieuHuongCard(), dieuHuongSangChucNang()
+ * - Đăng xuất & Đổi mật khẩu      : thucHienDoiMatKhau(), xuLyDangXuat() -> DangNhapBus
+ */
 public class MainDashboard extends JFrame {
 
     private static MainDashboard currentInstance = null;
@@ -782,7 +788,7 @@ public class MainDashboard extends JFrame {
     public static void main(String[] args) {
         try {
             com.formdev.flatlaf.FlatLightLaf.setup();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { System.err.println("[MainDashboard] " + ignored.getMessage()); }
 
         SwingUtilities.invokeLater(() -> new LoginForm().setVisible(true));
     }

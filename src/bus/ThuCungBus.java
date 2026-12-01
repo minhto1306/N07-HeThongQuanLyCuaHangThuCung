@@ -203,9 +203,9 @@ public class ThuCungBus {
     }
 
     // Chỉ định kỹ thuật viên chăm sóc cho dịch vụ của bé, để lát tính đúng 10% hoa hồng trên hóa đơn
-    public boolean phanCongKtv(String maChiTietLichHen, String maKtv, String tenKtv) {
+    public boolean phanCongKtv(String maLichHen, String maThuCung, String maDichVu, String maKtv) {
         try {
-            return lichHenDAO.capNhatKtvChiDinh(maChiTietLichHen, maKtv);
+            return lichHenDAO.capNhatKtvChiDinh(maLichHen, maThuCung, maDichVu, maKtv);
         } catch (Exception e) {
             System.err.println("[ThuCungBus] Lỗi phân công KTV CSDL: " + e.getMessage());
             return false;

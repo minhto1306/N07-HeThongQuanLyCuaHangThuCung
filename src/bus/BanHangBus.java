@@ -582,10 +582,9 @@ public class BanHangBus {
 				slXuat = xuatLoNayCoSo;
 			}
 
-			String maCT = hoaDonHienTai.getMaHoaDon() + "_SP" + (hoaDonHienTai.getDsChiTiet().size() + 1);
-			ChiTietXuatLo ctXuatLo = new ChiTietXuatLo(maCT, hoaDonHienTai, slXuat, donGiaXuat, lo, qdXuat);
+			ChiTietXuatLo ctXuatLo = new ChiTietXuatLo(hoaDonHienTai, slXuat, donGiaXuat, lo, qdXuat);
 			ctXuatLo.setSoLuongXuatCoSo(xuatLoNayCoSo);
-			hoaDonHienTai.addChiTiet(ctXuatLo);
+			hoaDonHienTai.getDsChiTiet().add(ctXuatLo);
 
 			conLaiCoSo -= xuatLoNayCoSo;
 			if (conLaiCoSo <= 0) {
@@ -606,15 +605,13 @@ public class BanHangBus {
 			throw new IllegalArgumentException("Vui lòng chọn dịch vụ và thú cưng hợp lệ!");
 		}
 
-		String maCT = hoaDonHienTai.getMaHoaDon() + "_DV" + (hoaDonHienTai.getDsChiTiet().size() + 1);
-
 		// trích 10% hoa hồng cho bạn làm spa
 		BigDecimal hoaHong = dv.getGiaDichVu().multiply(BigDecimal.valueOf(0.10));
 
 		// thêm vào bill
-		ChiTietDichVu ctDv = new ChiTietDichVu(maCT, hoaDonHienTai, 1, dv.getGiaDichVu(), dv, tc, ktv, hoaHong);
+		ChiTietDichVu ctDv = new ChiTietDichVu(hoaDonHienTai, 1, dv.getGiaDichVu(), dv, tc, ktv, hoaHong);
 
-		hoaDonHienTai.addChiTiet(ctDv);
+		hoaDonHienTai.getDsChiTiet().add(ctDv);
 		return true;
 	}
 
@@ -629,18 +626,31 @@ public class BanHangBus {
 	 */
 	// Xác nhận thanh toán: ghi nhận phương thức, cập nhật thời gian và kích hoạt
 	// ACID transaction lưu CSDL
-	public boolean thanhToan(String phuongThucThanhToan) throws SQLException {
+	public boolean thanhToan(String phuongThucThanhToan) {
 		// lưu phương thức thanh toán với giờ
 		this.hoaDonHienTai.setPhuongThucThanhToan(phuongThucThanhToan);
 		this.hoaDonHienTai.setThoiGianThanhToan(LocalDateTime.now());
 
 		// gọi dao lưu xuống db
-		boolean ok = hoaDonDAO.thanhToanHoaDon(this.hoaDonHienTai);
-
-		if (ok) {
-			dongBoKhachHangTuDatabase();
+		try {
+			boolean ok = hoaDonDAO.thanhToanHoaDon(this.hoaDonHienTai);
+			if (ok) {
+				dongBoKhachHangTuDatabase();
+			}
+			return ok;
+		} catch (SQLException e) {
+			throw new IllegalStateException("Lỗi thanh toán hóa đơn: " + e.getMessage(), e);
 		}
-		return ok;
+	}
+
+	/** Lấy danh sách nhân viên phục vụ phân bổ KTV tại quầy POS (tránh GUI gọi chéo NhanVienBus). */
+	public List<NhanVien> layDanhSachNhanVien() {
+		try {
+			return new dao.NhanVienDAO().getAllNhanVien();
+		} catch (Exception e) {
+			System.err.println("[BanHangBus] Lỗi lấy danh sách nhân viên: " + e.getMessage());
+			return new ArrayList<>();
+		}
 	}
 
 	/**
@@ -737,6 +747,11 @@ public class BanHangBus {
 		return donGia.multiply(java.math.BigDecimal.valueOf(soLuong));
 	}
 
+	public static java.math.BigDecimal tinhThanhTien(entity.ChiTietHoaDon ct) {
+		if (ct == null) return java.math.BigDecimal.ZERO;
+		return tinhThanhTien(ct.getDonGiaLucBan(), ct.getSoLuong());
+	}
+
 	// note lại: tính số lượng quy đổi ra đơn vị cơ sở để trừ tồn kho, tách khỏi
 	// entity ChiTietXuatLo
 	public static int tinhSoLuongXuatCoSo(int soLuong, int tyLeQuyDoi) {
@@ -745,7 +760,18 @@ public class BanHangBus {
 
 	// note lại: tính tổng tiền hóa đơn sau khi trừ giảm giá, đổi điểm và bù trừ đổi
 	// trả
-	public static void tinhTongTienHoaDon(entity.HoaDon hd) {
-		// thanhTien is now derived dynamically in HoaDon.getThanhTien()
+	public static java.math.BigDecimal tinhTongTienHoaDon(entity.HoaDon hd) {
+		if (hd == null) return java.math.BigDecimal.ZERO;
+		java.math.BigDecimal tong = java.math.BigDecimal.ZERO;
+		if (hd.getDsChiTiet() != null) {
+			for (entity.ChiTietHoaDon ct : hd.getDsChiTiet()) {
+				tong = tong.add(tinhThanhTien(ct));
+			}
+		}
+		java.math.BigDecimal giam = hd.getGiamGia() != null ? hd.getGiamGia() : java.math.BigDecimal.ZERO;
+		java.math.BigDecimal doiDiem = hd.getTienDoiDiem() != null ? hd.getTienDoiDiem() : java.math.BigDecimal.ZERO;
+		java.math.BigDecimal buTru = hd.getTienBuTruDoiTra() != null ? hd.getTienBuTruDoiTra() : java.math.BigDecimal.ZERO;
+		java.math.BigDecimal net = tong.subtract(giam).subtract(doiDiem).subtract(buTru);
+		return net.compareTo(java.math.BigDecimal.ZERO) < 0 ? java.math.BigDecimal.ZERO : net;
 	}
 }

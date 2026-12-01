@@ -14,7 +14,6 @@ import java.math.BigDecimal;
  *   chống nhân viên tự ý sửa giá bán tại quầy.
  */
 public abstract class ChiTietHoaDon {
-    protected String maChiTiet;
     protected HoaDon hoaDon;
     protected int soLuong;
     protected BigDecimal donGiaLucBan = BigDecimal.ZERO;
@@ -28,19 +27,10 @@ public abstract class ChiTietHoaDon {
         this.donGiaLucBan = BigDecimal.ZERO;
     }
 
-    public ChiTietHoaDon(String maChiTiet, HoaDon hoaDon, int soLuong, BigDecimal donGiaLucBan) {
-        this.maChiTiet = maChiTiet;
+    public ChiTietHoaDon(HoaDon hoaDon, int soLuong, BigDecimal donGiaLucBan) {
         this.hoaDon = hoaDon;
         this.soLuong = Math.max(1, soLuong);
         this.donGiaLucBan = donGiaLucBan != null && donGiaLucBan.compareTo(BigDecimal.ZERO) >= 0 ? donGiaLucBan : BigDecimal.ZERO;
-    }
-
-    public String getMaChiTiet() {
-        return maChiTiet;
-    }
-
-    public void setMaChiTiet(String maChiTiet) {
-        this.maChiTiet = maChiTiet;
     }
 
     public HoaDon getHoaDon() {
@@ -65,12 +55,6 @@ public abstract class ChiTietHoaDon {
 
     public void setDonGiaLucBan(BigDecimal donGiaLucBan) {
         this.donGiaLucBan = donGiaLucBan != null ? donGiaLucBan : BigDecimal.ZERO;
-    }
-
-    /** Derived attribute: calculated on-the-fly from donGiaLucBan * soLuong (not stored as a field). */
-    public BigDecimal getThanhTien() {
-        BigDecimal dg = this.donGiaLucBan != null ? this.donGiaLucBan : BigDecimal.ZERO;
-        return dg.multiply(BigDecimal.valueOf(Math.max(0, this.soLuong)));
     }
 
     public SanPham getSanPham() {
