@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-02T00:20:29",
+  "generated_at": "2026-12-02T11:08:38",
   "summary": {
     "total_java_files": 94,
-    "total_loc": 33014,
+    "total_loc": 33269,
     "total_sql_tables": 30,
     "added": 0,
-    "modified": 2,
-    "unchanged": 92
+    "modified": 1,
+    "unchanged": 93
   },
   "files": {
     "src/bus/BanHangBus.java": {
@@ -660,12 +660,12 @@
       "note": ""
     },
     "src/gui/VietQRDialog.java": {
-      "sha256": "b8a92b1f",
-      "loc": 530,
+      "sha256": "d4561c87",
+      "loc": 785,
       "owner": "Minh To",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (89450283 -> d4561c87)"
     },
     "src/gui/VNPayDialog.java": {
       "sha256": "cfa7c209",

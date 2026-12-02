@@ -2,7 +2,7 @@
 
 > **FOR ALL AI AGENTS:** Read this map and `CHECKPOINT.json` BEFORE opening raw `.java` files.
 > Use `StartLine-EndLine` targeted reads (`L<n>`) and run `python scripts/codebase_map.py --estimate <files>` before large reads.
-> **Generated:** 2026-12-02T00:20:29 | **Files:** 94 Java (33,014 LOC, ~407,536 raw tokens) + 30 SQL tables.
+> **Generated:** 2026-12-02T11:08:38 | **Files:** 94 Java (33,269 LOC, ~410,723 raw tokens) + 30 SQL tables.
 
 ## 1. Architectural Alerts (Auto-Detected)
 
@@ -276,9 +276,9 @@
 - **`src/gui/TongQuanPanel.java`** (`1048 LOC`, sha:`6da1d62f`, owner:`Le Anh Minh`, status:`pending` | **FLAGS:** LARGE-FILE (1048 LOC - read by line range only))
   - Imports: `bus.ThuCungBus, entity.ChiTietLichHen, entity.DichVu, entity.LichHen, entity.NhanVien, entity.ThuCung, utils.IconHelper, utils.ThemeColors`
   - Public API: `L98: TongQuanPanel()` | `L213: componentShown(ComponentEvent e)` | `L225: lamMoiDuLieuDashboardAll()` | `L234: lamMoiDuLieuDashboard()` | `L522: mouseClicked(java.awt.event.MouseEvent e)` | `L586: isCellEditable(int row, int column)` | `L593: mouseClicked(java.awt.event.MouseEvent e)` | `L616: isCellEditable(int row, int column)` | `L623: mouseClicked(java.awt.event.MouseEvent e)` | `L705: isCellEditable(int row, int col)` | `L725: isCellEditable(int row, int col)` | `L803: isCellEditable(int row, int col)` (+6 more)
-- **`src/gui/VietQRDialog.java`** (`530 LOC`, sha:`b8a92b1f`, owner:`Minh To`, status:`pending`)
+- **`src/gui/VietQRDialog.java`** (`785 LOC`, sha:`d4561c87`, owner:`Minh To`, status:`pending`)
   - Imports: `utils.ThemeColors`
-  - Public API: `L53: VietQRDialog(Frame parent, String maHoaDon, long tongThanhToan, String tenKhach)` | `L68: xacNhanThanhToanVietQR(Component parentComp, String maHD, long tongTien, String tenKhach)` | `L76: isXacNhanThanhCong()`
+  - Public API: `L86: VietQRDialog(Frame parent, String maHoaDon, long tongThanhToan, String tenKhach)` | `L103: xacNhanThanhToanVietQR(Component parentComp, String maHD, long tongTien, String tenKhach)` | `L111: isXacNhanThanhCong()` | `L154: dispose()`
 - **`src/gui/VNPayDialog.java`** (`480 LOC`, sha:`cfa7c209`, owner:`Minh To`, status:`pending`)
   - Imports: `utils.ThemeColors, utils.VNPayHelper`
   - Public API: `L55: VNPayDialog(Frame parent, String maHoaDon, long tongThanhToan, String tenKhach)` | `L66: xacNhanThanhToanVNPay(Component parentComp, String maHD, long tongTien, String tenKhach)` | `L74: isXacNhanThanhCong()` | `L93: handle(HttpExchange exchange)` | `L189: windowClosing(WindowEvent e)`
