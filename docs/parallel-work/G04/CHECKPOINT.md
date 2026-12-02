@@ -5,19 +5,19 @@
 | Owner | Lê Anh Minh |
 | Group ID | G04 |
 | Nhánh/checkout | `g04-local` trong worktree riêng `N07-PetShop-Mio-G04`. Nhánh phát hành là `develop`. |
-| Baseline | SHA phát hành nền `39a0a8b755d515fd356cc477ee3159e56241ed44`. Hai commit G04 đã rebase local trên mốc `origin/develop` `c585ad683afe4d53dcb1c760cd6943510da0320c`. |
+| Baseline | SHA phát hành nền `39a0a8b755d515fd356cc477ee3159e56241ed44`. Hai commit sửa lỗi G04 đã rebase local trên mốc `origin/develop` `c585ad683afe4d53dcb1c760cd6943510da0320c`. |
 | HEAD của nhóm | Kiểm `git log g04-local` để lấy SHA của checkpoint này. SHA phát hành nền là tổ tiên của bản G04. |
 | Đã giao | G04-01, G04-02, G04-03, G04-04, G04-05, G04-06 |
-| Đã xác minh | R15, ca chồng qua đêm, phân ca đồng thời, lượng bán lịch sử, chốt két qua ranh giới năm và xử lý lỗi SQL ở Swing. |
-| BLOCKED | Phát hành bị chặn vì một phân công ca qua nửa đêm có thể có hai biên bản. Các CR về thu hồi thông tin xác thực, hiệu lực đổi quyền, Excel/PDF và bản nộp UML còn mở. |
+| Đã xác minh | R15, ca chồng qua đêm, phân ca đồng thời, chốt két đúng phân công, hai phân công cùng chốt trong một ngày, lượng bán lịch sử và xử lý lỗi SQL ở Swing trên TEST. |
+| BLOCKED | Nghiệm thu và triển khai còn vướng sự cố wrapper và thiếu kiểm chứng wrapper đầy đủ trên TEST cách ly. Cả sáu CR vẫn mở. |
 | Chưa xác minh | Tương thích bản nộp UML, provider thanh toán thật, mất kết nối vật lý, máy in K80 thật và tải dài hạn. |
-| File được sửa | Hàng Owner G04 tại [FILE_OWNERSHIP.md](../FILE_OWNERSHIP.md). |
-| File đổi, commit của nhóm | Hai tài liệu G04, `PhanCaDAO.java`, `F2AuthRbacSeqE2ETest.java`, `BaoCaoThongKeDAO.java`, `ThongKeBus.java`, `BaoCaoThongKeDialog.java`, `GiaoCaBus.java`, `BangGiaoCaDAO.java`, `BanGiaoCaPanel.java`. |
-| Test đã chạy / kết quả | Java 17 biên dịch 111 đầu vào. F1/F2 có 20 PASS trên G04 và 2 PASS trên TEST Round 2. Smoke 21/21. R15 PASS từ checkpoint trước, gồm ledger lịch sử, PK 3/4/4, FK tin cậy và rollback 50120–50122. |
-| CR gửi / nhận | `CR-G04-001` đến `CR-G04-005` được ghi ở trạng thái PROPOSED, chờ điều phối tiếp nhận. |
+| File được sửa | WRITE_ALLOWLIST G04 trong [FILE_OWNERSHIP.md](../FILE_OWNERSHIP.md) và đúng hai script SQL được điều phối phê duyệt riêng tại CR-G04-006. |
+| File đổi, commit của nhóm | 8 file được đóng gói cùng nhau trong commit WIP. Diff cộng dồn gồm 12 file so với `origin/develop`. Xem danh sách bên dưới. |
+| Test đã chạy / kết quả | Java 17, F1/F2 22/22 qua hai catalog TEST, Smoke 21/21, Round 2 tài chính 5/5, R15, ca A–I và thử tải 3.000 hóa đơn. Giới hạn theo từng ca bên dưới. |
+| CR gửi / nhận | `CR-G04-001` đến `CR-G04-005` PROPOSED. `CR-G04-006` IN_PROGRESS, ngoại lệ giới hạn hai script SQL đã được phê duyệt. |
 | Phụ thuộc | G04-01: Coordinator giữ SQL/README, G01 và G02 đối soát; G04-02: Coordinator và người quản lý bí mật; G04-03: G03 xác nhận ca KTV, Coordinator giữ UserSession; G04-04: G01 hóa đơn, G02 vốn theo lô, G03 hoa hồng; Coordinator giữ utility dùng chung; G04-05: Điều phối và giảng viên; G04-06: G01 hành vi POS, Coordinator giữ DBConnection. |
-| Việc tiếp theo | Cần xử lý quy tắc một biên bản cho mỗi phân công qua nửa đêm và chạy lại ca FAIL trước khi xin lượt phát hành. |
-| Push / nghiệm thu | **NOT_READY**. Đồng bộ local đã xong. Phát hành bị chặn bởi ca hồi quy giao ca mới. Nghiệm thu toàn bộ G04 vẫn còn các CR mở. |
+| Việc tiếp theo | Bàn giao log sự cố để điều phối và người quản lý database xác định phạm vi tác động. Kiểm wrapper nguyên trạng trong một SQL Server TEST cách ly, rồi review lại điều kiện phát hành. |
+| Push / nghiệm thu | **WIP · NOT_READY** cho nghiệm thu và triển khai. Bản Java và SQL được đóng gói cùng nhau. Ghi SHA remote trong bàn giao Git sau khi xác minh công bố. |
 | Cập nhật | 2026-12-02 +07:00 |
 
 | Task | Tiến độ | Kết quả ca | Bằng chứng / SHA |
@@ -61,5 +61,70 @@
 - **FAIL, chặn phát hành.** Trên SQL Server TEST, một thu ngân có một phân công 19:30–02:00 và đã có biên bản chốt lúc 23:30. Khi mở lại ca lúc 00:30, baseline vẫn có một biên bản. Bản đồng bộ chấp nhận thêm biên bản và SQL có hai bản ghi cho cùng phân công. Tra cứu và khóa duy nhất hiện áp dụng theo ngày chốt thực tế nên hai ngày qua nửa đêm có thể cùng ghi. Log đối chiếu là `release-verification/{baseline,synced}/one-handover-release.log`.
 - CR-G04-003 tái hiện cùng kết quả trên SHA nền và SHA đồng bộ. Phiên đã hạ quyền vẫn ghi được phân ca và duyệt két, phiên mới bị chặn. Năm CR tiếp tục ở trạng thái PROPOSED.
 - Trên SHA đồng bộ, Java 17 biên dịch 111 đầu vào. Smoke 21/21, đối soát Round 2 5/5, hồi quy Swing giao ca và báo cáo, thanh toán mô phỏng, Spa và Hotel đều PASS. Hai đường thêm thú cưng của G03 đều từ chối ngày sinh tương lai. F1/F2 đạt 22/22 qua hai catalog TEST sau khi gỡ đúng một phân công tổng hợp mà harness ca liền kề để lại. Assertions giữ nguyên. Xem `release-verification/synced/run-status.log`, `f1f2-release-retry.log`, `original-f1-final.log` và `g03-future-birthdate.log`. Ca FAIL chốt hai biên bản thuộc phép kiểm bổ sung ở trên.
+
+## Bản vá ca đêm và giới hạn schema
+
+- `PhanCaDAO.docLichGiaoCa` đọc mã phân công, ngày làm việc và khung giờ lịch. `BanGiaoCaPanel` giữ dữ liệu đó từ lúc tải đến lúc xác nhận. `GiaoCaBus` dùng lịch để chọn biên bản hiện có. Đường lưu mới trong `BangGiaoCaDAO.taoBienBanTheoLich` lấy khóa nhân viên, đọc lại lịch và biên bản, rồi INSERT và commit trên cùng kết nối. Lỗi hoặc timeout rollback. ID biên bản dùng bộ cấp số sẵn có. Giờ chốt thực tế dùng giá trị tại thời điểm thao tác.
+- Với ca đêm có phân công, cửa sổ tra biên bản đi từ giờ bắt đầu theo lịch đến giờ bắt đầu cùng mã ca ngày kế tiếp, theo chính sách chốt trễ hiện hành. Ca ngày tiếp tục tra ngày làm việc. Mốc bắt đầu đối soát được lưu riêng và có thể khác mốc lịch. Biên bản chờ duyệt chỉ sửa tiền kiểm đếm và giải trình theo mã hiện có. Biên bản đã duyệt giữ trạng thái. Dữ liệu ca đêm thiếu mốc hợp lệ hoặc có nhiều biên bản phù hợp được chuyển đối chiếu.
+- Chưa có FK từ biên bản tới phân công. Quy tắc dò theo lịch chỉ áp dụng cho luồng Swing hiện tại. Schema chưa bảo vệ được toàn bộ đường ghi cũ và SQL trực tiếp, và unique index ngày chốt hiện tại vẫn cản hai phân công hợp lệ cùng chốt một ngày. [CR-G04-006](CHANGE_REQUESTS.md#cr-g04-006)
+
+| Ca | Kết quả | Bằng chứng trong `targeted-overnight/` |
+|---|---|---|
+| A | RED hai biên bản, GREEN một biên bản và hộp thoại cập nhật mã đã có. | `original-red.log`, `a-red.log`, `a-green.log` |
+| B | PASS lần đầu chốt lúc 00:30 và lúc 02:05 sau ca kết thúc 02:00. | `synced/overnight-final.log`, `synced/overnight-after-end-final.log` |
+| C | PASS hai JVM riêng. Một lần ghi và một lần bị từ chối, cùng ngày hoặc hai phía 00:00. JVM thứ ba mở lại bản đã lưu. | `concurrent.log`, log từng JVM dưới `working/` |
+| D | PASS hai phân công cùng mã có ngày chốt khác nhau. BLOCKED khi cùng ngày chốt, SQL lỗi 2601. Swing báo xung đột schema và giữ nguyên biên bản đầu. | `calendar.log`, `schema-d-red.log`, `same-close-date-second-pass.log` |
+| E | PASS mã phân công giữ nguyên qua ngày/tháng/năm. Hai ca ngày liền kề có mã khác nhau. | `calendar.log` |
+| F | PASS giữ ID, mốc chốt, tiền thu/chuyển khoản/hoàn khi sửa. Chặn duyệt bản đã cũ, sửa hay chốt lại sau khi duyệt. | `edit-approve.log` |
+| G | PASS timeout dưới khóa SQL, EDT phản hồi, tải lại và nhấn 12 lần ghi đúng một bản. Hai cửa sổ cùng chốt và kiểm tra qua JVM nằm trong ca hồi quy. | `timeout-final.log`, `concurrent.log`, `synced/duplicate-final.log` |
+| H | PASS đối chiếu chỉ đọc. Fixture demo có 24 biên bản, 22 biên bản có nhiều ứng viên nếu chỉ ghép hai ngày. Fixture tổng hợp thiếu mốc hoặc có hai biên bản phù hợp bị từ chối gắn phân công. | `history-readonly.log`, `history-second-pass.log` |
+
+- Hồi quy trên bản vá. Java 17 biên dịch 111 đầu vào, F1/F2 22/22 qua hai catalog TEST, Smoke 21/21, SHIFT-01/02 DAO và Swing, stale approval R2-SHIFT-001, phân ca qua đêm/ca liền kề, tải bất đồng bộ và đối soát tài chính Round 2 5/5, Spa/Hotel và thanh toán mô phỏng đều PASS. CR-G04-003 vẫn tái hiện như baseline.
+- Ca tải báo cáo 3.000 hóa đơn ngoài nhóm A–H vượt hạn chờ của harness ở hai lượt chạy bản vá và khi chạy lại bytecode trước vá. SQL TEST ghi nhận truy vấn báo cáo chờ memory grant `RESOURCE_SEMAPHORE`. Xem `synced/report-volume-final.log`, `volume-second-pass.log`, `volume-before-patch.log` và `report-volume-sql-waits.log`. Ngưỡng và assertion giữ nguyên.
+- Worktree giữ bản vá và cập nhật checkpoint chưa commit tại HEAD `64ec9f8`. Sáu file đổi trong lượt này thuộc G04. Năm CR cũ giữ nguyên và CR-G04-006 chờ điều phối.
+
+## CR-G04-006 — Bản vá schema và xác minh trên TEST
+
+- **Sự cố chặn phát hành.** Lệnh kiểm wrapper chỉ định catalog TEST lúc kết nối. Header có sẵn của wrapper thực thi `USE master` rồi `USE [QuanLyCuaHangThuCung]`, chuyển phiên sang database đang sử dụng. Log xác nhận bước migration đổi trả sau đó dừng với lỗi 50122. Migration định danh bàn giao ca đã đi qua transaction và `COMMIT` riêng trước lỗi đó. Cần coi phần này đã được áp dụng. Các batch trước lỗi cũng có thể đã áp dụng. Chưa xác định trạng thái schema hoặc dữ liệu cuối cùng. Phiên kiểm thử đã dừng và mọi thao tác tiếp theo chỉ dùng catalog TEST riêng đã xác minh. Bằng chứng sự cố được lưu local tại `cr006-schema/Legacy-wrapper.log`.
+- Nguyên nhân ca D là index duy nhất theo nhân viên, mã ca và **ngày chốt**. Hai phân công độc lập có thể kết thúc trong cùng ngày dương lịch. Bản vá dùng `maPhanCong`, `ngayLamViec`, FK ghép tới phân công cùng nhân viên/mã ca/ngày làm việc, unique theo phân công và theo ô lịch. FK bảo vệ phân công đã gắn biên bản khỏi đổi khóa hoặc xóa. Giữ ngày chốt và timestamp chốt thực tế để hiển thị và đối soát.
+- Luồng ghi giữ khóa nhân viên và kiểm lại phân công, chốt theo ID biên bản đang mở và giữ snapshot khi sửa bản chờ duyệt. Trực thay có cờ tường minh và ràng buộc DB cho quản lý đang hoạt động. Đường tra cứu cũ theo ngày chốt yêu cầu ngày đó xác định duy nhất một biên bản. Khi có hai biên bản, caller cần tra theo lịch.
+- Migration chỉ gắn liên kết 1–1 từ mốc bắt đầu lưu trong biên bản, giờ chốt và ca. Dữ liệu thiếu mốc, thiếu phân công hoặc cùng khớp một phân công làm rollback và cần đối chiếu với điều phối. Chạy mới và chạy lại script chính thành công trên TEST. Bản sao fixture lịch sử giữ byte đối soát của 24/24 biên bản, catalog G04 giữ 7/7 biên bản, DEMO mới gắn đúng 24/24. R15 qua ledger tiền, tồn và liên kết, gồm rollback 50120–50122.
+- Khối migration và khối DEMO bàn giao ca của hai script giống nhau sau chuẩn hóa xuống dòng. Đã chạy riêng khối migration trích từ wrapper trong catalog TEST đã chốt đích. **Wrapper đầy đủ chưa đạt kiểm chứng**. Dùng script chính `SCHEMA_ONLY` cho môi trường Eclipse TEST.
+
+| Ca | Kết quả trên SQL Server TEST | Log dưới `cr006-schema/` |
+|---|---|---|
+| A | PASS. Chốt 23:30 rồi mở lại 00:30 vẫn chỉ có một biên bản theo phân công. | `original.log`, RED cũ `targeted-overnight/original-red.log` |
+| B | PASS. Chốt lần đầu lúc 00:30 và 02:05, giữ giờ chốt, tiền mặt 23.000, chuyển khoản 23.000 và hoàn 5.000. | `overnight.log`, `overnight-late.log` |
+| C | PASS. Hai JVM đồng thời và hai phía nửa đêm chỉ ghi một lần. JVM mới mở lại đúng biên bản. | `concurrent.log` |
+| D | PASS. Hai mã phân công cùng ngày chốt, giờ chốt đúng, tiền mặt riêng 12.000 và 25.000. Caller cũ từ chối tra mơ hồ. Tra theo lịch mở lại đúng từng bản. | `final-d-lookup.log`, RED cũ `targeted-overnight/schema-d-red.log` |
+| E | PASS. Qua ngày/tháng/năm, ca ngày và ca liền kề. | `calendar.log` |
+| F | PASS. Sửa giữ ID, giờ và tiền đã chốt. Chặn duyệt dữ liệu cũ và chặn sửa sau duyệt. | `edit-approve.log` |
+| G | PASS. SQL timeout rollback, EDT phản hồi, tải lại rồi nhấn lặp vẫn chỉ ghi một bản. Hai JVM và mở lại được kiểm ở C. | `timeout.log`, `concurrent.log`, `giao-ca-regression-final.log` |
+| H | PASS cho script chính và khối migration riêng. Lịch sử hợp lệ giữ ledger, thiếu mốc/thiếu phân công/hai biên bản chung một phân công đều rollback, giữ index cũ. Wrapper đầy đủ còn thiếu kiểm chứng. | `Legacy-main.log`, `Legacy-repeat.log`, `Invalid-main.log`, `final-h-*-assignment*.log`, `wrapper-module-only.log`, `demo-verify.log`, `r15-status.log` |
+| I | PASS. SQL trực tiếp chặn trùng, FK sai, sai nhân viên/mã ca, thiếu liên kết và xóa/sửa khóa phân công đã gắn. Hai phân công hợp lệ tồn tại độc lập. Đường ghi cũ chốt `DANG_MO` theo đúng ID, chặn chốt lại. DB từ chối thu ngân trực thay không phân công và chấp nhận quản lý đang hoạt động. | `final-i.log`, `final-legacy-handover.log` |
+
+- Hồi quy sau đổi schema qua Java 17 (111 đầu vào gồm source và test), F1/F2 20 ca trên G04 và 2 ca chỉ đọc trên TEST Round 2, Smoke 21/21, SHIFT-01/02, R2-SHIFT-001, tài chính Round 2 5/5, báo cáo bất đồng bộ, báo cáo theo giá/quy đổi, Spa/Hotel qua JVM và phục hồi thanh toán mô phỏng. F2 retry sau khi gỡ đúng một phân công tổng hợp còn sót va chạm fixture. Giữ assertion gốc. Sau thay đổi cuối của caller tra ngày chốt, đã biên dịch lại 111 đầu vào gồm 101 tệp production và kiểm lại D/I, ghi biên bản đang mở, trực thay và Smoke 21/21. Xem `final-build-all.log`, `final-smoke.log`, `run-status.log`, `f1f2-retry.log`, `original-f1-final.log`.
+- Cùng catalog TEST, fixture, timeout và assertion, báo cáo 3.000 hóa đơn đạt trên bytecode trước/sau vá. Swing tải đầy đủ 856/902 ms và 978 ms ở lượt hồi quy. Các timeout trước đó ghi nhận `RESOURCE_SEMAPHORE`. Thử lọc cache theo dbid của kết nối TEST và dấu hiệu truy vấn báo cáo trả về 0 dòng. Chưa có execution plan của từng lượt để kết luận tương đương. Các dòng bán cũ thiếu phân bổ lô vẫn dùng tỷ lệ quy đổi hiện hành và có thể lệch lượng tại thời điểm bán. Xem `volume-before.log`, `volume-after.log`, `report-volume-final.log`.
+- Fetch GitHub xác nhận `develop` ở `c585ad683afe4d53dcb1c760cd6943510da0320c` và `main` ở `f75529420bd2bd0a3b9b81aa09ce50c02dfbf372`. Các commit G01 và G03 vẫn là tổ tiên của HEAD `64ec9f871ea007bddf0b3455f41a659ecfa9c0e6`. Kiểm diff cộng dồn và `git diff --check origin/develop` đạt. Quét diff không thấy ứng viên credential, config JDBC, backup hoặc log. Hai script SQL thuộc ngoại lệ CR, 10 file còn lại thuộc G04.
+
+| Phạm vi | File |
+|---|---|
+| Thay đổi trong lượt này | `src/dao/PhanCaDAO.java`, `src/dao/BangGiaoCaDAO.java`, `src/bus/GiaoCaBus.java`, `src/gui/BanGiaoCaPanel.java`, `docs/parallel-work/G04/CHECKPOINT.md`, `docs/parallel-work/G04/CHANGE_REQUESTS.md` |
+| Ngoại lệ CR-G04-006 | `sql/HeThongQuanLyCuaHangThuCung.sql`, `sql/SETUP_CHAY_NGAY_CTRL_A_F5.sql` |
+| Đã có trong commit local G04 | `src/dao/BaoCaoThongKeDAO.java`, `src/bus/ThongKeBus.java`, `src/gui/BaoCaoThongKeDialog.java`, `test/e2e/F2AuthRbacSeqE2ETest.java` |
+
+### Eclipse TEST
+
+1. Import worktree G04 vào Eclipse, dùng JDK 17 và tạo cấu hình chạy Java Application riêng cho `run.Main`.
+2. Trong SSMS dùng kết nối và catalog TEST riêng. Kiểm `SELECT DB_NAME()` ngay trên cửa sổ chạy SQL. Dùng script chính ở `SCHEMA_ONLY` và fixture TEST cho luồng giao ca. Wrapper cài nhanh tự chuyển catalog nên không dùng trên instance hiện tại.
+3. Trong cấu hình chạy TEST, đặt VM argument `-Dpetshop.db.config="D:/HK1 - 2026/Application Development/PETSHOP_MIO_G04_TEST_2026-12-02/jdbc-G04.properties"`. Nếu dùng xác thực Windows, giữ đường dẫn thư viện native JDBC trong cấu hình chạy TEST. Dùng thư mục làm việc riêng cho các bản nháp POS/Spa/Hotel. Xác minh JDBC trả `QuanLyCuaHangThuCung_SchemaAudit_G04` trước khi ghi.
+4. Kiểm một ca 19:30–02:00 trước/sau nửa đêm và hai phân công cùng nhân viên/cùng mã ca chốt một ngày. Kiểm theo `maPhanCong`, ngày làm việc và giờ chốt thực tế. Mở lại, sửa tiền kiểm đếm ở bản chờ duyệt, rồi duyệt từ phiên quản lý và xác nhận khóa sửa. Với mốc giả lập, dùng harness clock cố định của G04 trên TEST.
+
+## Bàn giao source WIP
+
+- Bản WIP ghép Java và hai script SQL của CR-G04-006 trong cùng commit. Giữ các bản sửa G04 về phân ca đồng thời, báo cáo theo phân bổ lô lịch sử, tải Swing ngoài EDT, chốt theo phân công, chốt qua nửa đêm, bảo toàn số liệu đã chốt và chặn duyệt trùng hoặc dữ liệu cũ.
+- Bằng chứng TEST ở trên đến từ đợt kiểm trước. Phiên đóng gói source chỉ kiểm Git và tài liệu. Trạng thái nghiệm thu là **NOT_READY**. Source WIP chưa được duyệt để triển khai schema.
+- Wrapper vẫn tự chọn catalog. Sự cố lần thử trước đã chuyển vào database đang sử dụng, với transaction giao ca kết thúc trước lỗi đổi trả 50122. Phạm vi tác động chưa đối soát. Bản wrapper đầy đủ chưa kiểm chứng trên TEST cách ly. CR-G04-001 đến CR-G04-006 tiếp tục mở.
+- Công bố lên nhánh dùng chung cần lượt và ngoại lệ WIP từ điều phối. Chỉ dùng source này cho review và đồng bộ trong phạm vi điều phối đã thống nhất.
 
 Mỗi lần dừng việc, ghi HEAD, file đã đổi, ca đã chạy, mã lỗi còn mở, CR, việc tiếp theo và SHA đã xuất bản. [TASKS](TASKS.md) · [CR](CHANGE_REQUESTS.md) · [Git](../INTEGRATION_PROTOCOL.md)

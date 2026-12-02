@@ -18,18 +18,10 @@ import java.util.List;
  */
 public class BangGiaoCaDAO {
 
-    /** Tìm ca đã chốt theo đúng khóa duy nhất của SQL Server. */
+    /** Tra theo ngày chốt cho caller cũ. Ngày chốt có thể chứa nhiều phân công. */
     public String timMaCaDaGiao(String maNhanVien, String maCa, java.time.LocalDate ngay) throws SQLException {
-        String sql = "SELECT TOP 1 maGiaoCa FROM BangGiaoCa "
-                + "WHERE maNhanVien=? AND maCa=? AND ngayGiaoCa=? AND gioKetThucThucTe IS NOT NULL";
-        try (Connection conn = DBConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, maNhanVien);
-            ps.setString(2, maCa);
-            ps.setDate(3, Date.valueOf(ngay));
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getString(1) : null;
-            }
-        }
+        BangGiaoCa bienBan = timGiaoCaTrongNgay(maNhanVien, ngay, maCa);
+        return bienBan == null ? null : bienBan.getMaGiaoCa();
     }
 
     /**
@@ -40,6 +32,46 @@ public class BangGiaoCaDAO {
     }
 
     public boolean insertBangGiaoCa(BangGiaoCa giaoCa) throws SQLException {
+        return taoBienBanTheoLich(giaoCa, null);
+    }
+
+    public boolean taoBienBanTheoLich(BangGiaoCa bienBan, PhanCaDAO.LichGiaoCa lichDaXem) throws SQLException {
+        String maNV = bienBan.getNhanVien().getMaNhanVien();
+        String maCa = bienBan.getCaLamViec().getMaCa();
+        LocalDateTime mocChot = bienBan.getGioKetThucThucTe() != null
+                ? bienBan.getGioKetThucThucTe() : bienBan.getGioBatDauCa();
+        if (mocChot == null) throw new IllegalArgumentException("Biên bản phải có giờ mở hoặc giờ chốt thực tế.");
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                if (!PhanCaDAO.khoaNhanVien(conn, maNV)) {
+                    throw new IllegalStateException("Nhân viên chốt ca không còn tồn tại.");
+                }
+                var lich = new PhanCaDAO().docLichGiaoCa(conn, maNV, maCa, mocChot);
+                if ((lichDaXem != null && !lich.equals(lichDaXem))
+                        || (lich.laCaDemDaPhanCong() && mocChot.isBefore(lich.batDau()))) {
+                    throw new IllegalStateException("Phân công đã thay đổi hoặc ca đêm chưa bắt đầu. Hãy tải lại số liệu ca.");
+                }
+                if (timGiaoCaTheoLich(conn, maNV, maCa, lich) != null) {
+                    throw new IllegalStateException("Ca đã được bàn giao. Hãy tải lại biên bản hiện tại.");
+                }
+                if (!insertBangGiaoCa(conn, bienBan, lich)) {
+                    throw new SQLException("Không có bản ghi bàn giao ca nào được lưu.");
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            }
+        }
+    }
+
+    private boolean insertBangGiaoCa(Connection conn, BangGiaoCa giaoCa, PhanCaDAO.LichGiaoCa lich) throws SQLException {
         if (giaoCa == null || giaoCa.getNhanVien() == null
                 || giaoCa.getNhanVien().getMaNhanVien() == null
                 || giaoCa.getCaLamViec() == null
@@ -47,10 +79,9 @@ public class BangGiaoCaDAO {
             throw new IllegalArgumentException("Bàn giao ca phải xác định nhân viên và ca làm việc");
         }
         String sql = "INSERT INTO BangGiaoCa (maGiaoCa, maNhanVien, maCa, tienDauCa, tienCuoiCaThucTe, tienChenhLech, " +
-                     "tienThuTienMat, tienChuyenKhoan, tienHoanTra, lyDoChenhLech, gioBatDauCa, gioKetThucThucTe, trangThai, maQuanLyDuyet, thoiGianDuyet) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                     "tienThuTienMat, tienChuyenKhoan, tienHoanTra, lyDoChenhLech, gioBatDauCa, gioKetThucThucTe, trangThai, maQuanLyDuyet, thoiGianDuyet, " +
+                     "maPhanCong, ngayLamViec, truongHopTrucThay) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, giaoCa.getMaGiaoCa());
             ps.setString(2, giaoCa.getNhanVien().getMaNhanVien());
             ps.setString(3, giaoCa.getCaLamViec().getMaCa());
@@ -74,6 +105,9 @@ public class BangGiaoCaDAO {
             else ps.setNull(14, Types.NVARCHAR);
             if (giaoCa.getThoiGianDuyet() != null) ps.setTimestamp(15, Timestamp.valueOf(giaoCa.getThoiGianDuyet()));
             else ps.setNull(15, Types.TIMESTAMP);
+            ps.setObject(16, lich.maPhanCong(), Types.INTEGER);
+            ps.setDate(17, Date.valueOf(lich.ngayLamViec()));
+            ps.setBoolean(18, !lich.daPhanCong());
             return ps.executeUpdate() > 0;
         }
     }
@@ -84,7 +118,7 @@ public class BangGiaoCaDAO {
     public boolean updateBangGiaoCaToanDien(BangGiaoCa giaoCa) throws SQLException {
         String sql = "UPDATE BangGiaoCa SET tienDauCa=?, tienCuoiCaThucTe=?, tienChenhLech=?, " +
                      "tienThuTienMat=?, tienChuyenKhoan=?, tienHoanTra=?, lyDoChenhLech=?, gioBatDauCa=?, " +
-                     "gioKetThucThucTe=?, trangThai=? WHERE maGiaoCa=? AND trangThai IN ('DANG_MO','CHO_DUYET')";
+                     "gioKetThucThucTe=?, trangThai=? WHERE maGiaoCa=? AND trangThai='DANG_MO' AND gioKetThucThucTe IS NULL";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setBigDecimal(1, giaoCa.getTienDauCa());
@@ -118,19 +152,37 @@ public class BangGiaoCaDAO {
 
     public BangGiaoCa timGiaoCaTrongNgay(String maNhanVien, LocalDate ngay, String maCa) throws SQLException {
         if (maNhanVien == null || ngay == null || maCa == null) return null;
-        String sql = "SELECT TOP 1 bgc.*, nv.hoTen AS tenNhanVien, c.tenCa, ql.hoTen AS tenQuanLyDuyet " +
+        try (Connection conn = DBConnection.getConnection()) {
+            return timBienBan(conn, maNhanVien, maCa, ngay, "bgc.ngayGiaoCa");
+        }
+    }
+
+    public BangGiaoCa timGiaoCaTheoLich(String maNV, String maCa, PhanCaDAO.LichGiaoCa lich) throws SQLException {
+        try (Connection conn = DBConnection.getConnection()) {
+            return timGiaoCaTheoLich(conn, maNV, maCa, lich);
+        }
+    }
+
+    private BangGiaoCa timGiaoCaTheoLich(Connection conn, String maNV, String maCa, PhanCaDAO.LichGiaoCa lich)
+            throws SQLException {
+        // The unique work-slot key also finds a manager replacement recorded before a later assignment.
+        return timBienBan(conn, maNV, maCa, lich.ngayLamViec(), "bgc.ngayLamViec");
+    }
+
+    private BangGiaoCa timBienBan(Connection conn, String maNhanVien, String maCa, LocalDate ngay, String cotNgay)
+            throws SQLException {
+        String sql = "SELECT TOP 2 bgc.*, nv.hoTen AS tenNhanVien, c.tenCa, ql.hoTen AS tenQuanLyDuyet " +
                      "FROM BangGiaoCa bgc " +
                      "LEFT JOIN NhanVien nv ON bgc.maNhanVien = nv.maNhanVien " +
                      "LEFT JOIN CaLamViec c ON bgc.maCa = c.maCa " +
                      "LEFT JOIN NhanVien ql ON bgc.maQuanLyDuyet = ql.maNhanVien " +
                      "WHERE bgc.maNhanVien = ? AND bgc.maCa = ? " +
-                     "AND bgc.ngayGiaoCa = ? " +
+                     "AND " + cotNgay + " = ? " +
                      "ORDER BY bgc.gioKetThucThucTe DESC";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maNhanVien);
             ps.setString(2, maCa);
-            ps.setDate(3, java.sql.Date.valueOf(ngay));
+            ps.setDate(3, Date.valueOf(ngay));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     NhanVien nv = new NhanVien();
@@ -147,6 +199,9 @@ public class BangGiaoCaDAO {
                             rs.getString("lyDoChenhLech"),
                             kt != null ? kt.toLocalDateTime() : null);
                     boSungThongTinK80(bgc, rs);
+                    if (rs.next()) {
+                        throw new SQLException("Có nhiều biên bản cùng ngày chốt. Hãy tra theo phân công.");
+                    }
                     return bgc;
                 }
             }
@@ -156,7 +211,8 @@ public class BangGiaoCaDAO {
 
     public boolean chotKetCa(BangGiaoCa giaoCa) throws SQLException {
         String sql = "UPDATE BangGiaoCa SET tienCuoiCaThucTe=?, tienChenhLech=?, tienThuTienMat=?, " +
-                     "tienChuyenKhoan=?, tienHoanTra=?, lyDoChenhLech=?, gioKetThucThucTe=?, trangThai=? WHERE maGiaoCa=?";
+                     "tienChuyenKhoan=?, tienHoanTra=?, lyDoChenhLech=?, gioKetThucThucTe=?, trangThai=? "
+                     + "WHERE maGiaoCa=? AND maNhanVien=? AND maCa=? AND trangThai='DANG_MO' AND gioKetThucThucTe IS NULL";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setBigDecimal(1, giaoCa.getTienCuoiCaThucTe());
@@ -168,6 +224,8 @@ public class BangGiaoCaDAO {
             ps.setTimestamp(7, Timestamp.valueOf(giaoCa.getGioKetThucThucTe() != null ? giaoCa.getGioKetThucThucTe() : LocalDateTime.now()));
             ps.setString(8, giaoCa.getTrangThai() != null ? giaoCa.getTrangThai() : "CHO_DUYET");
             ps.setString(9, giaoCa.getMaGiaoCa());
+            ps.setString(10, giaoCa.getNhanVien().getMaNhanVien());
+            ps.setString(11, giaoCa.getCaLamViec().getMaCa());
             return ps.executeUpdate() > 0;
         }
     }

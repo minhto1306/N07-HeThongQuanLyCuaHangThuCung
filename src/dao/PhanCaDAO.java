@@ -95,18 +95,33 @@ public class PhanCaDAO {
         return list;
     }
 
-    public record LichGiaoCa(LocalDateTime batDau, boolean daPhanCong) {}
+    public record LichGiaoCa(Integer maPhanCong, LocalDate ngayLamViec, LocalDateTime batDau, LocalDateTime ketThuc) {
+        public boolean daPhanCong() {
+            return maPhanCong != null;
+        }
+
+        boolean laCaDemDaPhanCong() {
+            return daPhanCong() && ketThuc.toLocalDate().isAfter(ngayLamViec);
+        }
+
+    }
 
     public LichGiaoCa docLichGiaoCa(String maNV, String maCa, LocalDateTime mocChot) throws SQLException {
+        try (Connection conn = DBConnection.getConnection()) {
+            return docLichGiaoCa(conn, maNV, maCa, mocChot);
+        }
+    }
+
+    LichGiaoCa docLichGiaoCa(Connection conn, String maNV, String maCa, LocalDateTime mocChot) throws SQLException {
         String sql = """
                 SELECT c.gioBatDau, c.gioKetThuc, homNay.maPhanCong AS caHomNay, homQua.maPhanCong AS caHomQua
-                FROM CaLamViec c
-                LEFT JOIN BangPhanCong homNay ON homNay.maCa=c.maCa AND homNay.maNhanVien=? AND homNay.ngayLamViec=?
-                LEFT JOIN BangPhanCong homQua ON homQua.maCa=c.maCa AND homQua.maNhanVien=? AND homQua.ngayLamViec=?
+                FROM CaLamViec c WITH (HOLDLOCK)
+                LEFT JOIN BangPhanCong homNay WITH (HOLDLOCK) ON homNay.maCa=c.maCa AND homNay.maNhanVien=? AND homNay.ngayLamViec=?
+                LEFT JOIN BangPhanCong homQua WITH (HOLDLOCK) ON homQua.maCa=c.maCa AND homQua.maNhanVien=? AND homQua.ngayLamViec=?
                 WHERE c.maCa=?
                 """;
         LocalDate ngay = mocChot.toLocalDate();
-        try (Connection conn = DBConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maNV);
             ps.setDate(2, Date.valueOf(ngay));
             ps.setString(3, maNV);
@@ -116,11 +131,14 @@ public class PhanCaDAO {
                 if (!rs.next()) throw new SQLException("Không tìm thấy ca làm việc " + maCa);
                 LocalTime batDau = rs.getTime("gioBatDau").toLocalTime();
                 LocalTime ketThuc = rs.getTime("gioKetThuc").toLocalTime();
+                Integer caHomQua = rs.getObject("caHomQua", Integer.class);
+                boolean quaDem = ketThuc.isBefore(batDau);
                 // Giữ ca đêm hôm trước khi chốt trễ trước lúc ca cùng mã hôm nay bắt đầu.
-                boolean quaDem = ketThuc.isBefore(batDau) && mocChot.toLocalTime().isBefore(batDau)
-                        && rs.getObject("caHomQua") != null;
-                return quaDem ? new LichGiaoCa(ngay.minusDays(1).atTime(batDau), true)
-                        : new LichGiaoCa(ngay.atTime(batDau), rs.getObject("caHomNay") != null);
+                boolean dungCaHomQua = quaDem && mocChot.toLocalTime().isBefore(batDau) && caHomQua != null;
+                LocalDate ngayLamViec = dungCaHomQua ? ngay.minusDays(1) : ngay;
+                Integer maPhanCong = dungCaHomQua ? caHomQua : rs.getObject("caHomNay", Integer.class);
+                LocalDate ngayKetThuc = quaDem ? ngayLamViec.plusDays(1) : ngayLamViec;
+                return new LichGiaoCa(maPhanCong, ngayLamViec, ngayLamViec.atTime(batDau), ngayKetThuc.atTime(ketThuc));
             }
         }
     }
@@ -187,16 +205,20 @@ public class PhanCaDAO {
         return -1;
     }
 
-    // Serialize assignment and reassignment for the same employee across workstations.
-    private boolean coTheXepCa(Connection conn, String maNhanVien, LocalDate ngay, String maCa, String boQua)
-            throws SQLException {
+    // Serialize assignment and handover changes for the same employee across workstations.
+    static boolean khoaNhanVien(Connection conn, String maNhanVien) throws SQLException {
         try (PreparedStatement lock = conn.prepareStatement(
                 "SELECT maNhanVien FROM NhanVien WITH (UPDLOCK,HOLDLOCK) WHERE maNhanVien=?")) {
             lock.setString(1, maNhanVien);
             try (ResultSet rs = lock.executeQuery()) {
-                if (!rs.next()) return false;
+                return rs.next();
             }
         }
+    }
+
+    private boolean coTheXepCa(Connection conn, String maNhanVien, LocalDate ngay, String maCa, String boQua)
+            throws SQLException {
+        if (!khoaNhanVien(conn, maNhanVien)) return false;
         List<CaLamViec> danhMuc = getAllCaLamViec(conn);
         int thuTu = thuTuCa(danhMuc, maCa);
         if (thuTu < 0) return false;

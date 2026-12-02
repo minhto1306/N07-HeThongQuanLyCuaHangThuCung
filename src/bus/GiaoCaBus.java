@@ -91,10 +91,10 @@ public class GiaoCaBus {
         return new PhanCaDAO().docLichGiaoCa(maNV, maCa, mocChot);
     }
 
-    public TrangThaiGiaoCa docTrangThaiGiaoCa(String maNV, LocalDate ngay, String maCa) throws SQLException {
+    public TrangThaiGiaoCa docTrangThaiGiaoCa(String maNV, String maCa, PhanCaDAO.LichGiaoCa lich) throws SQLException {
         BangGiaoCa ganNhat = bangGiaoCaDAO.getCaBanGiaoGanNhat();
         List<BangGiaoCa> lichSu = bangGiaoCaDAO.getAllBangGiaoCa();
-        BangGiaoCa bienBan = maNV == null ? null : bangGiaoCaDAO.timGiaoCaTrongNgay(maNV, ngay, maCa);
+        BangGiaoCa bienBan = maNV == null ? null : bangGiaoCaDAO.timGiaoCaTheoLich(maNV, maCa, lich);
         return new TrangThaiGiaoCa(ganNhat, lichSu, bienBan);
     }
 
@@ -117,7 +117,7 @@ public class GiaoCaBus {
         return bangGiaoCaDAO.phatSinhMaGiaoCa();
     }
 
-    public void taoBienBanChoDuyet(BangGiaoCa bienBan) throws SQLException {
+    public void taoBienBanChoDuyet(BangGiaoCa bienBan, PhanCaDAO.LichGiaoCa lichDaXem) throws SQLException {
         String maNV = UserSession.getUserId();
         if (maNV == null || (!UserSession.isThuNgan() && !UserSession.isQuanLy())
                 || !maNV.equals(bienBan.getNhanVien().getMaNhanVien())) {
@@ -125,14 +125,23 @@ public class GiaoCaBus {
         }
         bienBan.setMaGiaoCa(MaTuSinhHelper.sinhMaGiaoCa());
         try {
-            if (!bangGiaoCaDAO.insertBangGiaoCa(bienBan)) {
-                throw new SQLException("Không có bản ghi bàn giao ca nào được lưu.");
-            }
+            bangGiaoCaDAO.taoBienBanTheoLich(bienBan, lichDaXem);
         } catch (SQLException e) {
             if (e.getErrorCode() == 2601 || e.getErrorCode() == 2627) {
                 throw new IllegalStateException("Ca đã được bàn giao. Hãy tải lại biên bản hiện tại.", e);
             }
             throw e;
+        }
+    }
+
+    public void chotBienBanDangMo(BangGiaoCa bienBan) throws SQLException {
+        String maNV = UserSession.getUserId();
+        if (maNV == null || (!UserSession.isThuNgan() && !UserSession.isQuanLy())
+                || !maNV.equals(bienBan.getNhanVien().getMaNhanVien())) {
+            throw new SecurityException("Chỉ người trực quầy đang đăng nhập được chốt biên bản của mình.");
+        }
+        if (!bangGiaoCaDAO.chotKetCa(bienBan)) {
+            throw new IllegalStateException("Biên bản không còn mở. Hãy tải lại số liệu ca.");
         }
     }
 
@@ -148,25 +157,26 @@ public class GiaoCaBus {
             if (bgc == null || bgc.getNhanVien() == null || bgc.getCaLamViec() == null) {
                 return false;
             }
-            LocalDate ngay = bgc.getGioKetThucThucTe() != null
-                    ? bgc.getGioKetThucThucTe().toLocalDate()
-                    : LocalDate.now();
-            BangGiaoCa daCo = bangGiaoCaDAO.timGiaoCaTrongNgay(
-                    bgc.getNhanVien().getMaNhanVien(),
-                    ngay,
-                    bgc.getCaLamViec().getMaCa()
-            );
+            String maNV = bgc.getNhanVien().getMaNhanVien();
+            String maCa = bgc.getCaLamViec().getMaCa();
+            LocalDateTime moc = bgc.getGioKetThucThucTe() != null
+                    ? bgc.getGioKetThucThucTe() : bgc.getGioBatDauCa();
+            if (moc == null) return false;
+            var lich = docLichGiaoCa(maNV, maCa, moc);
+            BangGiaoCa daCo = bangGiaoCaDAO.timGiaoCaTheoLich(maNV, maCa, lich);
             if (daCo != null) {
                 if ("DA_DUYET".equalsIgnoreCase(daCo.getTrangThai())) {
                     throw new IllegalStateException("Ca " + bgc.getCaLamViec().getMaCa()
                             + " ngày hôm nay đã được Quản lý duyệt két (Mã: "
                             + daCo.getMaGiaoCa() + "). Không thể chốt lại!");
                 }
-                // Ghi đè cập nhật vào bản ghi đang chờ duyệt
                 bgc.setMaGiaoCa(daCo.getMaGiaoCa());
+                if ("CHO_DUYET".equals(daCo.getTrangThai())) {
+                    return suaKiemDemChoDuyet(bgc.getMaGiaoCa(), bgc.getTienCuoiCaThucTe(), bgc.getLyDoChenhLech());
+                }
                 return bangGiaoCaDAO.updateBangGiaoCaToanDien(bgc);
             }
-            return bangGiaoCaDAO.insertBangGiaoCa(bgc);
+            return bangGiaoCaDAO.taoBienBanTheoLich(bgc, lich);
         } catch (SQLException e) {
             if (e.getErrorCode() == 2601 || e.getErrorCode() == 2627) {
                 throw new IllegalStateException("Ca này đã được bàn giao hôm nay; không tạo biên bản trùng.", e);

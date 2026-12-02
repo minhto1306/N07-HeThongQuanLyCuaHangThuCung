@@ -232,12 +232,111 @@ BEGIN
 END
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.BangGiaoCa') AND name = N'UQ_BangGiaoCa_NhanVien_Ngay_Ca')
-BEGIN
-    CREATE UNIQUE INDEX UQ_BangGiaoCa_NhanVien_Ngay_Ca
-    ON BangGiaoCa(maNhanVien, ngayGiaoCa, maCa)
-    WHERE gioKetThucThucTe IS NOT NULL;
-END
+-- CR-G04-006: giữ ngày chốt lịch sử, định danh biên bản theo phân công.
+EXEC sys.sp_set_session_context N'PetshopGiaoCaIdentityReady', 0;
+SET XACT_ABORT ON;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    IF COL_LENGTH(N'dbo.BangGiaoCa', N'maPhanCong') IS NULL
+    BEGIN
+        ALTER TABLE dbo.BangGiaoCa ADD maPhanCong INT NULL, ngayLamViec DATE NULL,
+            truongHopTrucThay BIT NOT NULL CONSTRAINT DF_BangGiaoCa_TrucThay DEFAULT (0);
+
+        EXEC sys.sp_executesql N'
+            SELECT b.maGiaoCa, p.maPhanCong, p.ngayLamViec
+            INTO #GiaoCaCandidate
+            FROM dbo.BangGiaoCa b WITH (TABLOCKX,HOLDLOCK)
+            JOIN dbo.BangPhanCong p WITH (HOLDLOCK)
+                ON p.maNhanVien=b.maNhanVien AND p.maCa=b.maCa AND p.ngayLamViec=CONVERT(date,b.gioBatDauCa)
+            JOIN dbo.CaLamViec c WITH (HOLDLOCK) ON c.maCa=p.maCa
+            CROSS APPLY (VALUES (DATEADD(second,DATEDIFF(second,CONVERT(time,''00:00''),c.gioBatDau),
+                                            CONVERT(datetime2,p.ngayLamViec)))) lich(batDau)
+            WHERE (b.gioKetThucThucTe IS NULL AND b.trangThai=N''DANG_MO''
+                   OR b.gioKetThucThucTe >= b.gioBatDauCa
+                      AND (CONVERT(date,b.gioKetThucThucTe)=p.ngayLamViec
+                           OR c.gioKetThuc<c.gioBatDau AND b.gioBatDauCa>=lich.batDau
+                              AND b.gioKetThucThucTe<DATEADD(day,1,lich.batDau)));
+            IF EXISTS (SELECT 1 FROM dbo.BangGiaoCa b WHERE NOT EXISTS
+                       (SELECT 1 FROM #GiaoCaCandidate x WHERE x.maGiaoCa=b.maGiaoCa))
+               OR EXISTS (SELECT 1 FROM #GiaoCaCandidate GROUP BY maGiaoCa HAVING COUNT(*)<>1)
+               OR EXISTS (SELECT 1 FROM #GiaoCaCandidate GROUP BY maPhanCong HAVING COUNT(*)<>1)
+                THROW 50123,N''Không thể gắn duy nhất từng biên bản với phân công. Cần đối chiếu lịch sử trước khi nâng cấp.'',1;
+            UPDATE b SET maPhanCong=x.maPhanCong, ngayLamViec=x.ngayLamViec
+            FROM dbo.BangGiaoCa b JOIN #GiaoCaCandidate x ON x.maGiaoCa=b.maGiaoCa;';
+        EXEC sys.sp_executesql N'ALTER TABLE dbo.BangGiaoCa ALTER COLUMN ngayLamViec DATE NOT NULL;';
+    END
+
+    IF OBJECT_ID(N'dbo.UQ_BangPhanCong_DinhDanhGiaoCa', N'UQ') IS NULL
+        ALTER TABLE dbo.BangPhanCong ADD CONSTRAINT UQ_BangPhanCong_DinhDanhGiaoCa
+            UNIQUE (maPhanCong, maNhanVien, maCa, ngayLamViec);
+    IF OBJECT_ID(N'dbo.FK_GiaoCa_PhanCong', N'F') IS NULL
+        EXEC sys.sp_executesql N'ALTER TABLE dbo.BangGiaoCa WITH CHECK ADD CONSTRAINT FK_GiaoCa_PhanCong
+            FOREIGN KEY (maPhanCong, maNhanVien, maCa, ngayLamViec)
+            REFERENCES dbo.BangPhanCong(maPhanCong, maNhanVien, maCa, ngayLamViec);';
+    IF OBJECT_ID(N'dbo.CK_BangGiaoCa_PhanCong', N'C') IS NULL
+        EXEC sys.sp_executesql N'ALTER TABLE dbo.BangGiaoCa WITH CHECK ADD CONSTRAINT CK_BangGiaoCa_PhanCong CHECK
+            ((maPhanCong IS NOT NULL AND truongHopTrucThay=0) OR
+             (maPhanCong IS NULL AND truongHopTrucThay=1 AND gioBatDauCa IS NOT NULL
+              AND ngayLamViec=CONVERT(date,gioBatDauCa)
+              AND (gioKetThucThucTe IS NULL OR ngayLamViec=CONVERT(date,gioKetThucThucTe))));';
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.BangGiaoCa')
+                   AND name=N'UQ_BangGiaoCa_PhanCong')
+        EXEC sys.sp_executesql N'CREATE UNIQUE INDEX UQ_BangGiaoCa_PhanCong ON dbo.BangGiaoCa(maPhanCong)
+            WHERE maPhanCong IS NOT NULL;';
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.BangGiaoCa')
+                   AND name=N'UQ_BangGiaoCa_NhanVien_NgayLamViec_Ca')
+        EXEC sys.sp_executesql N'CREATE UNIQUE INDEX UQ_BangGiaoCa_NhanVien_NgayLamViec_Ca
+            ON dbo.BangGiaoCa(maNhanVien, ngayLamViec, maCa);';
+
+    EXEC sys.sp_executesql N'
+        CREATE OR ALTER TRIGGER dbo.TR_BangGiaoCa_DinhDanh
+        ON dbo.BangGiaoCa AFTER INSERT, UPDATE AS
+        BEGIN
+            SET NOCOUNT ON;
+            IF UPDATE(maGiaoCa) AND EXISTS (SELECT 1 FROM deleted)
+                THROW 50124,N''Không được đổi mã biên bản đã lưu.'',1;
+            IF EXISTS (
+                SELECT 1 FROM inserted i JOIN deleted d ON d.maGiaoCa=i.maGiaoCa
+                WHERE i.maNhanVien<>d.maNhanVien OR i.maCa<>d.maCa OR i.ngayLamViec<>d.ngayLamViec
+                   OR ISNULL(i.maPhanCong,-1)<>ISNULL(d.maPhanCong,-1)
+                   OR i.truongHopTrucThay<>d.truongHopTrucThay
+            ) THROW 50124,N''Không được chuyển biên bản đã lưu sang phân công khác.'',1;
+            IF EXISTS (
+                SELECT 1 FROM inserted i LEFT JOIN deleted d ON d.maGiaoCa=i.maGiaoCa
+                LEFT JOIN dbo.NhanVien n ON n.maNhanVien=i.maNhanVien
+                LEFT JOIN dbo.TaiKhoan tk ON tk.maTaiKhoan=n.maTaiKhoan
+                WHERE i.truongHopTrucThay=1 AND d.maGiaoCa IS NULL AND (
+                    ISNULL(tk.vaiTro,N'''')<>N''NVQL'' OR ISNULL(tk.trangThaiHoatDong,0)=0
+                    OR EXISTS (SELECT 1 FROM dbo.BangPhanCong p WITH (HOLDLOCK)
+                        JOIN dbo.CaLamViec c ON c.maCa=p.maCa
+                        WHERE p.maNhanVien=i.maNhanVien AND p.maCa=i.maCa
+                          AND (p.ngayLamViec=i.ngayLamViec OR
+                               p.ngayLamViec=DATEADD(day,-1,i.ngayLamViec)
+                               AND c.gioKetThuc<c.gioBatDau
+                               AND CONVERT(time,COALESCE(i.gioKetThucThucTe,i.gioBatDauCa))<c.gioBatDau)))
+            ) THROW 50125,N''Trực thay chỉ áp dụng cho quản lý đang hoạt động và chưa có phân công trong ca.'',1;
+        END;';
+
+    IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE object_id=OBJECT_ID(N'dbo.FK_GiaoCa_PhanCong')
+               AND (is_disabled=1 OR is_not_trusted=1))
+       OR EXISTS (SELECT 1 FROM sys.check_constraints WHERE object_id=OBJECT_ID(N'dbo.CK_BangGiaoCa_PhanCong')
+                  AND (is_disabled=1 OR is_not_trusted=1))
+       OR (SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.BangGiaoCa')
+             AND name IN (N'UQ_BangGiaoCa_PhanCong',N'UQ_BangGiaoCa_NhanVien_NgayLamViec_Ca')
+             AND is_unique=1 AND is_disabled=0)<>2
+        THROW 50126,N'Ràng buộc định danh giao ca chưa sẵn sàng.',1;
+    IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.BangGiaoCa')
+               AND name=N'UQ_BangGiaoCa_NhanVien_Ngay_Ca')
+        DROP INDEX UQ_BangGiaoCa_NhanVien_Ngay_Ca ON dbo.BangGiaoCa;
+    COMMIT TRANSACTION;
+    EXEC sys.sp_set_session_context N'PetshopGiaoCaIdentityReady', 1;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+    DECLARE @GiaoCaError NVARCHAR(2048) = ERROR_MESSAGE();
+    RAISERROR(N'CR-G04-006: %s',16,1,@GiaoCaError);
+    SET NOEXEC ON;
+END CATCH;
 GO
 
 -- 6. Bảng Khách hàng thành viên
@@ -2041,7 +2140,9 @@ BEGIN
     ('LH050', 'TC050', 'DV002', 'NV009');
 
     -- 24. BIÊN BẢN BÀN GIAO CA THU NGÂN (24 ca: đối soát khớp két 100%, 2 ca có ghi chú lý do chênh lệch)
-    INSERT INTO BangGiaoCa (maGiaoCa, maNhanVien, maCa, tienDauCa, tienCuoiCaThucTe, tienChenhLech, tienThuTienMat, tienChuyenKhoan, tienHoanTra, lyDoChenhLech, gioBatDauCa, gioKetThucThucTe, trangThai, maQuanLyDuyet, thoiGianDuyet) VALUES
+    INSERT INTO BangGiaoCa (maGiaoCa, maNhanVien, maCa, tienDauCa, tienCuoiCaThucTe, tienChenhLech, tienThuTienMat, tienChuyenKhoan, tienHoanTra, lyDoChenhLech, gioBatDauCa, gioKetThucThucTe, trangThai, maQuanLyDuyet, thoiGianDuyet, maPhanCong, ngayLamViec)
+    SELECT demo.*, p.maPhanCong, p.ngayLamViec
+    FROM (VALUES
     ('GC001', 'NV003', 'CA01', 2000000, 3084000, 0, 1084000, 1200000, 0, NULL, '2026-10-27 07:00:00', '2026-10-27 11:30:00', 'DA_DUYET', 'NV001', '2026-10-27 11:45:00'),
     ('GC002', 'NV004', 'CA03', 2000000, 2000000, 0, 0, 1020000, 0, NULL, '2026-10-27 15:30:00', '2026-10-27 19:30:00', 'DA_DUYET', 'NV002', '2026-10-27 19:45:00'),
     ('GC003', 'NV003', 'CA01', 2000000, 2530000, 0, 530000, 0, 0, NULL, '2026-10-28 07:00:00', '2026-10-28 11:30:00', 'DA_DUYET', 'NV001', '2026-10-28 11:45:00'),
@@ -2065,7 +2166,11 @@ BEGIN
     ('GC021', 'NV003', 'CA01', 2000000, 1650000, 0, 0, 880000, 350000, NULL, '2026-11-06 07:00:00', '2026-11-06 11:30:00', 'DA_DUYET', 'NV001', '2026-11-06 11:45:00'),
     ('GC022', 'NV004', 'CA03', 2000000, 3475000, 0, 1475000, 2630000, 0, NULL, '2026-11-06 15:30:00', '2026-11-06 19:30:00', 'DA_DUYET', 'NV002', '2026-11-06 19:45:00'),
     ('GC023', 'NV003', 'CA01', 2000000, 2485000, -10000, 495000, 0, 0, N'Thối nhầm tiền thừa cho khách hàng mua hàng', '2026-11-07 07:00:00', '2026-11-07 11:30:00', 'DA_DUYET', 'NV001', '2026-11-07 11:45:00'),
-    ('GC024', 'NV004', 'CA03', 2000000, 2050000, 20000, 30000, 0, 0, N'Khách boa tiền lẻ vào két thu ngân', '2026-11-07 15:30:00', '2026-11-07 19:30:00', 'DA_DUYET', 'NV002', '2026-11-07 19:45:00');
+    ('GC024', 'NV004', 'CA03', 2000000, 2050000, 20000, 30000, 0, 0, N'Khách boa tiền lẻ vào két thu ngân', '2026-11-07 15:30:00', '2026-11-07 19:30:00', 'DA_DUYET', 'NV002', '2026-11-07 19:45:00')
+    ) demo(maGiaoCa, maNhanVien, maCa, tienDauCa, tienCuoiCaThucTe, tienChenhLech, tienThuTienMat, tienChuyenKhoan, tienHoanTra, lyDoChenhLech, gioBatDauCa, gioKetThucThucTe, trangThai, maQuanLyDuyet, thoiGianDuyet)
+    JOIN dbo.BangPhanCong p ON p.maNhanVien=demo.maNhanVien AND p.maCa=demo.maCa
+        AND p.ngayLamViec=CONVERT(date,demo.gioBatDauCa);
+    IF @@ROWCOUNT<>24 THROW 50127,N'DEMO: không gắn đủ 24 biên bản với phân công.',1;
 
     -- 25. CẬP NHẬT TIỀN TỐ TRONG BẢNG CẤP SỐ (Đảm bảo Java Swing tự sinh mã tiếp theo không trùng khóa)
     UPDATE BangCapSo SET soHienTai = 10 WHERE loaiMa = 'NV';
@@ -2104,6 +2209,8 @@ GO
 SET NOEXEC OFF; -- Khôi phục phiên sau khi tất cả batch DDL/DML bị bỏ qua do preflight lỗi.
 IF ISNULL(TRY_CAST(SESSION_CONTEXT(N'PetshopPreflightPassed') AS INT), 0) <> 1
     THROW 50015, N'Preflight thất bại; không được coi script là thành công.', 1;
+IF ISNULL(TRY_CAST(SESSION_CONTEXT(N'PetshopGiaoCaIdentityReady') AS INT),0)<>1
+    THROW 50128,N'CR-G04-006 chưa hoàn tất; không được coi script là thành công.',1;
 IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0 AND name IN (
     N'TaiKhoan', N'NhanVien', N'CaLamViec', N'BangPhanCong', N'BangGiaoCa',
     N'KhachHang', N'ThuCung', N'HoSoThuCung', N'HoSoSucKhoe', N'DichVu',
