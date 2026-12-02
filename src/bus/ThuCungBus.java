@@ -87,8 +87,21 @@ public class ThuCungBus {
         return result;
     }
 
+    private boolean validateThuCung(ThuCung tc) {
+        if (tc == null) {
+            lastError = "Thông tin thú cưng không hợp lệ.";
+            return false;
+        }
+        if (tc.getNgaySinh() != null && tc.getNgaySinh().isAfter(LocalDate.now())) {
+            lastError = "Ngày sinh thú cưng không được lớn hơn ngày hiện tại.";
+            return false;
+        }
+        return true;
+    }
+
     // Tiếp nhận thú cưng mới: kiểm tra chủ nuôi trước, nếu là khách mới toanh chưa có hồ sơ thì tự động tạo nhanh khách hàng rồi mới gắn bé vào
     public boolean themThuCung(ThuCung tc, String maKhachHang, String soMicrochip) {
+        if (!validateThuCung(tc)) return false;
         try {
             dao.KhachHangDAO khDao = new dao.KhachHangDAO();
             KhachHang kh = khDao.findByMaKhachHang(maKhachHang);
@@ -108,6 +121,7 @@ public class ThuCungBus {
 
     // Tiếp nhận thú cưng mới kèm tra cứu/tạo khách hàng tự động theo SĐT & tên chủ nuôi
     public boolean themThuCungTheoSdtChu(ThuCung tc, String tenChu, String sdtChu, String soMicrochip) {
+        if (!validateThuCung(tc)) return false;
         try {
             dao.KhachHangDAO khDao = new dao.KhachHangDAO();
             KhachHang kh = null;
