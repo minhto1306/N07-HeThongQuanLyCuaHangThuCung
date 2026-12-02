@@ -2,7 +2,9 @@ package utils;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -29,42 +31,56 @@ public class DBConnection {
 
     private DBConnection() {}
 
-    // đọc file database.properties trong thư mục config
+    private static void applyDbProperties(File file, boolean allowBlankOverwrite) {
+        if (!file.isFile()) return;
+        try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
+            Properties prop = new Properties();
+            prop.load(reader);
+
+            String v;
+            if ((v = prop.getProperty("db.host")) != null && (allowBlankOverwrite || !v.isBlank())) host = v.trim();
+            if ((v = prop.getProperty("db.port")) != null && (allowBlankOverwrite || !v.isBlank())) port = v.trim();
+            if ((v = prop.getProperty("db.name")) != null && (allowBlankOverwrite || !v.isBlank())) databaseName = v.trim();
+            if ((v = prop.getProperty("db.user")) != null && (allowBlankOverwrite || !v.isBlank())) user = v.trim();
+            if ((v = prop.getProperty("db.password")) != null && (allowBlankOverwrite || !v.isBlank())) password = v.trim();
+            if ((v = prop.getProperty("db.instance")) != null && (allowBlankOverwrite || !v.isBlank())) instance = v.trim();
+            if ((v = prop.getProperty("db.timeout")) != null && !v.isBlank()) {
+                try { loginTimeout = Math.max(1, Integer.parseInt(v.trim())); } catch (NumberFormatException ignored) {}
+            }
+        } catch (Exception e) {
+            System.err.println("ko doc dc file config db (" + file.getPath() + "): " + e.getMessage());
+        }
+    }
+
+    // đọc file database.properties -> database.local.properties -> biến môi trường hệ thống
     private static void loadConfig() {
-        String configPath = System.getProperty("petshop.db.config", "config/database.properties");
+        String customPath = System.getProperty("petshop.db.config");
+        boolean hasCustomConfig = customPath != null && !customPath.isBlank();
+        String configPath = hasCustomConfig ? customPath.trim() : "config/database.properties";
         File configFile = new File(configPath);
-        if (!configFile.isFile() && System.getProperty("petshop.db.config") != null) {
+        if (!configFile.isFile() && hasCustomConfig) {
             throw new IllegalStateException("Không tìm thấy cấu hình CSDL: " + configFile.getAbsolutePath());
         }
-        if (configFile.exists()) {
-            try (InputStream input = new FileInputStream(configFile)) {
-                Properties prop = new Properties();
-                prop.load(input);
-
-                if (prop.getProperty("db.host") != null)
-                    host = prop.getProperty("db.host").trim();
-                if (prop.getProperty("db.port") != null)
-                    port = prop.getProperty("db.port").trim();
-                if (prop.getProperty("db.name") != null)
-                    databaseName = prop.getProperty("db.name").trim();
-                if (prop.getProperty("db.user") != null)
-                    user = prop.getProperty("db.user").trim();
-                if (prop.getProperty("db.password") != null)
-                    password = prop.getProperty("db.password").trim();
-                if (prop.getProperty("db.instance") != null)
-                    instance = prop.getProperty("db.instance").trim();
-            } catch (Exception e) {
-                System.err.println("ko doc dc file config db: " + e.getMessage());
-            }
+        applyDbProperties(configFile, true);
+        if (!hasCustomConfig) {
+            applyDbProperties(new File("config/database.local.properties"), false);
+            String envHost = System.getenv("DB_HOST");
+            if (envHost != null && !envHost.isBlank()) host = envHost.trim();
+            String envPort = System.getenv("DB_PORT");
+            if (envPort != null && !envPort.isBlank()) port = envPort.trim();
+            String envName = System.getenv("DB_NAME");
+            if (envName != null && !envName.isBlank()) databaseName = envName.trim();
+            String envInst = System.getenv("DB_INSTANCE");
+            if (envInst != null && !envInst.isBlank()) instance = envInst.trim();
         }
-        // Đọc dự phòng biến môi trường hệ thống nếu chưa có trong file (null-safe check)
-        if (user == null || user.isBlank()) {
-            String envUser = System.getenv("DB_USER");
-            if (envUser != null && !envUser.isBlank()) user = envUser.trim();
+        // Đọc biến môi trường DB_USER / DB_PASSWORD (ưu tiên nếu chưa có trong file hoặc không dùng custom test config)
+        String envUser = System.getenv("DB_USER");
+        if (envUser != null && !envUser.isBlank() && (!hasCustomConfig || user == null || user.isBlank())) {
+            user = envUser.trim();
         }
-        if (password == null || password.isBlank()) {
-            String envPass = System.getenv("DB_PASSWORD");
-            if (envPass != null && !envPass.isBlank()) password = envPass.trim();
+        String envPass = System.getenv("DB_PASSWORD");
+        if (envPass != null && !envPass.isBlank() && (!hasCustomConfig || password == null || password.isBlank())) {
+            password = envPass.trim();
         }
     }
 

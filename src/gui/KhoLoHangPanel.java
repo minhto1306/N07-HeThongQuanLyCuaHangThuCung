@@ -257,18 +257,21 @@ public class KhoLoHangPanel extends JPanel {
         JButton btnSearch = ThemeColors.createSecondaryButton("Lọc", IconHelper.getIcon(IconHelper.SEARCH, 14, ThemeColors.TEXT_SECONDARY));
         JButton btnThemSP = ThemeColors.createPrimaryButton("Thêm Sản phẩm & Lô mới", IconHelper.getIcon(IconHelper.PLUS, 14, Color.WHITE));
         JButton btnQuyDoi = ThemeColors.createSecondaryButton("Thiết lập Quy đổi ĐVT", IconHelper.getIcon(IconHelper.SETTINGS, 14, ThemeColors.TEXT_SECONDARY));
+        JButton btnInTem = ThemeColors.createSecondaryButton("Tem mã vạch", IconHelper.getIcon(IconHelper.SEARCH, 14, ThemeColors.TEXT_SECONDARY));
         boolean duocCapNhatKho = UserSession.canAccessNhom3CapNhatNhapKho();
         btnThemSP.setEnabled(duocCapNhatKho);
         btnQuyDoi.setEnabled(duocCapNhatKho);
 
         btnThemSP.addActionListener(e -> moDialogNhapHang());
         btnQuyDoi.addActionListener(e -> moDialogQuyDoi());
+        btnInTem.addActionListener(e -> moTemBarcodeSanPhamDangChon());
 
         pnlToolbar.add(new JLabel("Tìm kiếm:"));
         pnlToolbar.add(txtSearch);
         pnlToolbar.add(btnSearch);
         pnlToolbar.add(btnThemSP);
         pnlToolbar.add(btnQuyDoi);
+        pnlToolbar.add(btnInTem);
 
         String[] cols = {"Mã SP", "Tên sản phẩm", "Danh mục hàng", "Đơn vị tính", "Tỷ lệ quy đổi", "Là ĐVT cơ sở", "Giá bán niêm yết", "Mô tả"};
         modelSanPham = new DefaultTableModel(cols, 0) {
@@ -423,8 +426,26 @@ public class KhoLoHangPanel extends JPanel {
         }
     }
 
+    private void moTemBarcodeSanPhamDangChon() {
+        int viewRow = (tblSanPham != null) ? tblSanPham.getSelectedRow() : -1;
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một sản phẩm trong bảng để xem/in tem mã vạch!",
+                    "Chưa chọn sản phẩm", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        int modelRow = tblSanPham.convertRowIndexToModel(viewRow);
+        String maSP = String.valueOf(modelSanPham.getValueAt(modelRow, 0));
+        String tenSP = String.valueOf(modelSanPham.getValueAt(modelRow, 1));
+        bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
+        entity.SanPham sp = khoBus.laySanPhamById(maSP);
+        String maVach = (sp != null && !sp.getMaVach().trim().isEmpty()) ? sp.getMaVach().trim() : maSP;
+        long giaBan = (sp != null && sp.getGiaBanCoSo() != null) ? sp.getGiaBanCoSo().longValue() : 0L;
+        NhapSanPhamVaLoHangDialog.hienThiDialogTemBarcode(this, maVach, tenSP, giaBan);
+    }
+
     public void moDialogNhapHang() {
         Frame topFrame = (Frame) SwingUtilities.getWindowAncestor(this);
+        final NhapSanPhamVaLoHangDialog[] dlgRef = new NhapSanPhamVaLoHangDialog[1];
         NhapSanPhamVaLoHangDialog dialog = new NhapSanPhamVaLoHangDialog(topFrame, (maSP, tenSP, danhMuc, dvtCoSo, soLo, ncc, nsx, hsd, giaNhap, giaBan, slNhap, fefo) -> {
             // 1. Ghi nhận trực tiếp vào CSDL qua KhoLoHangBus trước khi đồng bộ giao diện
             try {
@@ -438,7 +459,8 @@ public class KhoLoHangPanel extends JPanel {
                 if (dm == null || dvt == null || nccRef == null) {
                     throw new IllegalStateException("Danh mục, đơn vị tính hoặc nhà cung cấp không tồn tại trong CSDL");
                 }
-                entity.SanPham spMoi = new entity.SanPham(maSP, dm, tenSP, "", dvtCoSo, java.math.BigDecimal.valueOf(giaBan), "Nhập kho mới");
+                String maVach = (dlgRef[0] != null) ? dlgRef[0].getMaVach() : "";
+                entity.SanPham spMoi = new entity.SanPham(maSP, dm, tenSP, maVach, dvtCoSo, java.math.BigDecimal.valueOf(giaBan), "Nhập kho mới");
                 entity.QuyDoiDonVi qd = new entity.QuyDoiDonVi(utils.MaTuSinhHelper.sinhMaQuyDoi(), spMoi, dvt, 1, true, java.math.BigDecimal.valueOf(giaBan));
                 java.time.format.DateTimeFormatter dtfParse = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
                 java.time.LocalDate dNgaySX = java.time.LocalDate.parse(nsx, dtfParse);
@@ -459,6 +481,7 @@ public class KhoLoHangPanel extends JPanel {
             TongQuanPanel.lamMoiDuLieuDashboardAll();
             return true;
         });
+        dlgRef[0] = dialog;
         dialog.setVisible(true);
     }
 

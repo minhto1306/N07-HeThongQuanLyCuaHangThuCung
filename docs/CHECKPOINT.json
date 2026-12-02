@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-02T11:50:28",
+  "generated_at": "2026-12-02T12:10:59",
   "summary": {
     "total_java_files": 94,
-    "total_loc": 33663,
+    "total_loc": 34010,
     "total_sql_tables": 30,
     "added": 0,
-    "modified": 0,
-    "unchanged": 94
+    "modified": 3,
+    "unchanged": 91
   },
   "files": {
     "src/bus/BanHangBus.java": {
@@ -486,14 +486,14 @@
       "note": ""
     },
     "src/gui/BanHangPOSPanel.java": {
-      "sha256": "8ae5f4af",
-      "loc": 4441,
+      "sha256": "8f9e6d7c",
+      "loc": 4450,
       "owner": "Minh To",
       "flags": [
-        "LARGE-FILE (4441 LOC - read by line range only)"
+        "LARGE-FILE (4450 LOC - read by line range only)"
       ],
-      "status": "pending",
-      "note": ""
+      "status": "verified",
+      "note": "Added auto-reload catalog on barcode miss + check_pr.ps1"
     },
     "src/gui/BaoCaoThongKeDialog.java": {
       "sha256": "9bdd58a3",
@@ -562,14 +562,14 @@
       "note": "Modified since last check (478b56fb -> c1533b75)"
     },
     "src/gui/KhoLoHangPanel.java": {
-      "sha256": "313c9323",
-      "loc": 997,
+      "sha256": "5c553fd3",
+      "loc": 1020,
       "owner": "TDat",
       "flags": [
-        "LARGE-FILE (997 LOC - read by line range only)"
+        "LARGE-FILE (1020 LOC - read by line range only)"
       ],
-      "status": "pending",
-      "note": ""
+      "status": "verified",
+      "note": "Wired maVach persistence & Tem ma vach button + check_pr.ps1"
     },
     "src/gui/LichPhanCaPanel.java": {
       "sha256": "a6e2b926",
@@ -598,12 +598,14 @@
       "note": ""
     },
     "src/gui/NhapSanPhamVaLoHangDialog.java": {
-      "sha256": "5847e491",
-      "loc": 566,
+      "sha256": "dd9bb125",
+      "loc": 881,
       "owner": "TDat",
-      "flags": [],
-      "status": "pending",
-      "note": ""
+      "flags": [
+        "LARGE-FILE (881 LOC - read by line range only)"
+      ],
+      "status": "verified",
+      "note": "Added EAN-8 DKSSSSSC generator, PNG label viewer/exporter & BarcodeEan8Test 6/6"
     },
     "src/gui/PetHotelPanel.java": {
       "sha256": "d1fbb609",

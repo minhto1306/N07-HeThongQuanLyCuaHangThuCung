@@ -699,7 +699,7 @@ public class MainDashboard extends JFrame {
                 new EmptyBorder(6, 16, 6, 16)
         ));
 
-        JLabel lblDbStatus = new JLabel("  Trạng thái: Sẵn sàng làm việc (Slide 17 Functional Architecture)",
+        JLabel lblDbStatus = new JLabel("  Trạng thái: Sẵn sàng làm việc",
                 IconHelper.getIcon(IconHelper.CHECK, 14, ThemeColors.SUCCESS), SwingConstants.LEFT);
         lblDbStatus.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         lblDbStatus.setForeground(ThemeColors.TEXT_PRIMARY);

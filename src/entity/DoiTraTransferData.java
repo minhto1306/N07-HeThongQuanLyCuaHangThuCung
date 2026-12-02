@@ -27,17 +27,24 @@ public class DoiTraTransferData implements Serializable {
         private boolean nguyenTem;
         private String soLo;
         private int soLuongCoSoHoan;
+        private String maQuyDoi;
 
         public MonTraLai() {}
 
         public MonTraLai(String maSP, String tenSP, String dvt, int soLuong,
                          long donGia, long thanhTien, String lyDo, boolean nguyenTem) {
-            this(maSP, tenSP, dvt, soLuong, donGia, thanhTien, lyDo, nguyenTem, null, 0);
+            this(maSP, tenSP, dvt, soLuong, donGia, thanhTien, lyDo, nguyenTem, null, 0, null);
         }
 
         public MonTraLai(String maSP, String tenSP, String dvt, int soLuong,
                          long donGia, long thanhTien, String lyDo, boolean nguyenTem,
                          String soLo, int soLuongCoSoHoan) {
+            this(maSP, tenSP, dvt, soLuong, donGia, thanhTien, lyDo, nguyenTem, soLo, soLuongCoSoHoan, null);
+        }
+
+        public MonTraLai(String maSP, String tenSP, String dvt, int soLuong,
+                         long donGia, long thanhTien, String lyDo, boolean nguyenTem,
+                         String soLo, int soLuongCoSoHoan, String maQuyDoi) {
             this.maSP = maSP;
             this.tenSP = tenSP;
             this.dvt = dvt;
@@ -48,6 +55,7 @@ public class DoiTraTransferData implements Serializable {
             this.nguyenTem = nguyenTem;
             this.soLo = soLo;
             this.soLuongCoSoHoan = soLuongCoSoHoan;
+            this.maQuyDoi = maQuyDoi;
         }
 
         public String getMaSP() { return maSP; }
@@ -79,6 +87,9 @@ public class DoiTraTransferData implements Serializable {
 
         public int getSoLuongCoSoHoan() { return soLuongCoSoHoan; }
         public void setSoLuongCoSoHoan(int soLuongCoSoHoan) { this.soLuongCoSoHoan = soLuongCoSoHoan; }
+
+        public String getMaQuyDoi() { return maQuyDoi; }
+        public void setMaQuyDoi(String maQuyDoi) { this.maQuyDoi = maQuyDoi; }
     }
 
     /**

@@ -21,6 +21,7 @@ obj/
 *.user
 config/*.dat
 config/database.test.properties
+config/*.local.properties
 
 phan_chia_code_4_thanh_vien/
 *.ps1

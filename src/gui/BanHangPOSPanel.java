@@ -1071,14 +1071,12 @@ public class BanHangPOSPanel extends JPanel {
 		if (barcodeOrMa == null || barcodeOrMa.trim().isEmpty())
 			return;
 		String code = barcodeOrMa.trim();
-		CatalogItem found = null;
-		for (CatalogItem it : allItems) {
-			if ("Hàng hóa".equalsIgnoreCase(it.loai)) {
-				if ((it.maVach != null && it.maVach.equalsIgnoreCase(code)) || it.ma.equalsIgnoreCase(code)) {
-					found = it;
-					break;
-				}
-			}
+		CatalogItem found = timTrongCatalogTheoBarcode(code);
+		if (found == null) {
+			// Tự đồng bộ lại catalog phòng trường hợp vừa nhập sản phẩm mới bên Kho
+			dongBoTonKhoCatalogTuDatabase();
+			napDuLieuBangHangHoa();
+			found = timTrongCatalogTheoBarcode(code);
 		}
 		if (found != null) {
 			themSanPhamVaoGio(found);
@@ -1097,6 +1095,17 @@ public class BanHangPOSPanel extends JPanel {
 				txtQuetBarcode.requestFocusInWindow();
 			}
 		}
+	}
+
+	private CatalogItem timTrongCatalogTheoBarcode(String code) {
+		for (CatalogItem it : allItems) {
+			if ("Hàng hóa".equalsIgnoreCase(it.loai)) {
+				if ((it.maVach != null && it.maVach.equalsIgnoreCase(code)) || it.ma.equalsIgnoreCase(code)) {
+					return it;
+				}
+			}
+		}
+		return null;
 	}
 
 	private void themHangHoaTheoMaVaoGio(String ma) {

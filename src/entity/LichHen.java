@@ -14,6 +14,7 @@ public class LichHen {
     private LocalDateTime ngayHen;
     private String trangThaiLichHen; // Đã đặt, Đang phục vụ, Hoàn thành, Hủy
     private String ghiChu;
+    private String maHoaDon;
     private List<ChiTietLichHen> dsChiTiet;
 
     public LichHen() {
@@ -77,6 +78,14 @@ public class LichHen {
 
     public void setGhiChu(String ghiChu) {
         this.ghiChu = ghiChu;
+    }
+
+    public String getMaHoaDon() {
+        return maHoaDon;
+    }
+
+    public void setMaHoaDon(String maHoaDon) {
+        this.maHoaDon = maHoaDon;
     }
 
     public List<ChiTietLichHen> getDsChiTiet() {

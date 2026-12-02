@@ -32,8 +32,7 @@ public class BangGiaoCa {
     }
 
     public BangGiaoCa(String maGiaoCa, NhanVien nhanVien, CaLamViec caLamViec, BigDecimal tienDauCa,
-                      BigDecimal tienCuoiCaHeThong, BigDecimal tienCuoiCaThucTe, BigDecimal tienChenhLech,
-                      String lyDoChenhLech, LocalDateTime gioKetThucThucTe) {
+                      BigDecimal tienCuoiCaThucTe, String lyDoChenhLech, LocalDateTime gioKetThucThucTe) {
         this.maGiaoCa = maGiaoCa;
         this.nhanVien = nhanVien;
         this.caLamViec = caLamViec;
@@ -48,18 +47,35 @@ public class BangGiaoCa {
     }
 
     public BangGiaoCa(String maGiaoCa, NhanVien nhanVien, CaLamViec caLamViec, BigDecimal tienDauCa,
-                      BigDecimal tienCuoiCaHeThong, BigDecimal tienCuoiCaThucTe, BigDecimal tienChenhLech,
-                      BigDecimal tienThuTienMat, BigDecimal tienChuyenKhoan, BigDecimal tienHoanTra,
-                      String lyDoChenhLech, LocalDateTime gioKetThucThucTe, String trangThai,
-                      NhanVien quanLyDuyet, LocalDateTime thoiGianDuyet) {
-        this(maGiaoCa, nhanVien, caLamViec, tienDauCa, tienCuoiCaHeThong, tienCuoiCaThucTe,
-                tienChenhLech, lyDoChenhLech, gioKetThucThucTe);
+                      BigDecimal tienCuoiCaThucTe, BigDecimal tienThuTienMat, BigDecimal tienChuyenKhoan,
+                      BigDecimal tienHoanTra, String lyDoChenhLech, LocalDateTime gioKetThucThucTe,
+                      String trangThai, NhanVien quanLyDuyet, LocalDateTime thoiGianDuyet) {
+        this(maGiaoCa, nhanVien, caLamViec, tienDauCa, tienCuoiCaThucTe, lyDoChenhLech, gioKetThucThucTe);
         this.tienThuTienMat = tienThuTienMat != null ? tienThuTienMat : BigDecimal.ZERO;
         this.tienChuyenKhoan = tienChuyenKhoan != null ? tienChuyenKhoan : BigDecimal.ZERO;
         this.tienHoanTra = tienHoanTra != null ? tienHoanTra : BigDecimal.ZERO;
         this.trangThai = trangThai != null ? trangThai : this.trangThai;
         this.quanLyDuyet = quanLyDuyet;
         this.thoiGianDuyet = thoiGianDuyet;
+    }
+
+    /** @deprecated Dùng constructor 7 tham số không chứa trường suy dẫn. */
+    @Deprecated
+    public BangGiaoCa(String maGiaoCa, NhanVien nhanVien, CaLamViec caLamViec, BigDecimal tienDauCa,
+                      BigDecimal tienCuoiCaHeThong, BigDecimal tienCuoiCaThucTe, BigDecimal tienChenhLech,
+                      String lyDoChenhLech, LocalDateTime gioKetThucThucTe) {
+        this(maGiaoCa, nhanVien, caLamViec, tienDauCa, tienCuoiCaThucTe, lyDoChenhLech, gioKetThucThucTe);
+    }
+
+    /** @deprecated Dùng constructor 13 tham số không chứa trường suy dẫn. */
+    @Deprecated
+    public BangGiaoCa(String maGiaoCa, NhanVien nhanVien, CaLamViec caLamViec, BigDecimal tienDauCa,
+                      BigDecimal tienCuoiCaHeThong, BigDecimal tienCuoiCaThucTe, BigDecimal tienChenhLech,
+                      BigDecimal tienThuTienMat, BigDecimal tienChuyenKhoan, BigDecimal tienHoanTra,
+                      String lyDoChenhLech, LocalDateTime gioKetThucThucTe, String trangThai,
+                      NhanVien quanLyDuyet, LocalDateTime thoiGianDuyet) {
+        this(maGiaoCa, nhanVien, caLamViec, tienDauCa, tienCuoiCaThucTe, tienThuTienMat, tienChuyenKhoan,
+                tienHoanTra, lyDoChenhLech, gioKetThucThucTe, trangThai, quanLyDuyet, thoiGianDuyet);
     }
 
     public String getMaGiaoCa() {

@@ -1,0 +1,26 @@
+# ==============================================================================
+# CẤU HÌNH THANH TOÁN CHUYỂN KHOẢN VIETQR (NAPAS 247) - PET SHOP MIO (EXAMPLE)
+# ==============================================================================
+# Hướng dẫn:
+# 1. Sao chép file này thành 'config/vietqr.properties' hoặc 'config/vietqr.local.properties'
+# 2. Điền thông tin tài khoản thụ hưởng và SePay API Token (không commit file .local.properties).
+# Ngoài ra có thể cấu hình qua biến môi trường: SEPAY_API_TOKEN, VIETQR_ACCOUNT_NO, VIETQR_ACCOUNT_NAME
+# ==============================================================================
+
+# Mã BIN ngân hàng thụ hưởng (970422: MB Bank, 970436: Vietcombank, 970407: Techcombank...)
+vietqr.bankId=970422
+vietqr.bankName=Ngân hàng TMCP Quân Đội (MB Bank)
+
+# Số tài khoản thụ hưởng
+vietqr.accountNo=YOUR_BANK_ACCOUNT_NO
+
+# Tên chủ tài khoản (Viết hoa không dấu)
+vietqr.accountName=YOUR_ACCOUNT_NAME
+
+# Mẫu hiển thị VietQR (qr_only, compact, compact2, print)
+vietqr.template=qr_only
+
+# Token SePay API (tùy chọn, dùng để tự động đối soát giao dịch)
+sepay.apiToken=YOUR_SEPAY_API_TOKEN_HERE
+sepay.apiUrl=https://my.sepay.vn/userapi/transactions/list
+sepay.pollIntervalSeconds=3

@@ -1,5 +1,7 @@
 package entity;
 
+import java.time.LocalDateTime;
+
 /**
  * Thực thể Tài khoản người dùng (TaiKhoan).
  * - maTaiKhoan: Khóa chính tự động tăng (NV001, NV002, ...)
@@ -16,6 +18,8 @@ public class TaiKhoan {
     private String matKhau;
     private String vaiTro;
     private boolean trangThaiHoatDong;
+    private int soLanDangNhapSai;
+    private LocalDateTime thoiGianKhoaTam;
 
     public TaiKhoan() {
         this.trangThaiHoatDong = true;
@@ -81,6 +85,22 @@ public class TaiKhoan {
 
     public void setTrangThaiHoatDong(boolean trangThaiHoatDong) {
         this.trangThaiHoatDong = trangThaiHoatDong;
+    }
+
+    public int getSoLanDangNhapSai() {
+        return soLanDangNhapSai;
+    }
+
+    public void setSoLanDangNhapSai(int soLanDangNhapSai) {
+        this.soLanDangNhapSai = Math.max(0, soLanDangNhapSai);
+    }
+
+    public LocalDateTime getThoiGianKhoaTam() {
+        return thoiGianKhoaTam;
+    }
+
+    public void setThoiGianKhoaTam(LocalDateTime thoiGianKhoaTam) {
+        this.thoiGianKhoaTam = thoiGianKhoaTam;
     }
 
     // Getter/Setter tương thích ngược cho mã/tên tài khoản

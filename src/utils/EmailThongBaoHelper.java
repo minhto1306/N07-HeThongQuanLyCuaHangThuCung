@@ -29,35 +29,55 @@ public class EmailThongBaoHelper {
         napCauHinh();
     }
 
-    public static synchronized void napCauHinh() {
-        File f = new File("config/mail.properties");
-        if (f.exists()) {
-            try (InputStream in = new FileInputStream(f)) {
-                Properties p = new Properties();
-                p.load(in);
-                if (p.getProperty("mail.smtp.host") != null) smtpHost = p.getProperty("mail.smtp.host").trim();
-                if (p.getProperty("mail.smtp.port") != null) smtpPort = Integer.parseInt(p.getProperty("mail.smtp.port").trim());
-                if (p.getProperty("mail.smtp.username") != null && !p.getProperty("mail.smtp.username").isBlank()) {
-                    smtpUsername = p.getProperty("mail.smtp.username").trim();
-                }
-                if (p.getProperty("mail.smtp.password") != null && !p.getProperty("mail.smtp.password").isBlank()) {
-                    smtpPassword = p.getProperty("mail.smtp.password").trim().replaceAll("\\s+", "");
-                }
-                if (p.getProperty("mail.smtp.senderName") != null) senderDisplayName = p.getProperty("mail.smtp.senderName").trim();
-            } catch (Exception ex) {
-                System.err.println("[EmailThongBaoHelper] Lỗi đọc config/mail.properties: " + ex.getMessage());
+    private static void applyMailFile(File f) {
+        if (!f.isFile()) return;
+        try (Reader in = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
+            Properties p = new Properties();
+            p.load(in);
+            String v;
+            if ((v = p.getProperty("mail.smtp.host")) != null && !v.isBlank()) smtpHost = v.trim();
+            if ((v = p.getProperty("mail.smtp.port")) != null && !v.isBlank()) {
+                try { smtpPort = Integer.parseInt(v.trim()); } catch (NumberFormatException ignored) {}
             }
+            if ((v = p.getProperty("mail.smtp.username")) != null && !v.isBlank()) {
+                smtpUsername = v.trim();
+            }
+            if ((v = p.getProperty("mail.smtp.password")) != null && !v.isBlank()) {
+                smtpPassword = v.trim().replaceAll("\\s+", "");
+            }
+            if ((v = p.getProperty("mail.smtp.senderName")) != null && !v.isBlank()) senderDisplayName = v.trim();
+        } catch (Exception ex) {
+            System.err.println("[EmailThongBaoHelper] Lỗi đọc " + f.getPath() + ": " + ex.getMessage());
         }
-        // Bảo mật: Nếu chưa có file mail.properties, kiểm tra biến môi trường hệ thống
-        // Tuyệt đối không hardcode email và app password cá nhân vào mã nguồn
-        if (smtpUsername == null || smtpUsername.isBlank()) {
-            String envUser = System.getenv("SMTP_USERNAME");
-            if (envUser != null && !envUser.isBlank()) smtpUsername = envUser.trim();
+    }
+
+    public static synchronized void napCauHinh() {
+        smtpHost = "smtp.gmail.com";
+        smtpPort = 465;
+        smtpUsername = "";
+        smtpPassword = "";
+        senderDisplayName = "Mio Pet Shop";
+
+        applyMailFile(new File("config/mail.properties"));
+        applyMailFile(new File("config/mail.local.properties"));
+
+        // Bảo mật: đọc biến môi trường hệ thống (layer sau cùng)
+        String envHost = System.getenv("MAIL_SMTP_HOST");
+        if (envHost != null && !envHost.isBlank()) smtpHost = envHost.trim();
+        String envPort = System.getenv("MAIL_SMTP_PORT");
+        if (envPort != null && !envPort.isBlank()) {
+            try { smtpPort = Integer.parseInt(envPort.trim()); } catch (NumberFormatException ignored) {}
         }
-        if (smtpPassword == null || smtpPassword.isBlank()) {
-            String envPass = System.getenv("SMTP_PASSWORD");
-            if (envPass != null && !envPass.isBlank()) smtpPassword = envPass.trim().replaceAll("\\s+", "");
-        }
+        String envUser = System.getenv("MAIL_SMTP_USERNAME");
+        if (envUser == null || envUser.isBlank()) envUser = System.getenv("SMTP_USERNAME");
+        if (envUser != null && !envUser.isBlank()) smtpUsername = envUser.trim();
+
+        String envPass = System.getenv("MAIL_SMTP_PASSWORD");
+        if (envPass == null || envPass.isBlank()) envPass = System.getenv("SMTP_PASSWORD");
+        if (envPass != null && !envPass.isBlank()) smtpPassword = envPass.trim().replaceAll("\\s+", "");
+
+        String envSender = System.getenv("MAIL_SMTP_SENDER_NAME");
+        if (envSender != null && !envSender.isBlank()) senderDisplayName = envSender.trim();
     }
 
     /** Kiểm tra xem đã có tài khoản gửi email trong config/mail.properties chưa. */

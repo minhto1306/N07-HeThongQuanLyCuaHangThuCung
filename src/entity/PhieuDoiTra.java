@@ -21,6 +21,7 @@ public class PhieuDoiTra {
     private BigDecimal tienHoanThucTe;
     private BigDecimal tienKhachTraThem;
     private String phuongThucHoanTien;
+    private String maHoaDonDoi;
     private List<ChiTietDoiTra> dsChiTietDoiTra;
 
     public PhieuDoiTra() {
@@ -141,6 +142,14 @@ public class PhieuDoiTra {
 
     public void setPhuongThucHoanTien(String phuongThucHoanTien) {
         this.phuongThucHoanTien = phuongThucHoanTien != null ? phuongThucHoanTien : "CHUA_XAC_DINH";
+    }
+
+    public String getMaHoaDonDoi() {
+        return maHoaDonDoi;
+    }
+
+    public void setMaHoaDonDoi(String maHoaDonDoi) {
+        this.maHoaDonDoi = maHoaDonDoi;
     }
 
     public List<ChiTietDoiTra> getDsChiTietDoiTra() {

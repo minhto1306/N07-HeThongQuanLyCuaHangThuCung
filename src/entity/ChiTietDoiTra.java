@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 public class ChiTietDoiTra {
     private PhieuDoiTra phieuDoiTra;
     private SanPham sanPham;
+    private QuyDoiDonVi quyDoiDonVi;
     private int soLuongDoiTra;
     private BigDecimal tienHoanLai;
     private String soLo;
@@ -29,6 +30,15 @@ public class ChiTietDoiTra {
         this.tienHoanLai = tienHoanLai != null ? tienHoanLai : BigDecimal.ZERO;
     }
 
+    public ChiTietDoiTra(PhieuDoiTra phieuDoiTra, SanPham sanPham, QuyDoiDonVi quyDoiDonVi, String soLo,
+                         int soLuongDoiTra, int soLuongCoSoHoan, BigDecimal tienHoanLai) {
+        this(phieuDoiTra, sanPham, soLuongDoiTra, tienHoanLai);
+        this.quyDoiDonVi = quyDoiDonVi;
+        this.soLo = soLo;
+        this.soLuongCoSoHoan = soLuongCoSoHoan;
+        this.soLuong = soLuongDoiTra;
+    }
+
     public PhieuDoiTra getPhieuDoiTra() {
         return phieuDoiTra;
     }
@@ -43,6 +53,14 @@ public class ChiTietDoiTra {
 
     public void setSanPham(SanPham sanPham) {
         this.sanPham = sanPham;
+    }
+
+    public QuyDoiDonVi getQuyDoiDonVi() {
+        return quyDoiDonVi;
+    }
+
+    public void setQuyDoiDonVi(QuyDoiDonVi quyDoiDonVi) {
+        this.quyDoiDonVi = quyDoiDonVi;
     }
 
     public int getSoLuongDoiTra() {

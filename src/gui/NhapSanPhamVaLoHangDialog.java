@@ -3,16 +3,24 @@ package gui;
 import utils.IconHelper;
 import utils.ThemeColors;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Hộp thoại Thêm Sản phẩm & Nhập Lô hàng Mới (FEFO Strategy).
@@ -34,10 +42,13 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
     private JTextField txtMaSP;
     private JTextField txtTenSP;
     private JComboBox<String> cboDanhMuc;
+    private JComboBox<String> cboKhuVuc;
+    private JTextField txtMaVach;
     private JComboBox<String> cboNhaCungCap;
     private JComboBox<String> cboDvtCoSo;
     private JTextField txtGiaNhap;
     private JTextField txtGiaBan;
+    private final List<String> danhMucMaList = new ArrayList<>();
 
     private JTextField txtSoLo;
     private JTextField txtNgaySX;
@@ -49,7 +60,7 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         super(parent, "NHẬP SẢN PHẨM & LÔ HÀNG MỚI (FEFO)", true);
         this.listener = listener;
 
-        setSize(780, 580);
+        setSize(800, 660);
         setLocationRelativeTo(parent);
         setResizable(false);
         setLayout(new BorderLayout());
@@ -57,7 +68,12 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
 
         initUI();
         napDanhMucTuCoSoDuLieu();
+        tuSinhMaVachTheoForm();
         capNhatDanhGiaFefo();
+    }
+
+    public String getMaVach() {
+        return txtMaVach != null ? txtMaVach.getText().trim() : "";
     }
 
     private void napDanhMucTuCoSoDuLieu() {
@@ -66,6 +82,10 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         java.util.List<entity.NhaCungCap> nhaCungCap = khoBus.layDanhSachNhaCungCap();
         java.util.List<entity.DonViTinh> donViTinh = khoBus.layDanhSachDonViTinh();
         if (!danhMuc.isEmpty()) {
+            danhMucMaList.clear();
+            for (entity.DanhMucHang dm : danhMuc) {
+                danhMucMaList.add(dm.getMaDanhMuc());
+            }
             cboDanhMuc.setModel(new DefaultComboBoxModel<>(danhMuc.stream()
                     .map(entity.DanhMucHang::getTenDanhMuc).toArray(String[]::new)));
         }
@@ -180,10 +200,49 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
                 "Phụ kiện & Đồ chơi thú cưng"
         });
         cboDanhMuc.setPreferredSize(new Dimension(0, 32));
+        cboDanhMuc.addActionListener(e -> tuSinhMaVachTheoForm());
         card.add(cboDanhMuc, gbc);
 
-        // Nhà cung cấp
+        // Khu vực kệ (K) & Mã vạch nội bộ EAN-8 (DKSSSSSC)
         gbc.gridx = 0; gbc.gridy = 4;
+        card.add(new JLabel("Khu vực kệ (K):"), gbc);
+        gbc.gridx = 1;
+        cboKhuVuc = new JComboBox<>(new String[]{
+                "1 - Kệ A (Chó)",
+                "2 - Kệ B (Mèo)",
+                "3 - Kệ C (Dùng chung)",
+                "4 - Tủ Y tế",
+                "5 - Kho dự trữ"
+        });
+        cboKhuVuc.setPreferredSize(new Dimension(0, 32));
+        cboKhuVuc.addActionListener(e -> tuSinhMaVachTheoForm());
+        card.add(cboKhuVuc, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 5;
+        card.add(new JLabel("Mã vạch (EAN-8):"), gbc);
+        gbc.gridx = 1;
+        JPanel pnlBarcode = new JPanel(new BorderLayout(4, 0));
+        pnlBarcode.setOpaque(false);
+        txtMaVach = new JTextField();
+        txtMaVach.setPreferredSize(new Dimension(0, 32));
+        txtMaVach.setBorder(ThemeColors.createInputBorder());
+        txtMaVach.putClientProperty("JTextField.placeholderText", "Quét hoặc bấm Tự sinh...");
+        JButton btnTuSinhMV = ThemeColors.createSecondaryButton("Tự sinh", null);
+        btnTuSinhMV.setMargin(new Insets(2, 8, 2, 8));
+        btnTuSinhMV.addActionListener(e -> tuSinhMaVachTheoForm());
+        JButton btnXemTem = ThemeColors.createSecondaryButton("Xem tem", null);
+        btnXemTem.setMargin(new Insets(2, 8, 2, 8));
+        btnXemTem.addActionListener(e -> moXemTemTuForm());
+        JPanel pnlMvBtns = new JPanel(new GridLayout(1, 2, 4, 0));
+        pnlMvBtns.setOpaque(false);
+        pnlMvBtns.add(btnTuSinhMV);
+        pnlMvBtns.add(btnXemTem);
+        pnlBarcode.add(txtMaVach, BorderLayout.CENTER);
+        pnlBarcode.add(pnlMvBtns, BorderLayout.EAST);
+        card.add(pnlBarcode, gbc);
+
+        // Nhà cung cấp
+        gbc.gridx = 0; gbc.gridy = 6;
         card.add(new JLabel("Nhà cung cấp:"), gbc);
         gbc.gridx = 1;
         cboNhaCungCap = new JComboBox<>(new String[]{
@@ -196,7 +255,7 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         card.add(cboNhaCungCap, gbc);
 
         // Đơn vị tính cơ sở
-        gbc.gridx = 0; gbc.gridy = 5;
+        gbc.gridx = 0; gbc.gridy = 7;
         card.add(new JLabel("ĐVT cơ sở:"), gbc);
         gbc.gridx = 1;
         cboDvtCoSo = new JComboBox<>(new String[]{"Lon", "Gói", "Cái", "Chai", "Hộp", "Bao", "Kg"});
@@ -204,7 +263,7 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         card.add(cboDvtCoSo, gbc);
 
         // Giá nhập & Giá bán niêm yết
-        gbc.gridx = 0; gbc.gridy = 6;
+        gbc.gridx = 0; gbc.gridy = 8;
         card.add(new JLabel("Giá nhập cơ sở:"), gbc);
         gbc.gridx = 1;
         txtGiaNhap = new JTextField("25000");
@@ -212,7 +271,7 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         txtGiaNhap.setBorder(ThemeColors.createInputBorder());
         card.add(txtGiaNhap, gbc);
 
-        gbc.gridx = 0; gbc.gridy = 7;
+        gbc.gridx = 0; gbc.gridy = 9;
         card.add(new JLabel("Giá bán lẻ cơ sở:"), gbc);
         gbc.gridx = 1;
         txtGiaBan = new JTextField("38000");
@@ -562,5 +621,261 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         renderGrid.run();
         popup.add(pnlCalendar);
         popup.show(invoker, 0, invoker.getHeight() + 2);
+    }
+
+    // ==================== MÃ VẠCH NỘI BỘ EAN-8 (D K SSSSS C) & XUẤT TEM PNG ====================
+
+    private void tuSinhMaVachTheoForm() {
+        if (txtMaVach == null || txtMaSP == null) return;
+        int d = laySoDanhMucHienTai();
+        int k = (cboKhuVuc != null && cboKhuVuc.getSelectedIndex() >= 0) ? (cboKhuVuc.getSelectedIndex() + 1) : 1;
+        String maSpNum = txtMaSP.getText().replaceAll("[^0-9]", "");
+        int stt = 1;
+        if (!maSpNum.isEmpty()) {
+            try {
+                stt = Math.max(1, Math.min(99999, Integer.parseInt(maSpNum)));
+            } catch (NumberFormatException ignored) {
+                stt = 1;
+            }
+        }
+        txtMaVach.setText(sinhMaVachEan8(d, k, stt));
+    }
+
+    private int laySoDanhMucHienTai() {
+        int idx = (cboDanhMuc != null) ? cboDanhMuc.getSelectedIndex() : 0;
+        if (idx >= 0 && idx < danhMucMaList.size()) {
+            String digits = danhMucMaList.get(idx).replaceAll("[^0-9]", "");
+            if (!digits.isEmpty()) {
+                try {
+                    int val = Integer.parseInt(digits);
+                    if (val >= 1 && val <= 9) return val;
+                } catch (NumberFormatException ignored) { }
+            }
+        }
+        return Math.max(1, Math.min(9, idx + 1));
+    }
+
+    private void moXemTemTuForm() {
+        String mv = getMaVach();
+        if (mv.isEmpty()) {
+            tuSinhMaVachTheoForm();
+            mv = getMaVach();
+        }
+        String ten = (txtTenSP != null && !txtTenSP.getText().trim().isEmpty())
+                ? txtTenSP.getText().trim()
+                : (txtMaSP != null ? txtMaSP.getText().trim() : "Sản phẩm mới");
+        long gia = 0L;
+        try {
+            if (txtGiaBan != null) {
+                gia = Long.parseLong(txtGiaBan.getText().replace(",", "").replace(".", "").trim());
+            }
+        } catch (NumberFormatException ignored) { }
+        hienThiDialogTemBarcode(this, mv, ten, gia);
+    }
+
+    static int tinhCheckDigitEan8(String sevenDigits) {
+        if (sevenDigits == null || !sevenDigits.matches("\\d{7}")) {
+            throw new IllegalArgumentException("EAN-8 yêu cầu đúng 7 chữ số đầu.");
+        }
+        int sum = 0;
+        for (int i = 0; i < 7; i++) {
+            int digit = sevenDigits.charAt(i) - '0';
+            sum += (i % 2 == 0) ? (digit * 3) : digit;
+        }
+        return (10 - (sum % 10)) % 10;
+    }
+
+    static boolean laMaEan8HopLe(String code) {
+        if (code == null || !code.matches("\\d{8}")) {
+            return false;
+        }
+        int expected = tinhCheckDigitEan8(code.substring(0, 7));
+        return (code.charAt(7) - '0') == expected;
+    }
+
+    static String sinhMaVachEan8(int danhMucDigit, int khuVucDigit, int soThuTu) {
+        int d = Math.max(1, Math.min(9, danhMucDigit));
+        int k = Math.max(1, Math.min(9, khuVucDigit));
+        int s = Math.max(1, Math.min(99999, soThuTu));
+        String seven = String.format("%d%d%05d", d, k, s);
+        return seven + tinhCheckDigitEan8(seven);
+    }
+
+    private static final String[] EAN8_L_CODES = {
+            "0001101", "0011001", "0010011", "0111101", "0100011",
+            "0110001", "0101111", "0111011", "0110111", "0001011"
+    };
+    private static final String[] EAN8_R_CODES = {
+            "1110010", "1100110", "1101100", "1000010", "1011100",
+            "1001110", "1010000", "1000100", "1001000", "1110100"
+    };
+
+    private static String encodeEan8Bits(String ean8) {
+        StringBuilder sb = new StringBuilder(67);
+        sb.append("101");
+        for (int i = 0; i < 4; i++) {
+            sb.append(EAN8_L_CODES[ean8.charAt(i) - '0']);
+        }
+        sb.append("01010");
+        for (int i = 4; i < 8; i++) {
+            sb.append(EAN8_R_CODES[ean8.charAt(i) - '0']);
+        }
+        sb.append("101");
+        return sb.toString();
+    }
+
+    private static final Map<Character, String> CODE39_MAP = new HashMap<>();
+    static {
+        CODE39_MAP.put('0', "nnnwwnwnn"); CODE39_MAP.put('1', "wnnwnnnnw");
+        CODE39_MAP.put('2', "nnwwnnnnw"); CODE39_MAP.put('3', "wnwwnnnnn");
+        CODE39_MAP.put('4', "nnnwwnnnw"); CODE39_MAP.put('5', "wnnwwnnnn");
+        CODE39_MAP.put('6', "nnwwwnnnn"); CODE39_MAP.put('7', "nnnwnnwnw");
+        CODE39_MAP.put('8', "wnnwnnwnn"); CODE39_MAP.put('9', "nnwwnnwnn");
+        CODE39_MAP.put('A', "wnnnnwnnw"); CODE39_MAP.put('B', "nnwnnwnnw");
+        CODE39_MAP.put('C', "wnwnnwnnn"); CODE39_MAP.put('D', "nnnnwwnnw");
+        CODE39_MAP.put('E', "wnnnwwnnn"); CODE39_MAP.put('F', "nnwnwwnnn");
+        CODE39_MAP.put('G', "nnnnnwwnw"); CODE39_MAP.put('H', "wnnnnwwnn");
+        CODE39_MAP.put('I', "nnwnnwwnn"); CODE39_MAP.put('J', "nnnnwwwnn");
+        CODE39_MAP.put('K', "wnnnnnnww"); CODE39_MAP.put('L', "nnwnnnnww");
+        CODE39_MAP.put('M', "wnwnnnnwn"); CODE39_MAP.put('N', "nnnnwnnww");
+        CODE39_MAP.put('O', "wnnnwnnwn"); CODE39_MAP.put('P', "nnwnwnnwn");
+        CODE39_MAP.put('Q', "nnnnnnwww"); CODE39_MAP.put('R', "wnnnnnwwn");
+        CODE39_MAP.put('S', "nnwnnnwwn"); CODE39_MAP.put('T', "nnnnwnwwn");
+        CODE39_MAP.put('U', "wwnnnnnnw"); CODE39_MAP.put('V', "nwwnnnnnw");
+        CODE39_MAP.put('W', "wwwnnnnnn"); CODE39_MAP.put('X', "nwnnwnnnw");
+        CODE39_MAP.put('Y', "wwnnwnnnn"); CODE39_MAP.put('Z', "nwwnwnnnn");
+        CODE39_MAP.put('-', "nwnnnnwnw"); CODE39_MAP.put('.', "wwnnnnwnn");
+        CODE39_MAP.put(' ', "nwwnnnwnn"); CODE39_MAP.put('*', "nwnnwnwnn");
+    }
+
+    private static String encodeCode39Bits(String raw) {
+        String upper = "*" + raw.toUpperCase().replaceAll("[^0-9A-Z\\-. ]", "") + "*";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < upper.length(); i++) {
+            String pat = CODE39_MAP.get(upper.charAt(i));
+            if (pat == null) continue;
+            for (int j = 0; j < pat.length(); j++) {
+                boolean isBar = (j % 2 == 0);
+                int units = (pat.charAt(j) == 'w') ? 3 : 1;
+                for (int u = 0; u < units; u++) {
+                    sb.append(isBar ? '1' : '0');
+                }
+            }
+            if (i < upper.length() - 1) sb.append('0');
+        }
+        return sb.toString();
+    }
+
+    static BufferedImage veTemBarcode(String maVach, String tenSanPham, long giaBan) {
+        if (maVach == null || maVach.trim().isEmpty()) {
+            return null;
+        }
+        String code = maVach.trim();
+        boolean isEan8 = laMaEan8HopLe(code);
+        String bits = isEan8 ? encodeEan8Bits(code) : encodeCode39Bits(code);
+        int moduleW = isEan8 ? 4 : 2;
+        int quietModules = isEan8 ? 10 : 12;
+        int barsW = bits.length() * moduleW;
+        int imgW = Math.max(360, barsW + quietModules * 2 * moduleW);
+        int imgH = 200;
+
+        BufferedImage img = new BufferedImage(imgW, imgH, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = img.createGraphics();
+        g2.setColor(Color.WHITE);
+        g2.fillRect(0, 0, imgW, imgH);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+        // Tiêu đề tên sản phẩm + giá bán
+        String title = (tenSanPham != null && !tenSanPham.trim().isEmpty()) ? tenSanPham.trim() : "Sản phẩm Pet Shop";
+        if (title.length() > 38) title = title.substring(0, 35) + "...";
+        g2.setColor(new Color(0x0F, 0x17, 0x2A));
+        g2.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        FontMetrics fmTitle = g2.getFontMetrics();
+        g2.drawString(title, Math.max(12, (imgW - fmTitle.stringWidth(title)) / 2), 26);
+
+        if (giaBan > 0) {
+            String priceStr = new DecimalFormat("#,### đ").format(giaBan);
+            g2.setColor(new Color(0xDC, 0x26, 0x26));
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 13));
+            FontMetrics fmPrice = g2.getFontMetrics();
+            g2.drawString(priceStr, (imgW - fmPrice.stringWidth(priceStr)) / 2, 46);
+        }
+
+        // Vẽ các thanh mã vạch đen tuyệt đối trên nền trắng
+        int startX = (imgW - barsW) / 2;
+        int barTop = 58;
+        int barHeight = 96;
+        g2.setColor(Color.BLACK);
+        for (int i = 0; i < bits.length(); i++) {
+            if (bits.charAt(i) == '1') {
+                int h = barHeight;
+                if (isEan8 && (i < 3 || (i >= 31 && i < 36) || i >= 64)) {
+                    h = barHeight + 10; // Guard bars chuẩn EAN-8
+                }
+                g2.fillRect(startX + i * moduleW, barTop, moduleW, h);
+            }
+        }
+
+        // Chuỗi số dễ đọc bên dưới
+        String humanText = isEan8 ? (code.substring(0, 4) + "  " + code.substring(4)) : code;
+        g2.setColor(Color.BLACK);
+        g2.setFont(new Font("Consolas", Font.BOLD, 16));
+        FontMetrics fmCode = g2.getFontMetrics();
+        g2.drawString(humanText, (imgW - fmCode.stringWidth(humanText)) / 2, barTop + barHeight + 26);
+
+        g2.setColor(new Color(0x64, 0x74, 0x8B));
+        g2.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+        String stdLabel = isEan8 ? "Chuẩn nội bộ EAN-8 (DKSSSSSC)" : "Chuẩn Code 39";
+        FontMetrics fmStd = g2.getFontMetrics();
+        g2.drawString(stdLabel, (imgW - fmStd.stringWidth(stdLabel)) / 2, imgH - 8);
+
+        g2.dispose();
+        return img;
+    }
+
+    static void hienThiDialogTemBarcode(Component parent, String maVach, String tenSP, long giaBan) {
+        BufferedImage img = veTemBarcode(maVach, tenSP, giaBan);
+        if (img == null) {
+            JOptionPane.showMessageDialog(parent, "Sản phẩm chưa có mã vạch hợp lệ!", "Chưa có mã vạch", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Window win = SwingUtilities.getWindowAncestor(parent);
+        JDialog dlg = new JDialog(win, "TEM MÃ VẠCH - " + maVach, Dialog.ModalityType.APPLICATION_MODAL);
+        dlg.setLayout(new BorderLayout(10, 10));
+        dlg.getContentPane().setBackground(Color.WHITE);
+
+        JLabel lblImg = new JLabel(new ImageIcon(img));
+        lblImg.setBorder(new EmptyBorder(12, 16, 4, 16));
+        dlg.add(lblImg, BorderLayout.CENTER);
+
+        JPanel pnlBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
+        pnlBtns.setBackground(new Color(0xF8, 0xFA, 0xFC));
+        JButton btnLuuPng = ThemeColors.createPrimaryButton("Lưu ảnh PNG...", null);
+        btnLuuPng.addActionListener(e -> {
+            JFileChooser fc = new JFileChooser();
+            fc.setSelectedFile(new File("tem_" + maVach.replaceAll("[^A-Za-z0-9_-]", "") + ".png"));
+            fc.setFileFilter(new FileNameExtensionFilter("PNG Image (*.png)", "png"));
+            if (fc.showSaveDialog(dlg) == JFileChooser.APPROVE_OPTION) {
+                File f = fc.getSelectedFile();
+                if (!f.getName().toLowerCase().endsWith(".png")) {
+                    f = new File(f.getAbsolutePath() + ".png");
+                }
+                try {
+                    ImageIO.write(img, "png", f);
+                    JOptionPane.showMessageDialog(dlg, "Đã lưu tem mã vạch:\n" + f.getAbsolutePath(), "Thành công", JOptionPane.INFORMATION_MESSAGE);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(dlg, "Không lưu được ảnh: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        });
+        JButton btnDong = ThemeColors.createSecondaryButton("Đóng", null);
+        btnDong.addActionListener(e -> dlg.dispose());
+        pnlBtns.add(btnLuuPng);
+        pnlBtns.add(btnDong);
+        dlg.add(pnlBtns, BorderLayout.SOUTH);
+
+        dlg.pack();
+        dlg.setLocationRelativeTo(win);
+        dlg.setVisible(true);
     }
 }

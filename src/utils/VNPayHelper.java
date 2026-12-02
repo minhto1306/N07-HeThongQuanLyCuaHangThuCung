@@ -4,7 +4,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -32,21 +33,46 @@ public final class VNPayHelper {
 
     private VNPayHelper() {}
 
-    public static void napCauHinh() {
-        File f = new File("config/vnpay.properties");
-        if (f.exists()) {
-            try (InputStream in = new FileInputStream(f)) {
-                Properties p = new Properties();
-                p.load(in);
-                if (p.getProperty("vnpay.tmnCode") != null) tmnCode = p.getProperty("vnpay.tmnCode").trim();
-                if (p.getProperty("vnpay.hashSecret") != null) hashSecret = p.getProperty("vnpay.hashSecret").trim();
-                if (p.getProperty("vnpay.payUrl") != null) payUrl = p.getProperty("vnpay.payUrl").trim();
-                if (p.getProperty("vnpay.returnPort") != null) returnPort = Integer.parseInt(p.getProperty("vnpay.returnPort").trim());
-                if (p.getProperty("vnpay.returnPath") != null) returnPath = p.getProperty("vnpay.returnPath").trim();
-            } catch (Exception ex) {
-                System.err.println("[VNPayHelper] Lỗi đọc config/vnpay.properties: " + ex.getMessage());
+    private static void applyVNPayFile(File f, boolean allowBlankOverwrite) {
+        if (!f.isFile()) return;
+        try (Reader in = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
+            Properties p = new Properties();
+            p.load(in);
+            String v;
+            if ((v = p.getProperty("vnpay.tmnCode")) != null && (allowBlankOverwrite || !v.isBlank())) tmnCode = v.trim();
+            if ((v = p.getProperty("vnpay.hashSecret")) != null && (allowBlankOverwrite || !v.isBlank())) hashSecret = v.trim();
+            if ((v = p.getProperty("vnpay.payUrl")) != null && !v.isBlank()) payUrl = v.trim();
+            if ((v = p.getProperty("vnpay.returnPort")) != null && !v.isBlank()) {
+                try { returnPort = Integer.parseInt(v.trim()); } catch (NumberFormatException ignored) {}
             }
+            if ((v = p.getProperty("vnpay.returnPath")) != null && !v.isBlank()) returnPath = v.trim();
+        } catch (Exception ex) {
+            System.err.println("[VNPayHelper] Lỗi đọc " + f.getPath() + ": " + ex.getMessage());
         }
+    }
+
+    public static synchronized void napCauHinh() {
+        tmnCode = "";
+        hashSecret = "";
+        payUrl = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
+        returnPort = 8888;
+        returnPath = "/vnpay_return";
+
+        applyVNPayFile(new File("config/vnpay.properties"), true);
+        applyVNPayFile(new File("config/vnpay.local.properties"), false);
+
+        String envTmn = System.getenv("VNPAY_TMN_CODE");
+        if (envTmn != null && !envTmn.isBlank()) tmnCode = envTmn.trim();
+        String envSecret = System.getenv("VNPAY_HASH_SECRET");
+        if (envSecret != null && !envSecret.isBlank()) hashSecret = envSecret.trim();
+        String envPayUrl = System.getenv("VNPAY_PAY_URL");
+        if (envPayUrl != null && !envPayUrl.isBlank()) payUrl = envPayUrl.trim();
+        String envPort = System.getenv("VNPAY_RETURN_PORT");
+        if (envPort != null && !envPort.isBlank()) {
+            try { returnPort = Integer.parseInt(envPort.trim()); } catch (NumberFormatException ignored) {}
+        }
+        String envPath = System.getenv("VNPAY_RETURN_PATH");
+        if (envPath != null && !envPath.isBlank()) returnPath = envPath.trim();
     }
 
     public static String getTmnCode() { return tmnCode; }

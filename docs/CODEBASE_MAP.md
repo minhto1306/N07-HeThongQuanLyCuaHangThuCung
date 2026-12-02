@@ -2,16 +2,17 @@
 
 > **FOR ALL AI AGENTS:** Read this map and `CHECKPOINT.json` BEFORE opening raw `.java` files.
 > Use `StartLine-EndLine` targeted reads (`L<n>`) and run `python scripts/codebase_map.py --estimate <files>` before large reads.
-> **Generated:** 2026-12-02T11:50:28 | **Files:** 94 Java (33,663 LOC, ~415,432 raw tokens) + 30 SQL tables.
+> **Generated:** 2026-12-02T12:10:58 | **Files:** 94 Java (34,010 LOC, ~419,971 raw tokens) + 30 SQL tables.
 
 ## 1. Architectural Alerts (Auto-Detected)
 
 - `src/dao/HoaDonDAO.java` (Minh To): LARGE-FILE (960 LOC - read by line range only)
 - `src/gui/BanGiaoCaPanel.java` (Le Anh Minh): LARGE-FILE (1216 LOC - read by line range only)
-- `src/gui/BanHangPOSPanel.java` (Minh To): LARGE-FILE (4441 LOC - read by line range only)
+- `src/gui/BanHangPOSPanel.java` (Minh To): LARGE-FILE (4450 LOC - read by line range only)
 - `src/gui/DoiTraHangPanel.java` (Minh To): LARGE-FILE (1066 LOC - read by line range only)
-- `src/gui/KhoLoHangPanel.java` (TDat): LARGE-FILE (997 LOC - read by line range only)
+- `src/gui/KhoLoHangPanel.java` (TDat): LARGE-FILE (1020 LOC - read by line range only)
 - `src/gui/LichPhanCaPanel.java` (Le Anh Minh): LARGE-FILE (1089 LOC - read by line range only)
+- `src/gui/NhapSanPhamVaLoHangDialog.java` (TDat): LARGE-FILE (881 LOC - read by line range only)
 - `src/gui/PetHotelPanel.java` (Hong Ngoc): LARGE-FILE (1053 LOC - read by line range only)
 - `src/gui/ThuCungDichVuPanel.java` (Hong Ngoc): LARGE-FILE (896 LOC - read by line range only)
 - `src/gui/TongQuanPanel.java` (Le Anh Minh): LARGE-FILE (1048 LOC - read by line range only)
@@ -213,7 +214,7 @@
 - **`src/gui/BanGiaoCaPanel.java`** (`1216 LOC`, sha:`0b2854df`, owner:`Le Anh Minh`, status:`pending` | **FLAGS:** LARGE-FILE (1216 LOC - read by line range only))
   - Imports: `bus.DangNhapBus, bus.GiaoCaBus, bus.PhanCaBus, entity.BangGiaoCa, entity.CaLamViec, entity.NhanVien, entity.TaiKhoan, utils.IconHelper, utils.ThemeColors, utils.UserSession`
   - Public API: `L76: BanGiaoCaPanel()` | `L378: isCellEditable(int row, int col)` | `L414: getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column)` | `L470: lamMoiDuLieuCaHienTai()` | `L639: dongBoLichSuGiaoCaTuDatabase()` | `L683: thucHienGiaoCa()`
-- **`src/gui/BanHangPOSPanel.java`** (`4441 LOC`, sha:`8ae5f4af`, owner:`Minh To`, status:`pending` | **FLAGS:** LARGE-FILE (4441 LOC - read by line range only))
+- **`src/gui/BanHangPOSPanel.java`** (`4450 LOC`, sha:`8f9e6d7c`, owner:`Minh To`, status:`pending` | **FLAGS:** LARGE-FILE (4450 LOC - read by line range only))
   - Imports: `bus.BanHangBus, bus.SpaPassBus, entity.DoiTraTransferData, entity.KhachHang, entity.TheSpaPass, utils.IconHelper, utils.ThemeColors, utils.UserSession`
   - Sub-Tabs: `L852: 📦 Hàng Hóa Bán Lẻ` | `L853: ✂️ Dịch Vụ Spa & Chăm Sóc`
   - Public API: `L143: dongBoLichSuHoaDonTuDatabase()` | `L221: layDanhSachHoaDonDaThanhToan()` | `L226: laHoaDonHomNay(HoaDonDaThanhToan hd)` | `L233: coSanPhamBanLe(HoaDonDaThanhToan hd)` | `L244: coDichVuSpa(HoaDonDaThanhToan hd)` | `L255: laHoaDonHopLe(HoaDonDaThanhToan hd)` | `L265: tinhTongDoanhThuHomNay()` | `L276: demTongSoHoaDonHomNay()` | `L286: demSoDonBanLeHomNay()` | `L298: demSoDonDichVuHomNay()` | `L317: tinhDoanhThuDichVuSpaHomNay()` | `L333: tinhDoanhThuHangHoaHomNay()` (+62 more)
@@ -242,10 +243,10 @@
 - **`src/gui/HoaDonPreviewDialog.java`** (`490 LOC`, sha:`c1533b75`, owner:`Minh To`, status:`pending`)
   - Imports: `utils.IconHelper, utils.ThemeColors`
   - Public API: `L144: isCellEditable(int r, int c)`
-- **`src/gui/KhoLoHangPanel.java`** (`997 LOC`, sha:`313c9323`, owner:`TDat`, status:`pending` | **FLAGS:** LARGE-FILE (997 LOC - read by line range only))
+- **`src/gui/KhoLoHangPanel.java`** (`1020 LOC`, sha:`5c553fd3`, owner:`TDat`, status:`pending` | **FLAGS:** LARGE-FILE (1020 LOC - read by line range only))
   - Imports: `utils.IconHelper, utils.ThemeColors, utils.UserSession`
   - Sub-Tabs: `L213: Sản phẩm & Đơn vị tính Quy đổi` | `L215: Quản lý Lô hàng & Hạn sử dụng (FEFO)` | `L217: Điểm Tái Đặt Hàng (ROP) & Đề Xuất Nhập Kho`
-  - Public API: `L55: LoHangRecord(String soLo, String maSP, String tenSP, String nhaCungCap, String ngaySX, String hanSD, String giaNhap, int soLuongNhap, int soLuongTon, String donVi, String trangThaiFEFO)` | `L113: layDanhSachLoHangFEFO()` | `L118: demSoLoCanhBaoFEFO()` | `L122: dongBoLoHangTuDatabase()` | `L132: truTonKhoTheoFEFO(String maSP, int soLuongMua)` | `L159: congTonKho(String maSP, int soLuongHoan)` | `L196: KhoLoHangPanel()` | `L223: chonTabSanPham()` | `L227: chonTabLoHangFEFO()` | `L231: moTabCanhBaoHanDung()` | `L239: chonTabDiemDatHangROP()` | `L276: isCellEditable(int row, int col)` (+18 more)
+  - Public API: `L55: LoHangRecord(String soLo, String maSP, String tenSP, String nhaCungCap, String ngaySX, String hanSD, String giaNhap, int soLuongNhap, int soLuongTon, String donVi, String trangThaiFEFO)` | `L113: layDanhSachLoHangFEFO()` | `L118: demSoLoCanhBaoFEFO()` | `L122: dongBoLoHangTuDatabase()` | `L132: truTonKhoTheoFEFO(String maSP, int soLuongMua)` | `L159: congTonKho(String maSP, int soLuongHoan)` | `L196: KhoLoHangPanel()` | `L223: chonTabSanPham()` | `L227: chonTabLoHangFEFO()` | `L231: moTabCanhBaoHanDung()` | `L239: chonTabDiemDatHangROP()` | `L279: isCellEditable(int row, int col)` (+18 more)
 - **`src/gui/LichPhanCaPanel.java`** (`1089 LOC`, sha:`a6e2b926`, owner:`Le Anh Minh`, status:`pending` | **FLAGS:** LARGE-FILE (1089 LOC - read by line range only))
   - Imports: `bus.PhanCaBus, entity.BangPhanCong, entity.CaLamViec, entity.NhanVien, utils.IconHelper, utils.LichPhanCaExcelExporter, utils.ThemeColors, utils.UserSession`
   - Public API: `L68: LichPhanCaPanel()` | `L72: LichPhanCaPanel(PhanCaBus controller)` | `L84: thucHienPhanCa()` | `L88: traCuuLichCaNhan()` | `L291: isCellEditable(int row, int column)` | `L311: mouseClicked(MouseEvent e)` | `L329: mousePressed(MouseEvent e)` | `L341: mouseReleased(MouseEvent e)` | `L387: taiDuLieuMaTran()` | `L957: getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column)` | `L988: getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column)`
@@ -255,9 +256,9 @@
 - **`src/gui/MainDashboard.java`** (`795 LOC`, sha:`3e9fd48e`, owner:`Shared Kernel`, status:`pending`)
   - Imports: `bus.DangNhapBus, entity.NhanVien, utils.IconHelper, utils.ThemeColors, utils.UserSession`
   - Public API: `L74: MainDashboard()` | `L81: MainDashboard(NhanVien nhanVien)` | `L368: mouseEntered(java.awt.event.MouseEvent e)` | `L378: mouseExited(java.awt.event.MouseEvent e)` | `L417: getOrInitPanel(String cardName)` | `L485: getTongQuanPanel()` | `L486: getBanHangPOSPanel()` | `L487: getQuanLyLichHenPanel()` | `L488: getThuCungDichVuPanel()` | `L489: getKhoLoHangPanel()` | `L490: getQuanLyNhanVienPanel()` | `L491: getBanGiaoCaPanel()` (+8 more)
-- **`src/gui/NhapSanPhamVaLoHangDialog.java`** (`566 LOC`, sha:`5847e491`, owner:`TDat`, status:`pending`)
+- **`src/gui/NhapSanPhamVaLoHangDialog.java`** (`881 LOC`, sha:`dd9bb125`, owner:`TDat`, status:`pending` | **FLAGS:** LARGE-FILE (881 LOC - read by line range only))
   - Imports: `utils.IconHelper, utils.ThemeColors`
-  - Public API: `L48: NhapSanPhamVaLoHangDialog(Frame parent, OnNhapHangThanhCongListener listener)`
+  - Public API: `L59: NhapSanPhamVaLoHangDialog(Frame parent, OnNhapHangThanhCongListener listener)` | `L75: getMaVach()`
 - **`src/gui/PetHotelPanel.java`** (`1053 LOC`, sha:`d1fbb609`, owner:`Hong Ngoc`, status:`pending` | **FLAGS:** LARGE-FILE (1053 LOC - read by line range only))
   - Imports: `entity.PhongLuuTru, utils.IconHelper, utils.ThemeColors, utils.UserSession`
   - Public API: `L53: dongBoPhongTuDatabase()` | `L66: dongBoVaLamMoiGiaoDien()` | `L79: luuPhongXuongDB(PhongLuuTru p)` | `L100: PetHotelPanel()` | `L258: capNhatSoLieuKPI()` | `L377: mouseClicked(MouseEvent e)` | `L384: mouseEntered(MouseEvent e)` | `L394: mouseExited(MouseEvent e)` | `L846: insertUpdate(javax.swing.event.DocumentEvent e)` | `L847: removeUpdate(javax.swing.event.DocumentEvent e)` | `L848: changedUpdate(javax.swing.event.DocumentEvent e)` | `L1032: hoanTatCheckOutSauThanhToan(String maPhong, String maHoaDon)` (+1 more)
@@ -277,7 +278,7 @@
 - **`src/gui/TongQuanPanel.java`** (`1048 LOC`, sha:`6da1d62f`, owner:`Le Anh Minh`, status:`pending` | **FLAGS:** LARGE-FILE (1048 LOC - read by line range only))
   - Imports: `bus.ThuCungBus, entity.ChiTietLichHen, entity.DichVu, entity.LichHen, entity.NhanVien, entity.ThuCung, utils.IconHelper, utils.ThemeColors`
   - Public API: `L98: TongQuanPanel()` | `L213: componentShown(ComponentEvent e)` | `L225: lamMoiDuLieuDashboardAll()` | `L234: lamMoiDuLieuDashboard()` | `L522: mouseClicked(java.awt.event.MouseEvent e)` | `L586: isCellEditable(int row, int column)` | `L593: mouseClicked(java.awt.event.MouseEvent e)` | `L616: isCellEditable(int row, int column)` | `L623: mouseClicked(java.awt.event.MouseEvent e)` | `L705: isCellEditable(int row, int col)` | `L725: isCellEditable(int row, int col)` | `L803: isCellEditable(int row, int col)` (+6 more)
-- **`src/gui/VietQRDialog.java`** (`1179 LOC`, sha:`39f2182e`, owner:`Minh To`, status:`pending` | **FLAGS:** LARGE-FILE (1179 LOC - read by line range only))
+- **`src/gui/VietQRDialog.java`** (`1179 LOC`, sha:`39f2182e`, owner:`Minh To`, status:`verified` | **FLAGS:** LARGE-FILE (1179 LOC - read by line range only))
   - Imports: `utils.ThemeColors`
   - Public API: `L86: VietQRDialog(Frame parent, String maHoaDon, long tongThanhToan, String tenKhach)` | `L103: xacNhanThanhToanVietQR(Component parentComp, String maHD, long tongTien, String tenKhach)` | `L111: isXacNhanThanhCong()` | `L154: dispose()`
 - **`src/gui/VNPayDialog.java`** (`480 LOC`, sha:`cfa7c209`, owner:`Minh To`, status:`pending`)
