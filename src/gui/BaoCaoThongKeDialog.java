@@ -1,6 +1,14 @@
 package gui;
 
 import bus.ThongKeBus;
+import dao.BaoCaoThongKeDAO.DoanhThuRow;
+import dao.BaoCaoThongKeDAO.DoiTraSummary;
+import dao.BaoCaoThongKeDAO.HieuSuatNhanSuRow;
+import dao.BaoCaoThongKeDAO.HotelSummaryRow;
+import dao.BaoCaoThongKeDAO.KhachHangRow;
+import dao.BaoCaoThongKeDAO.LoHangFefoRow;
+import dao.BaoCaoThongKeDAO.TopBanChayRow;
+import dao.BaoCaoThongKeDAO.XuatNhapTonRow;
 import utils.IconHelper;
 import utils.ThemeColors;
 import utils.UserSession;
@@ -23,7 +31,9 @@ import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** Trung tâm 7 báo biểu, đọc trực tiếp và đồng nhất từ SQL Server. */
@@ -31,16 +41,23 @@ public class BaoCaoThongKeDialog extends JDialog {
     private final DecimalFormat dfMoney = new DecimalFormat("#,### đ");
     private final DateTimeFormatter dfDate = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final DateTimeFormatter dfDateTime = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
-    private final ThongKeBus thongKeBus = new ThongKeBus();
+    private final ThongKeBus thongKeBus = ThongKeBus.choHopThoaiBaoCao();
     private JTabbedPane tabbedPane;
     private JComboBox<String> cboKyBaoCao;
+    private JButton btnCsv;
+    private JButton btnPrint;
     private LocalDateTime tuNgay;
     private LocalDateTime denNgay;
     private final int tabMacDinh;
+    private SwingWorker<Void, TabDaTai> tacVuTaiBaoCao;
+
+    private record TabDaTai(int viTri, Supplier<JPanel> hienThi) {}
+    private record DuLieuHotelDoiTra(List<HotelSummaryRow> rooms, DoiTraSummary returns) {}
 
     public BaoCaoThongKeDialog(Frame parent, int defaultTabIndex) {
         super(parent, "TRUNG TÂM BÁO BIỂU & THỐNG KÊ QUẢN TRỊ - PET SHOP N07", true);
         tabMacDinh = defaultTabIndex;
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         khoiTaoGiaoDien();
     }
 
@@ -93,12 +110,13 @@ public class BaoCaoThongKeDialog extends JDialog {
         tabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 12));
         tabbedPane.setBorder(new EmptyBorder(8, 12, 8, 12));
+        tabbedPane.addChangeListener(e -> capNhatNutXuat());
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
         bottom.setBackground(ThemeColors.SURFACE);
         bottom.setBorder(new MatteBorder(1, 0, 0, 0, ThemeColors.BORDER));
-        JButton btnCsv = ThemeColors.createPrimaryButton("Xuất CSV mở bằng Excel", IconHelper.getIcon(IconHelper.CHECK, 14, Color.WHITE));
-        JButton btnPrint = ThemeColors.createSecondaryButton("In bảng đang xem", IconHelper.getIcon(IconHelper.CLIPBOARD_CHECK, 14, ThemeColors.TEXT_SECONDARY));
+        btnCsv = ThemeColors.createPrimaryButton("Xuất CSV mở bằng Excel", IconHelper.getIcon(IconHelper.CHECK, 14, Color.WHITE));
+        btnPrint = ThemeColors.createSecondaryButton("In bảng đang xem", IconHelper.getIcon(IconHelper.CLIPBOARD_CHECK, 14, ThemeColors.TEXT_SECONDARY));
         JButton btnClose = ThemeColors.createSecondaryButton("Đóng", null);
         btnCsv.addActionListener(e -> xuatBaoCaoRaCsv());
         btnPrint.addActionListener(e -> inBaoCaoDangXem());
@@ -115,28 +133,86 @@ public class BaoCaoThongKeDialog extends JDialog {
 
     private void taiLaiTatCaBaoCao(int tabUuTien) {
         if (tabbedPane == null || cboKyBaoCao == null) return;
+        if (tacVuTaiBaoCao != null) tacVuTaiBaoCao.cancel(true);
         int tabDangChon = tabbedPane.getSelectedIndex();
         capNhatKhoangThoiGian();
+        LocalDateTime tu = tuNgay;
+        LocalDateTime den = denNgay;
+        List<Supplier<TabDaTai>> truyVan = new ArrayList<>();
         tabbedPane.removeAll();
-        themTab(0, "Doanh thu & Lợi nhuận", IconHelper.BAR_CHART, UserSession.canAccessNhom6BaoBieuDoanhThu(), this::taoTabDoanhThuLoiNhuan, tabUuTien);
-        themTab(1, "Top Bán chạy", IconHelper.TRENDING_UP, UserSession.canAccessNhom6BaoBieuThongKeDichVu(), this::taoTabTopBanChay, tabUuTien);
-        themTab(2, "Hiệu suất KTV & Nhân sự", IconHelper.USERS, UserSession.canAccessNhom6BaoBieuThongKeDichVu(), this::taoTabHieuSuatNhanSu, tabUuTien);
-        themTab(3, "Khách VIP & Điểm", IconHelper.USER_CHECK, UserSession.canAccessNhom5TimKiemKhachVIP(), this::taoTabKhachHangVIP, tabUuTien);
-        themTab(4, "Pet Hotel & Đổi trả", IconHelper.HOME, UserSession.canAccess(MainDashboard.CARD_PET_HOTEL), this::taoTabPetHotelVaDoiTra, tabUuTien);
-        themTab(5, "Cảnh báo FEFO", IconHelper.ALERT_TRIANGLE, UserSession.canAccessNhom6BaoBieuCanhBaoFEFO(), this::taoTabCanhBaoFEFO, tabUuTien);
-        themTab(6, "Xuất - Nhập - Tồn", IconHelper.BOXES, UserSession.canAccessNhom6BaoBieuXuatNhapTon(), this::taoTabXuatNhapTon, tabUuTien);
+        themTab(0, "Doanh thu & Lợi nhuận", IconHelper.BAR_CHART, UserSession.canAccessNhom6BaoBieuDoanhThu(),
+                () -> thongKeBus.layBaoCaoDoanhThu(tu, den), this::taoTabDoanhThuLoiNhuan, tabUuTien, truyVan);
+        themTab(1, "Top Bán chạy", IconHelper.TRENDING_UP, UserSession.canAccessNhom6BaoBieuThongKeDichVu(),
+                () -> thongKeBus.layTopBanChay(tu, den), this::taoTabTopBanChay, tabUuTien, truyVan);
+        themTab(2, "Hiệu suất KTV & Nhân sự", IconHelper.USERS, UserSession.canAccessNhom6BaoBieuThongKeDichVu(),
+                () -> thongKeBus.layHieuSuatNhanSu(tu, den), this::taoTabHieuSuatNhanSu, tabUuTien, truyVan);
+        themTab(3, "Khách VIP & Điểm", IconHelper.USER_CHECK, UserSession.canAccessNhom5TimKiemKhachVIP(),
+                thongKeBus::layThongKeKhachHang, this::taoTabKhachHangVIP, tabUuTien, truyVan);
+        themTab(4, "Pet Hotel & Đổi trả", IconHelper.HOME, UserSession.canAccess(MainDashboard.CARD_PET_HOTEL),
+                () -> new DuLieuHotelDoiTra(thongKeBus.layHotelSummary(), thongKeBus.layDoiTraSummary(tu, den)),
+                this::taoTabPetHotelVaDoiTra, tabUuTien, truyVan);
+        themTab(5, "Cảnh báo FEFO", IconHelper.ALERT_TRIANGLE, UserSession.canAccessNhom6BaoBieuCanhBaoFEFO(),
+                thongKeBus::layLoHangFefo, this::taoTabCanhBaoFEFO, tabUuTien, truyVan);
+        themTab(6, "Xuất - Nhập - Tồn", IconHelper.BOXES, UserSession.canAccessNhom6BaoBieuXuatNhapTon(),
+                () -> thongKeBus.layXuatNhapTon(tu, den), this::taoTabXuatNhapTon, tabUuTien, truyVan);
         if (tabbedPane.getTabCount() == 0) {
             tabbedPane.addTab("Không có quyền", taoPanelThongBao("Tài khoản hiện tại không được cấp quyền xem báo biểu."));
         } else if (tabUuTien < 0 && tabDangChon >= 0 && tabDangChon < tabbedPane.getTabCount()) {
             tabbedPane.setSelectedIndex(tabDangChon);
         }
+        capNhatNutXuat();
+        if (truyVan.isEmpty()) return;
+
+        tacVuTaiBaoCao = new SwingWorker<>() {
+            @Override
+            protected Void doInBackground() {
+                for (var query : truyVan) {
+                    if (isCancelled()) break;
+                    publish(query.get());
+                }
+                return null;
+            }
+
+            @Override
+            protected void process(List<TabDaTai> tabs) {
+                if (tacVuTaiBaoCao != this || isCancelled()) return;
+                for (var tab : tabs) {
+                    tabbedPane.setComponentAt(tab.viTri(), tab.hienThi().get());
+                }
+                capNhatNutXuat();
+            }
+        };
+        tacVuTaiBaoCao.execute();
     }
 
-    private void themTab(int maTab, String title, String icon, boolean allowed, Supplier<JPanel> panelFactory, int preferred) {
+    private <T> void themTab(int maTab, String title, String icon, boolean allowed, Supplier<T> docDuLieu,
+                             Function<T, JPanel> hienThi, int preferred, List<Supplier<TabDaTai>> truyVan) {
         if (!allowed) return;
-        tabbedPane.addTab(title, IconHelper.getIcon(icon, 14, ThemeColors.PRIMARY), panelFactory.get());
-        tabbedPane.setToolTipTextAt(tabbedPane.getTabCount() - 1, "Dữ liệu " + tuNgay.toLocalDate().format(dfDate) + " - " + denNgay.minusNanos(1).toLocalDate().format(dfDate));
-        if (maTab == preferred) tabbedPane.setSelectedIndex(tabbedPane.getTabCount() - 1);
+        int viTri = tabbedPane.getTabCount();
+        tabbedPane.addTab(title, IconHelper.getIcon(icon, 14, ThemeColors.PRIMARY), taoPanelThongBao("Đang tải dữ liệu..."));
+        tabbedPane.setToolTipTextAt(viTri, "Dữ liệu " + tuNgay.toLocalDate().format(dfDate) + " - " + denNgay.minusNanos(1).toLocalDate().format(dfDate));
+        if (maTab == preferred) tabbedPane.setSelectedIndex(viTri);
+        truyVan.add(() -> {
+            try {
+                T duLieu = docDuLieu.get();
+                return new TabDaTai(viTri, () -> hienThi.apply(duLieu));
+            } catch (RuntimeException e) {
+                return new TabDaTai(viTri, () -> taoPanelLoi(e));
+            }
+        });
+    }
+
+    private void capNhatNutXuat() {
+        if (btnCsv == null || btnPrint == null) return;
+        boolean hasTable = timJTableTrongComponent(tabbedPane.getSelectedComponent()) != null;
+        btnCsv.setEnabled(hasTable);
+        btnPrint.setEnabled(hasTable);
+    }
+
+    @Override
+    public void dispose() {
+        if (tacVuTaiBaoCao != null) tacVuTaiBaoCao.cancel(true);
+        super.dispose();
     }
 
     private void capNhatKhoangThoiGian() {
@@ -151,9 +227,8 @@ public class BaoCaoThongKeDialog extends JDialog {
         }
     }
 
-    private JPanel taoTabDoanhThuLoiNhuan() {
+    private JPanel taoTabDoanhThuLoiNhuan(List<DoanhThuRow> rows) {
         try {
-            var rows = thongKeBus.layBaoCaoDoanhThu(tuNgay, denNgay);
             long tong = 0, hang = 0, dichVu = 0, giaVon = 0;
             DefaultTableModel model = taoModelKhongSua(new String[]{"Mã HĐ", "Thời gian", "Khách hàng", "Thu ngân", "Tiền hàng", "Giảm giá", "Doanh thu thuần", "Giá vốn", "Lãi gộp", "Phương thức"});
             for (var r : rows) {
@@ -170,9 +245,8 @@ public class BaoCaoThongKeDialog extends JDialog {
         } catch (Exception e) { return taoPanelLoi(e); }
     }
 
-    private JPanel taoTabTopBanChay() {
+    private JPanel taoTabTopBanChay(List<TopBanChayRow> rows) {
         try {
-            var rows = thongKeBus.layTopBanChay(tuNgay, denNgay);
             long tongDT = rows.stream().mapToLong(r -> r.doanhThu).sum();
             int tongSL = rows.stream().mapToInt(r -> r.soLuong).sum();
             String topSP = rows.stream().filter(r -> "Hàng hóa".equals(r.phanNhom)).findFirst().map(r -> r.ten).orElse("Chưa phát sinh");
@@ -190,9 +264,8 @@ public class BaoCaoThongKeDialog extends JDialog {
         } catch (Exception e) { return taoPanelLoi(e); }
     }
 
-    private JPanel taoTabHieuSuatNhanSu() {
+    private JPanel taoTabHieuSuatNhanSu(List<HieuSuatNhanSuRow> rows) {
         try {
-            var rows = thongKeBus.layHieuSuatNhanSu(tuNgay, denNgay);
             int active = (int) rows.stream().filter(r -> r.dangHoatDong).count();
             long total = rows.stream().mapToLong(r -> r.doanhThuPhuTrach).sum();
             var best = rows.stream().filter(r -> r.soDichVu > 0).max((a, b) -> Long.compare(a.doanhThuPhuTrach, b.doanhThuPhuTrach)).orElse(null);
@@ -209,9 +282,8 @@ public class BaoCaoThongKeDialog extends JDialog {
         } catch (Exception e) { return taoPanelLoi(e); }
     }
 
-    private JPanel taoTabKhachHangVIP() {
+    private JPanel taoTabKhachHangVIP(List<KhachHangRow> rows) {
         try {
-            var rows = thongKeBus.layThongKeKhachHang();
             int vip = (int) rows.stream().filter(r -> r.diemTichLuy >= 100).count();
             int points = rows.stream().mapToInt(r -> r.diemTichLuy).sum();
             DefaultTableModel model = taoModelKhongSua(new String[]{"Mã KH", "Họ và Tên", "Số điện thoại", "Hạng thành viên", "Điểm hiện có", "Giá trị quy đổi", "Ưu đãi"});
@@ -226,10 +298,10 @@ public class BaoCaoThongKeDialog extends JDialog {
         } catch (Exception e) { return taoPanelLoi(e); }
     }
 
-    private JPanel taoTabPetHotelVaDoiTra() {
+    private JPanel taoTabPetHotelVaDoiTra(DuLieuHotelDoiTra duLieu) {
         try {
-            var rooms = thongKeBus.layHotelSummary();
-            var ret = thongKeBus.layDoiTraSummary(tuNgay, denNgay);
+            var rooms = duLieu.rooms();
+            var ret = duLieu.returns();
             int total = rooms.stream().mapToInt(r -> r.tongPhong).sum();
             int occupied = rooms.stream().mapToInt(r -> r.dangCoKhach).sum();
             int cleaning = rooms.stream().mapToInt(r -> r.dangDon).sum();
@@ -245,9 +317,8 @@ public class BaoCaoThongKeDialog extends JDialog {
         } catch (Exception e) { return taoPanelLoi(e); }
     }
 
-    private JPanel taoTabCanhBaoFEFO() {
+    private JPanel taoTabCanhBaoFEFO(List<LoHangFefoRow> rows) {
         try {
-            var rows = thongKeBus.layLoHangFefo();
             int urgent = (int) rows.stream().filter(r -> r.soNgayConLai <= 30).count();
             int near = (int) rows.stream().filter(r -> r.soNgayConLai > 30 && r.soNgayConLai <= 180).count();
             DefaultTableModel model = taoModelKhongSua(new String[]{"Số Lô", "Mã SP", "Tên Hàng hóa", "Ngày sản xuất", "Hạn sử dụng", "Số ngày còn lại", "Tồn lô", "Cảnh báo FEFO"});
@@ -260,9 +331,8 @@ public class BaoCaoThongKeDialog extends JDialog {
         } catch (Exception e) { return taoPanelLoi(e); }
     }
 
-    private JPanel taoTabXuatNhapTon() {
+    private JPanel taoTabXuatNhapTon(List<XuatNhapTonRow> rows) {
         try {
-            var rows = thongKeBus.layXuatNhapTon(tuNgay, denNgay);
             int ton = rows.stream().mapToInt(r -> r.tonCuoiKy).sum();
             int nhap = rows.stream().mapToInt(r -> r.nhapTrongKy).sum();
             int xuat = rows.stream().mapToInt(r -> r.xuatBanTrongKy).sum();

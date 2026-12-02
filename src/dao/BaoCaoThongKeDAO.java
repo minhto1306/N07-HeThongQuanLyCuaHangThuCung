@@ -171,11 +171,14 @@ public class BaoCaoThongKeDAO {
         String sql =
                 "SELECT ma, ten, phanNhom, donViTinh, SUM(soLuong) soLuong, SUM(doanhThu) doanhThu FROM (" +
                 " SELECT ct.maSanPham ma, COALESCE(sp.tenSanPham, N'Sản phẩm') ten, N'Hàng hóa' phanNhom," +
-                " COALESCE(sp.donViCoSo, N'Đơn vị') donViTinh, ct.soLuong * COALESCE(qd.tyLeQuyDoi, 1) soLuong, CAST(ct.soLuong * ct.donGiaLucBan AS BIGINT) doanhThu" +
+                " COALESCE(sp.donViCoSo, N'Đơn vị') donViTinh, COALESCE(xuat.soLuongCoSo, CONVERT(bigint,ct.soLuong) * COALESCE(qd.tyLeQuyDoi, 1)) soLuong," +
+                " CAST(ct.soLuong * ct.donGiaLucBan AS BIGINT) doanhThu" +
                 " FROM ChiTietHoaDon_SanPham ct" +
                 " JOIN HoaDon h ON h.maHoaDon=ct.maHoaDon" +
                 " LEFT JOIN SanPham sp ON sp.maSanPham=ct.maSanPham" +
                 " LEFT JOIN QuyDoiDonVi qd ON qd.maQuyDoi=ct.maQuyDoi" +
+                " OUTER APPLY (SELECT SUM(CONVERT(bigint,x.soLuongXuatCoSo)) soLuongCoSo FROM ChiTietXuatLo x" +
+                " WHERE x.maHoaDon=ct.maHoaDon AND x.maSanPham=ct.maSanPham AND x.maQuyDoi=ct.maQuyDoi) xuat" +
                 " WHERE h.trangThaiHoaDon=N'Đã thanh toán'" +
                 " AND COALESCE(h.thoiGianThanhToan,h.ngayLap)>=? AND COALESCE(h.thoiGianThanhToan,h.ngayLap)<?" +
                 " UNION ALL" +

@@ -17,17 +17,32 @@ public class ThongKeBus {
 
     private final BaoCaoThongKeDAO baoCaoDAO;
     private final HoaDonDAO hoaDonDAO;
+    private final boolean baoLoiDoc;
 
     public ThongKeBus() {
+        this(false);
+    }
+
+    public static ThongKeBus choHopThoaiBaoCao() {
+        return new ThongKeBus(true);
+    }
+
+    private ThongKeBus(boolean baoLoiDoc) {
         this.baoCaoDAO = new BaoCaoThongKeDAO();
         this.hoaDonDAO = new HoaDonDAO();
+        this.baoLoiDoc = baoLoiDoc;
+    }
+
+    private void xuLyLoiDoc(String thaoTac, SQLException error) {
+        if (baoLoiDoc) throw new IllegalStateException("Truy vấn SQL Server chưa hoàn tất. Hãy tải lại báo cáo.", error);
+        System.err.println("[ThongKeBus] Lỗi " + thaoTac + ": " + error.getMessage());
     }
 
     public List<DoanhThuRow> layBaoCaoDoanhThu(LocalDateTime tuNgay, LocalDateTime denNgay) {
         try {
             return baoCaoDAO.getDoanhThu(tuNgay, denNgay);
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layBaoCaoDoanhThu: " + e.getMessage());
+            xuLyLoiDoc("layBaoCaoDoanhThu", e);
             return Collections.emptyList();
         }
     }
@@ -40,7 +55,7 @@ public class ThongKeBus {
         try {
             return baoCaoDAO.getTopBanChay(tuNgay, denNgay);
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layTopBanChay: " + e.getMessage());
+            xuLyLoiDoc("layTopBanChay", e);
             return Collections.emptyList();
         }
     }
@@ -53,7 +68,7 @@ public class ThongKeBus {
         try {
             return baoCaoDAO.getHieuSuatNhanSu(tuNgay, denNgay);
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layHieuSuatNhanSu: " + e.getMessage());
+            xuLyLoiDoc("layHieuSuatNhanSu", e);
             return Collections.emptyList();
         }
     }
@@ -66,7 +81,7 @@ public class ThongKeBus {
         try {
             return baoCaoDAO.getKhachHang();
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layThongKeKhachHang: " + e.getMessage());
+            xuLyLoiDoc("layThongKeKhachHang", e);
             return Collections.emptyList();
         }
     }
@@ -75,7 +90,7 @@ public class ThongKeBus {
         try {
             return baoCaoDAO.getHotelSummary();
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layHotelSummary: " + e.getMessage());
+            xuLyLoiDoc("layHotelSummary", e);
             return Collections.emptyList();
         }
     }
@@ -84,7 +99,7 @@ public class ThongKeBus {
         try {
             return baoCaoDAO.getDoiTraSummary(tuNgay, denNgay);
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layDoiTraSummary: " + e.getMessage());
+            xuLyLoiDoc("layDoiTraSummary", e);
             return new DoiTraSummary();
         }
     }
@@ -97,7 +112,7 @@ public class ThongKeBus {
         try {
             return baoCaoDAO.getLoHangFefo();
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layLoHangFefo: " + e.getMessage());
+            xuLyLoiDoc("layLoHangFefo", e);
             return Collections.emptyList();
         }
     }
@@ -106,7 +121,7 @@ public class ThongKeBus {
         try {
             return baoCaoDAO.getXuatNhapTon(tuNgay, denNgay);
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layXuatNhapTon: " + e.getMessage());
+            xuLyLoiDoc("layXuatNhapTon", e);
             return Collections.emptyList();
         }
     }

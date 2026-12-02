@@ -4,6 +4,7 @@ import bus.BanHangBus;
 import bus.DangNhapBus;
 import bus.DoiTraBus;
 import bus.GiaoCaBus;
+import bus.PhanCaBus;
 import entity.ChiTietDoiTra;
 import entity.HoaDon;
 import entity.NhanVien;
@@ -28,12 +29,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static e2e.E2EAssertions.*;
 
 /**
  * F2 — Authentication, Account Lockout (ACC-01), RBAC Matrix (RBAC-01) & Atomic Sequence Generation (SEQ-01).
- * 5 Tier 1 + 5 Tier 2 tests = 10 total.
+ * Includes shift scheduling regressions for PEND-04.
  */
 public final class F2AuthRbacSeqE2ETest {
 
@@ -73,7 +75,13 @@ public final class F2AuthRbacSeqE2ETest {
                         F2AuthRbacSeqE2ETest::testT2PrivilegedOperationsRbacBlocked),
                 new TestCase("F2-T2-05", "Tier2", "F2", "SEQ-01",
                         "Concurrent/post-restart MaTuSinhHelper produces zero duplicates and increments BangCapSo",
-                        F2AuthRbacSeqE2ETest::testT2ConcurrentAndRestartSequenceGeneration)
+                        F2AuthRbacSeqE2ETest::testT2ConcurrentAndRestartSequenceGeneration),
+                new TestCase("F2-T2-06", "Tier2", "F2", "PEND-04",
+                        "An assignment crossing midnight blocks an overlapping shift on the next day",
+                        F2AuthRbacSeqE2ETest::testOvernightShiftOverlap),
+                new TestCase("F2-T2-07", "Tier2", "F2", "PEND-04",
+                        "Two concurrent clients cannot assign non-adjacent shifts to one employee",
+                        F2AuthRbacSeqE2ETest::testConcurrentShiftAssignment)
         );
     }
 
@@ -422,6 +430,65 @@ public final class F2AuthRbacSeqE2ETest {
         assertEquals(pcBefore + total, pcAfter, "SEQ-01: BangCapSo PC must increment monotonically by " + total);
         assertEquals(hdBefore + total, hdAfter, "SEQ-01: BangCapSo " + hdKey + " must increment monotonically by " + total);
         assertEquals(khBefore + total, khAfter, "SEQ-01: BangCapSo KH must increment monotonically by " + total);
+    }
+
+    private static void testOvernightShiftOverlap() {
+        TestDbHarness.verifyTestDatabaseTarget();
+        var cashier = TestDbHarness.findBaselineActiveEmployee("NV003");
+        var date = LocalDate.of(2039, 12, 31);
+        String marker = "G04 F2-T2-06 " + java.util.UUID.randomUUID();
+        String overnight = "ZZ" + marker.substring(marker.length() - 12);
+        String nextDay = "ZY" + marker.substring(marker.length() - 12);
+        UserSession.initSession(TestDbHarness.findBaselineActiveEmployee("NV001"));
+        try {
+            TestDbHarness.execSql("""
+                    INSERT CaLamViec(maCa,tenCa,gioBatDau,gioKetThuc)
+                    VALUES (?,N'Ca đêm kiểm thử','22:00','02:00'),(?,N'Ca sáng kiểm thử','01:00','03:00')
+                    """, overnight, nextDay);
+            var bus = new PhanCaBus();
+            assertTrue(bus.xepCaLamViec(cashier, bus.timCaTheoMa(overnight), date, marker),
+                    "The overnight shift fixture must be inserted");
+            assertFalse(bus.xepCaLamViec(cashier, bus.timCaTheoMa(nextDay), date.plusDays(1), marker),
+                    "01:00–03:00 overlaps the previous day's 22:00–02:00 shift");
+            assertEquals(1, TestDbHarness.queryInt("SELECT COUNT(*) FROM BangPhanCong WHERE ghiChu=?", marker),
+                    "Only the overnight assignment may persist");
+        } finally {
+            TestDbHarness.execSql("DELETE FROM BangPhanCong WHERE ghiChu=?", marker);
+            TestDbHarness.execSql("DELETE FROM CaLamViec WHERE maCa IN (?,?)", overnight, nextDay);
+            UserSession.clearSession();
+        }
+    }
+
+    private static void testConcurrentShiftAssignment() throws Exception {
+        TestDbHarness.verifyTestDatabaseTarget();
+        var cashier = TestDbHarness.findBaselineActiveEmployee("NV003");
+        var date = LocalDate.of(2039, 12, 28);
+        String marker = "G04 F2-T2-07 " + java.util.UUID.randomUUID();
+        var firstClient = new PhanCaBus();
+        var secondClient = new PhanCaBus();
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        UserSession.initSession(TestDbHarness.findBaselineActiveEmployee("NV001"));
+        try {
+            var first = pool.submit(() -> {
+                start.await();
+                return firstClient.xepCaLamViec(cashier, firstClient.timCaTheoMa("CA01"), date, marker);
+            });
+            var second = pool.submit(() -> {
+                start.await();
+                return secondClient.xepCaLamViec(cashier, secondClient.timCaTheoMa("CA03"), date, marker);
+            });
+            start.countDown();
+            assertTrue(first.get(10, TimeUnit.SECONDS) != second.get(10, TimeUnit.SECONDS),
+                    "Exactly one of the non-adjacent shifts can be assigned");
+            assertEquals(1, TestDbHarness.queryInt("SELECT COUNT(*) FROM BangPhanCong WHERE ghiChu=?", marker),
+                    "Concurrent assignment persisted the wrong number of rows");
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(10, TimeUnit.SECONDS);
+            TestDbHarness.execSql("DELETE FROM BangPhanCong WHERE ghiChu=?", marker);
+            UserSession.clearSession();
+        }
     }
 
     private static void resetLockoutFor(String maTaiKhoan) {

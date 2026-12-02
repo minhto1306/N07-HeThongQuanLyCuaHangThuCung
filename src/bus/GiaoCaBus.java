@@ -82,6 +82,15 @@ public class GiaoCaBus {
         return bangGiaoCaDAO.tinhHoanTraTrongCa(batDau, ketThuc, maNhanVien);
     }
 
+    public record TrangThaiGiaoCa(BangGiaoCa ganNhat, List<BangGiaoCa> lichSu, BangGiaoCa bienBanHienTai) {}
+
+    public TrangThaiGiaoCa docTrangThaiGiaoCa(String maNV, LocalDate ngay, String maCa) throws SQLException {
+        BangGiaoCa ganNhat = bangGiaoCaDAO.getCaBanGiaoGanNhat();
+        List<BangGiaoCa> lichSu = bangGiaoCaDAO.getAllBangGiaoCa();
+        BangGiaoCa bienBan = maNV == null ? null : bangGiaoCaDAO.timGiaoCaTrongNgay(maNV, ngay, maCa);
+        return new TrangThaiGiaoCa(ganNhat, lichSu, bienBan);
+    }
+
     /**
      * Lấy toàn bộ lịch sử các ca bàn giao.
      */

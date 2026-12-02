@@ -8,6 +8,7 @@ import utils.DBConnection;
 
 import java.sql.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,10 +19,15 @@ import java.util.List;
 public class PhanCaDAO {
 
     public List<CaLamViec> getAllCaLamViec() throws SQLException {
+        try (Connection conn = DBConnection.getConnection()) {
+            return getAllCaLamViec(conn);
+        }
+    }
+
+    private List<CaLamViec> getAllCaLamViec(Connection conn) throws SQLException {
         List<CaLamViec> list = new ArrayList<>();
         String sql = "SELECT * FROM CaLamViec ORDER BY maCa ASC";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
+        try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 Time bd = rs.getTime("gioBatDau");
@@ -91,33 +97,141 @@ public class PhanCaDAO {
 
     public boolean insertPhanCong(BangPhanCong pc) throws SQLException {
         String sql = "INSERT INTO BangPhanCong (maNhanVien, maCa, ngayLamViec, trangThaiCa, ghiChu) VALUES (?, ?, ?, ?, ?)";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, pc.getNhanVien().getMaNhanVien());
-            ps.setString(2, pc.getCaLamViec().getMaCa());
-            ps.setDate(3, Date.valueOf(pc.getNgayLamViec()));
-            ps.setString(4, pc.getTrangThaiCa() != null ? pc.getTrangThaiCa() : "Đã phân công");
-            ps.setString(5, pc.getGhiChu() != null ? pc.getGhiChu() : "");
-            int affected = ps.executeUpdate();
-            if (affected > 0) {
-                try (ResultSet rs = ps.getGeneratedKeys()) {
-                    if (rs.next()) {
-                        pc.setMaPhanCong(String.valueOf(rs.getInt(1)));
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String maNhanVien = pc.getNhanVien().getMaNhanVien();
+                String maCa = pc.getCaLamViec().getMaCa();
+                if (!coTheXepCa(conn, maNhanVien, pc.getNgayLamViec(), maCa, null)) {
+                    conn.rollback();
+                    return false;
+                }
+                try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setString(1, maNhanVien);
+                    ps.setString(2, maCa);
+                    ps.setDate(3, Date.valueOf(pc.getNgayLamViec()));
+                    ps.setString(4, pc.getTrangThaiCa() != null ? pc.getTrangThaiCa() : "Đã phân công");
+                    ps.setString(5, pc.getGhiChu() != null ? pc.getGhiChu() : "");
+                    if (ps.executeUpdate() != 1) {
+                        conn.rollback();
+                        return false;
+                    }
+                    try (ResultSet rs = ps.getGeneratedKeys()) {
+                        if (!rs.next()) throw new SQLException("Không đọc được mã phân công vừa tạo.");
+                        String maPhanCong = String.valueOf(rs.getInt(1));
+                        conn.commit();
+                        pc.setMaPhanCong(maPhanCong);
+                        return true;
                     }
                 }
-                return true;
+            } catch (SQLException | RuntimeException e) {
+                rollback(conn, e);
+                throw e;
             }
-            return false;
         }
     }
 
+    private static void rollback(Connection conn, Exception error) {
+        try {
+            conn.rollback();
+        } catch (SQLException failure) {
+            error.addSuppressed(failure);
+        }
+    }
+
+    private record KhungCa(LocalDateTime batDau, LocalDateTime ketThuc) {
+        static KhungCa taiNgay(CaLamViec ca, LocalDate ngay) {
+            LocalDate ngayKetThuc = ca.getGioKetThuc().isBefore(ca.getGioBatDau()) ? ngay.plusDays(1) : ngay;
+            return new KhungCa(ngay.atTime(ca.getGioBatDau()), ngayKetThuc.atTime(ca.getGioKetThuc()));
+        }
+
+        boolean chongGio(KhungCa caKhac) {
+            return batDau.isBefore(caKhac.ketThuc()) && caKhac.batDau().isBefore(ketThuc);
+        }
+    }
+
+    private int thuTuCa(List<CaLamViec> danhMuc, String maCa) {
+        for (int i = 0; i < danhMuc.size(); i++) {
+            if (danhMuc.get(i).getMaCa().equalsIgnoreCase(maCa)) return i;
+        }
+        return -1;
+    }
+
+    // Serialize assignment and reassignment for the same employee across workstations.
+    private boolean coTheXepCa(Connection conn, String maNhanVien, LocalDate ngay, String maCa, String boQua)
+            throws SQLException {
+        try (PreparedStatement lock = conn.prepareStatement(
+                "SELECT maNhanVien FROM NhanVien WITH (UPDLOCK,HOLDLOCK) WHERE maNhanVien=?")) {
+            lock.setString(1, maNhanVien);
+            try (ResultSet rs = lock.executeQuery()) {
+                if (!rs.next()) return false;
+            }
+        }
+        List<CaLamViec> danhMuc = getAllCaLamViec(conn);
+        int thuTu = thuTuCa(danhMuc, maCa);
+        if (thuTu < 0) return false;
+        KhungCa khungMoi = KhungCa.taiNgay(danhMuc.get(thuTu), ngay);
+        if (!khungMoi.batDau().isBefore(khungMoi.ketThuc())) return false;
+
+        String sql = "SELECT maPhanCong, maCa, ngayLamViec FROM BangPhanCong "
+                + "WHERE maNhanVien=? AND ngayLamViec BETWEEN ? AND ?";
+        int caCungNgay = 0;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maNhanVien);
+            ps.setDate(2, Date.valueOf(ngay.minusDays(1)));
+            ps.setDate(3, Date.valueOf(ngay.plusDays(1)));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if (rs.getString("maPhanCong").equals(boQua)) continue;
+                    LocalDate ngayDaXep = rs.getDate("ngayLamViec").toLocalDate();
+                    int thuTuDaXep = thuTuCa(danhMuc, rs.getString("maCa"));
+                    if (thuTuDaXep < 0 || khungMoi.chongGio(KhungCa.taiNgay(danhMuc.get(thuTuDaXep), ngayDaXep))) {
+                        return false;
+                    }
+                    if (ngay.equals(ngayDaXep) && (++caCungNgay >= 2 || Math.abs(thuTu - thuTuDaXep) != 1)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
     public boolean updateCaPhanCong(String maPhanCong, String maCaMoi) throws SQLException {
-        String sql = "UPDATE BangPhanCong SET maCa = ? WHERE maPhanCong = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, maCaMoi);
-            ps.setString(2, maPhanCong);
-            return ps.executeUpdate() > 0;
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String maNhanVien;
+                LocalDate ngay;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT maNhanVien, ngayLamViec FROM BangPhanCong WHERE maPhanCong=?")) {
+                    ps.setString(1, maPhanCong);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return false;
+                        }
+                        maNhanVien = rs.getString("maNhanVien");
+                        ngay = rs.getDate("ngayLamViec").toLocalDate();
+                    }
+                }
+                if (!coTheXepCa(conn, maNhanVien, ngay, maCaMoi, maPhanCong)) {
+                    conn.rollback();
+                    return false;
+                }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE BangPhanCong SET maCa=? WHERE maPhanCong=? AND maNhanVien=?")) {
+                    ps.setString(1, maCaMoi);
+                    ps.setString(2, maPhanCong);
+                    ps.setString(3, maNhanVien);
+                    boolean updated = ps.executeUpdate() == 1;
+                    conn.commit();
+                    return updated;
+                }
+            } catch (SQLException | RuntimeException e) {
+                rollback(conn, e);
+                throw e;
+            }
         }
     }
 

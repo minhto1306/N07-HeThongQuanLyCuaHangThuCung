@@ -1,6 +1,6 @@
 # Change Request của G04
 
-Chưa có yêu cầu gửi hoặc nhận. Ghi mỗi CR dưới một tiêu đề. Trạng thái đi qua PROPOSED, ACCEPTED, IN_PROGRESS, IMPLEMENTED, VERIFIED hoặc kết thúc tại REJECTED/BLOCKED. Owner ghi trạng thái và bàn giao SHA, người yêu cầu chạy lại ca liên quan.
+Trạng thái đi qua PROPOSED, ACCEPTED, IN_PROGRESS, IMPLEMENTED, VERIFIED hoặc kết thúc tại REJECTED/BLOCKED. Owner ghi trạng thái và bàn giao SHA, người yêu cầu chạy lại ca liên quan.
 
 ## Mẫu điền
 
@@ -13,3 +13,35 @@ Chưa có yêu cầu gửi hoặc nhận. Ghi mỗi CR dưới một tiêu đề
 - Quyết định, blocker/chủ thể gỡ blocker và việc tiếp theo.
 
 [Luật CR](../DEVELOPMENT_RULES.md#cr-và-bằng-chứng) · [Owner](../FILE_OWNERSHIP.md) · [Checkpoint](CHECKPOINT.md)
+
+## CR-G04-001
+
+- Ngày 2026-12-02. Nhóm yêu cầu G04. Owner `COORDINATOR_ONLY`. Trạng thái **PROPOSED**.
+- Task G04-01, mã SQL-02. File cần cập nhật là [README.md](../../../README.md), mục cài đặt/chạy kiểm thử. Các script liên quan thuộc điều phối.
+- Bằng chứng tại `39a0a8b`. README mô tả 34 bảng và đặt wrapper tự chọn tên database ở đường cài nhanh. Script chính và checkpoint nền yêu cầu 35 bảng. Script Smoke cũ gọi JVM mà thiếu tham số JDBC TEST tường minh.
+- Đề xuất cập nhật số bảng và dẫn đường riêng cho TEST dùng script chính `SCHEMA_ONLY`, xác nhận `DB_NAME()` và cấu hình JDBC TEST riêng. Dẫn lệnh JVM của checkpoint nền cho Smoke/E2E. Hợp đồng Java/SQL giữ nguyên trong CR này.
+- R15 trên catalog G04 đã xác nhận 35 bảng, hai bảng `PhanBoDoiTra`/`GiaoDichThanhToan`, PK 3/4/4 và rollback cho ba fixture mơ hồ. Khi README cập nhật, kiểm lại các lệnh đúng theo đường TEST đã kiểm chứng. [Checkpoint nền](../BASELINE_CHECKPOINT.md#môi-trường-test-và-giới-hạn)
+
+## CR-G04-002
+
+- G04-02, SEC-01. Owner `COORDINATOR_ONLY` và người quản lý bí mật. **PROPOSED**.
+- F1-T1-02 của repo qua trên cấu hình tracked hiện hành. Các khóa cấu hình local dành cho JDBC, VietQR, VNPay và mail là file riêng. Chưa thể xác nhận thu hồi giá trị lịch sử từ source hiện tại.
+- Người quản lý bí mật xác nhận trạng thái thu hồi bằng tên hệ thống và mốc thời gian đã ẩn giá trị. Điều phối kiểm tài khoản demo cố định trong wrapper và hướng dẫn, tách cấu hình thử khỏi triển khai. Không ghi literal vào CR. Kiểm lại F1/F2 trên TEST sau thay đổi.
+
+## CR-G04-003
+
+- G04-03, PEND-04. Owner `COORDINATOR_ONLY` với [UserSession.java](../../../src/utils/UserSession.java) và [MainDashboard.java](../../../src/gui/MainDashboard.java). **PROPOSED**.
+- Ca `g04-session-red.log` đổi vai trò một tài khoản ứng dụng giả trong SQL Server TEST. Cùng JVM, trạng thái session vẫn giữ vai trò cũ trong khi truy vấn tài khoản trả vai trò mới. Fixture phục hồi vai trò sau ca.
+- Chốt hợp đồng hiệu lực sau đổi vai trò hoặc khóa tài khoản và phạm vi kiểm lại ở các entry point. Kiểm đồng thời một phiên cập nhật, một phiên đang mở, test quyền/menu và dữ liệu trước/sau. Giữ F2/R12 và quyền ở những module khác.
+
+## CR-G04-004
+
+- G04-04, PEND-08. Owner điều phối đặc tả và định dạng kết xuất. **PROPOSED**.
+- UC020 mô tả Excel/PDF. Màn hình hiện có CSV mở bằng Excel và in qua hệ điều hành. Chờ xác nhận CSV và in PDF qua driver đã đủ phạm vi nộp hay cần tệp Excel/PDF trực tiếp.
+- Giữ cột, bộ lọc kỳ, tiền hoàn, vốn theo lô, hoa hồng và encoding của CSV. Nếu cần định dạng mới, chốt hợp đồng và quyền file trước khi thực hiện. G01/G02/G03 kiểm nguồn tiền, tồn và dịch vụ tương ứng.
+
+## CR-G04-005
+
+- G04-05, UML-SCOPE. Owner điều phối tài liệu, xác nhận với giảng viên. **PROPOSED**.
+- Cần tên/phiên bản tệp đã nộp và cách hiểu câu “Bỏ tất cả tiền trong clas diagram, trong csdl chitietXXX không có khóa chính, lấy khóa của bảng khác làm khóa.” Bảy SVG local có trường suy dẫn hoặc khóa cũ. Bảy bảng `ChiTiet*` trong SQL TEST đều có PK ghép, mỗi cột PK tham chiếu FK và không có IDENTITY.
+- Chốt phạm vi trường diễn giải trên sơ đồ, giữ giá/snapshot lịch sử trong Java/SQL. Sau đó rà từng sơ đồ nộp so với metadata `g04-uml-keys.log`. G04 không đổi sơ đồ, Entity hoặc SQL.
