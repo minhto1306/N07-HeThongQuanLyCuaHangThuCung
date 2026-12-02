@@ -400,14 +400,22 @@ public class VietQRDialog extends JDialog {
                             lblTrangThaiKetNoi.setForeground(new Color(0x15, 0x80, 0x3D));
                         }
                     } else {
-                        String msg = (res != null && res.errorMessage != null)
-                                ? res.errorMessage
-                                : "Không tải được mã VietQR.";
-                        lblQRCode.setIcon(null);
-                        lblQRCode.setText("<html><center>" + msg
-                                + "<br>Khách có thể chuyển khoản bằng thông tin bên dưới;<br>thu ngân phải đối chiếu ứng dụng ngân hàng.</center></html>");
-                        lblTrangThaiKetNoi.setText("Cảnh báo: Mất kết nối VietQR - đối chiếu thủ công");
-                        lblTrangThaiKetNoi.setForeground(new Color(0xD9, 0x77, 0x06));
+                        BufferedImage offlineQr = taoAnhVietQROffline(bankId, accountNo, tongThanhToan, noiDungCK, 300);
+                        if (offlineQr != null) {
+                            lblQRCode.setText(null);
+                            lblQRCode.setIcon(new ImageIcon(offlineQr));
+                            lblTrangThaiKetNoi.setText("Chế độ Offline: Mã QR chuẩn VietQR cục bộ - Vui lòng đối chiếu thủ công");
+                            lblTrangThaiKetNoi.setForeground(new Color(0xD9, 0x77, 0x06));
+                        } else {
+                            String msg = (res != null && res.errorMessage != null)
+                                    ? res.errorMessage
+                                    : "Không tải được mã VietQR.";
+                            lblQRCode.setIcon(null);
+                            lblQRCode.setText("<html><center>" + msg
+                                    + "<br>Khách có thể chuyển khoản bằng thông tin bên dưới;<br>thu ngân phải đối chiếu ứng dụng ngân hàng.</center></html>");
+                            lblTrangThaiKetNoi.setText("Cảnh báo: Mất kết nối VietQR - đối chiếu thủ công");
+                            lblTrangThaiKetNoi.setForeground(new Color(0xD9, 0x77, 0x06));
+                        }
                     }
                 } catch (Exception ex) {
                     lblQRCode.setIcon(null);
@@ -781,5 +789,391 @@ public class VietQRDialog extends JDialog {
         String nfd = Normalizer.normalize(raw, Normalizer.Form.NFD);
         String noAccent = nfd.replaceAll("\\p{M}+", "").replace('đ', 'd').replace('Đ', 'D');
         return noAccent.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+    }
+
+    // ==================== OFFLINE VIETQR (EMVCo + CRC-16 + QR ISO/IEC 18004) ====================
+
+    static String taoChuoiEMVCoVietQR(String bankId, String accountNo, long amount, String addInfo) {
+        if (bankId == null || bankId.trim().isEmpty() || accountNo == null || accountNo.trim().isEmpty()) {
+            return null;
+        }
+        String bId = bankId.trim();
+        String acc = accountNo.trim();
+        String info = chuanHoaNoiDungCK(addInfo);
+
+        String bankInfo = tlv("00", bId) + tlv("01", acc);
+        String merchantAcc = tlv("00", "A000000727") + tlv("01", bankInfo) + tlv("02", "QRIBFTTA");
+
+        StringBuilder sb = new StringBuilder();
+        sb.append(tlv("00", "01"));
+        sb.append(tlv("01", amount > 0 ? "12" : "11"));
+        sb.append(tlv("38", merchantAcc));
+        sb.append(tlv("53", "704"));
+        if (amount > 0) {
+            sb.append(tlv("54", String.valueOf(amount)));
+        }
+        sb.append(tlv("58", "VN"));
+        if (!info.isEmpty()) {
+            sb.append(tlv("62", tlv("08", info)));
+        }
+        String withoutCrc = sb.toString() + "6304";
+        return withoutCrc + tinhCRC16CCITT(withoutCrc);
+    }
+
+    private static String tlv(String tag, String value) {
+        String v = (value == null) ? "" : value;
+        return tag + String.format(Locale.ROOT, "%02d", v.length()) + v;
+    }
+
+    static String tinhCRC16CCITT(String data) {
+        int crc = 0xFFFF;
+        byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
+        for (byte b : bytes) {
+            crc ^= (b & 0xFF) << 8;
+            for (int i = 0; i < 8; i++) {
+                if ((crc & 0x8000) != 0) {
+                    crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+                } else {
+                    crc = (crc << 1) & 0xFFFF;
+                }
+            }
+        }
+        return String.format(Locale.ROOT, "%04X", crc);
+    }
+
+    static BufferedImage taoAnhVietQROffline(String bankId, String accountNo, long amount, String addInfo, int targetSize) {
+        if (amount <= 0) return null;
+        String payload = taoChuoiEMVCoVietQR(bankId, accountNo, amount, addInfo);
+        if (payload == null) return null;
+        try {
+            boolean[][] matrix = QrEncoder.encodeByteEccM(payload.getBytes(StandardCharsets.UTF_8));
+            int n = matrix.length;
+            int quiet = 4;
+            int totalModules = n + quiet * 2;
+            int scale = Math.max(2, targetSize / totalModules);
+            int imgSize = totalModules * scale;
+
+            BufferedImage img = new BufferedImage(imgSize, imgSize, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = img.createGraphics();
+            g.setColor(Color.WHITE);
+            g.fillRect(0, 0, imgSize, imgSize);
+            g.setColor(Color.BLACK);
+            for (int r = 0; r < n; r++) {
+                for (int c = 0; c < n; c++) {
+                    if (matrix[r][c]) {
+                        g.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+                    }
+                }
+            }
+            g.dispose();
+            return img;
+        } catch (Exception ex) {
+            System.err.println("[VietQRDialog] Lỗi tạo QR offline: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    /** Bộ mã hóa QR chuẩn ISO/IEC 18004 (Byte Mode, ECC Level M, Version 1-10) thuần Java. */
+    private static final class QrEncoder {
+        // {totalDataCodewords, ecCodewordsPerBlock, numBlocksG1, dataG1, numBlocksG2, dataG2}
+        private static final int[][] ECC_M_TABLE = {
+                null,
+                {16, 10, 1, 16, 0, 0},
+                {28, 16, 1, 28, 0, 0},
+                {44, 26, 1, 44, 0, 0},
+                {64, 18, 2, 32, 0, 0},
+                {86, 24, 2, 43, 0, 0},
+                {108, 16, 4, 27, 0, 0},
+                {124, 18, 4, 31, 0, 0},
+                {154, 22, 2, 38, 2, 39},
+                {182, 22, 3, 36, 2, 37},
+                {216, 26, 4, 43, 1, 44}
+        };
+        private static final int[][] ALIGN_POS = {
+                {}, {}, {6, 18}, {6, 22}, {6, 26}, {6, 30}, {6, 34},
+                {6, 22, 38}, {6, 24, 42}, {6, 26, 46}, {6, 28, 50}
+        };
+        private static final int[] GF_EXP = new int[512];
+        private static final int[] GF_LOG = new int[256];
+        static {
+            int x = 1;
+            for (int i = 0; i < 255; i++) {
+                GF_EXP[i] = x;
+                GF_LOG[x] = i;
+                x <<= 1;
+                if ((x & 0x100) != 0) x ^= 0x11D;
+            }
+            for (int i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+        }
+
+        static boolean[][] encodeByteEccM(byte[] data) {
+            int ver = -1;
+            for (int v = 1; v <= 10; v++) {
+                int capBits = ECC_M_TABLE[v][0] * 8;
+                int headerBits = 4 + (v <= 9 ? 8 : 16);
+                if (headerBits + data.length * 8 <= capBits) {
+                    ver = v;
+                    break;
+                }
+            }
+            if (ver == -1) throw new IllegalArgumentException("Payload quá dài cho QR v1-v10");
+
+            int[] spec = ECC_M_TABLE[ver];
+            int totalData = spec[0];
+            int ecLen = spec[1];
+
+            // 1. Tạo chuỗi bit dữ liệu (Mode 0100 + Length + Data + Terminator + Pad)
+            int[] bits = new int[totalData * 8];
+            int bitPos = 0;
+            bitPos = appendBits(bits, bitPos, 0b0100, 4);
+            bitPos = appendBits(bits, bitPos, data.length, ver <= 9 ? 8 : 16);
+            for (byte b : data) bitPos = appendBits(bits, bitPos, b & 0xFF, 8);
+            int remTerm = Math.min(4, totalData * 8 - bitPos);
+            bitPos += remTerm;
+            while ((bitPos & 7) != 0) bitPos++;
+
+            byte[] dataCw = new byte[totalData];
+            for (int i = 0; i < bitPos / 8; i++) {
+                int val = 0;
+                for (int b = 0; b < 8; b++) val = (val << 1) | bits[i * 8 + b];
+                dataCw[i] = (byte) val;
+            }
+            for (int i = bitPos / 8, k = 0; i < totalData; i++, k++) {
+                dataCw[i] = (byte) ((k & 1) == 0 ? 0xEC : 0x11);
+            }
+
+            // 2. Chia block & tính Reed-Solomon ECC + Interleave
+            int b1 = spec[2], d1 = spec[3], b2 = spec[4], d2 = spec[5];
+            int totalBlocks = b1 + b2;
+            byte[][] dataBlocks = new byte[totalBlocks][];
+            byte[][] eccBlocks = new byte[totalBlocks][];
+            byte[] poly = rsGeneratorPoly(ecLen);
+            int offset = 0;
+            for (int i = 0; i < totalBlocks; i++) {
+                int len = (i < b1) ? d1 : d2;
+                dataBlocks[i] = new byte[len];
+                System.arraycopy(dataCw, offset, dataBlocks[i], 0, len);
+                offset += len;
+                eccBlocks[i] = rsComputeEcc(dataBlocks[i], poly);
+            }
+
+            int maxDataLen = Math.max(d1, d2);
+            byte[] finalCw = new byte[totalData + totalBlocks * ecLen];
+            int idx = 0;
+            for (int c = 0; c < maxDataLen; c++) {
+                for (int b = 0; b < totalBlocks; b++) {
+                    if (c < dataBlocks[b].length) finalCw[idx++] = dataBlocks[b][c];
+                }
+            }
+            for (int c = 0; c < ecLen; c++) {
+                for (int b = 0; b < totalBlocks; b++) {
+                    finalCw[idx++] = eccBlocks[b][c];
+                }
+            }
+
+            // 3. Dựng ma trận & vẽ các mẫu định vị cố định
+            int size = ver * 4 + 17;
+            boolean[][] isFunc = new boolean[size][size];
+            boolean[][] base = new boolean[size][size];
+            drawFinder(base, isFunc, 0, 0);
+            drawFinder(base, isFunc, size - 7, 0);
+            drawFinder(base, isFunc, 0, size - 7);
+            for (int i = 8; i < size - 8; i++) {
+                setFunc(base, isFunc, 6, i, (i & 1) == 0);
+                setFunc(base, isFunc, i, 6, (i & 1) == 0);
+            }
+            setFunc(base, isFunc, size - 8, 8, true); // Dark module
+
+            int[] ap = ALIGN_POS[ver];
+            for (int r : ap) {
+                for (int c : ap) {
+                    if (!isFunc[r][c]) drawAlignment(base, isFunc, r, c);
+                }
+            }
+            // Dự trữ vùng Format Info
+            for (int i = 0; i <= 8; i++) {
+                if (i != 6) {
+                    isFunc[8][i] = true;
+                    isFunc[i][8] = true;
+                }
+            }
+            for (int i = size - 8; i < size; i++) {
+                isFunc[8][i] = true;
+                if (i < size - 8 || i > size - 8) isFunc[i][8] = true;
+            }
+            isFunc[size - 8][8] = true;
+            if (ver >= 7) drawVersionInfo(base, isFunc, ver, size);
+
+            // 4. Đổ bit dữ liệu theo đường zig-zag từ phải sang trái
+            int totalBits = finalCw.length * 8;
+            int bIdx = 0;
+            for (int right = size - 1; right >= 1; right -= 2) {
+                if (right == 6) right = 5;
+                for (int vert = 0; vert < size; vert++) {
+                    for (int j = 0; j < 2; j++) {
+                        int x = right - j;
+                        boolean upward = ((right + 1) & 2) == 0;
+                        int y = upward ? size - 1 - vert : vert;
+                        if (!isFunc[y][x] && bIdx < totalBits) {
+                            boolean bit = ((finalCw[bIdx >>> 3] >>> (7 - (bIdx & 7))) & 1) != 0;
+                            base[y][x] = bit;
+                            bIdx++;
+                        }
+                    }
+                }
+            }
+
+            // 5. Thử 8 mask patterns, chọn penalty thấp nhất
+            boolean[][] best = null;
+            int bestPenalty = Integer.MAX_VALUE;
+            for (int mask = 0; mask < 8; mask++) {
+                boolean[][] cand = new boolean[size][size];
+                for (int r = 0; r < size; r++) {
+                    for (int c = 0; c < size; c++) {
+                        boolean inv = !isFunc[r][c] && maskBit(mask, r, c);
+                        cand[r][c] = base[r][c] ^ inv;
+                    }
+                }
+                drawFormatInfo(cand, mask, size);
+                int pen = calcPenalty(cand, size);
+                if (pen < bestPenalty) {
+                    bestPenalty = pen;
+                    best = cand;
+                }
+            }
+            return best;
+        }
+
+        private static int appendBits(int[] bits, int pos, int val, int len) {
+            for (int i = len - 1; i >= 0; i--) bits[pos++] = (val >>> i) & 1;
+            return pos;
+        }
+
+        private static int gfMul(int a, int b) {
+            return (a == 0 || b == 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+        }
+
+        private static byte[] rsGeneratorPoly(int deg) {
+            byte[] poly = new byte[deg];
+            poly[deg - 1] = 1;
+            int root = 1;
+            for (int i = 0; i < deg; i++) {
+                for (int j = 0; j < deg; j++) {
+                    poly[j] = (byte) (gfMul(poly[j] & 0xFF, root) ^ (j + 1 < deg ? (poly[j + 1] & 0xFF) : 0));
+                }
+                root = gfMul(root, 2);
+            }
+            return poly;
+        }
+
+        private static byte[] rsComputeEcc(byte[] data, byte[] poly) {
+            byte[] ecc = new byte[poly.length];
+            for (byte d : data) {
+                int factor = (d ^ ecc[0]) & 0xFF;
+                System.arraycopy(ecc, 1, ecc, 0, ecc.length - 1);
+                ecc[ecc.length - 1] = 0;
+                for (int i = 0; i < poly.length; i++) {
+                    ecc[i] ^= (byte) gfMul(poly[i] & 0xFF, factor);
+                }
+            }
+            return ecc;
+        }
+
+        private static void setFunc(boolean[][] m, boolean[][] f, int r, int c, boolean val) {
+            m[r][c] = val;
+            f[r][c] = true;
+        }
+
+        private static void drawFinder(boolean[][] m, boolean[][] f, int top, int left) {
+            int size = m.length;
+            for (int dr = -1; dr <= 7; dr++) {
+                for (int dc = -1; dc <= 7; dc++) {
+                    int r = top + dr, c = left + dc;
+                    if (r < 0 || r >= size || c < 0 || c >= size) continue;
+                    int dist = Math.max(Math.abs(dr - 3), Math.abs(dc - 3));
+                    setFunc(m, f, r, c, dist != 2 && dist != 4);
+                }
+            }
+        }
+
+        private static void drawAlignment(boolean[][] m, boolean[][] f, int cr, int cc) {
+            for (int dr = -2; dr <= 2; dr++) {
+                for (int dc = -2; dc <= 2; dc++) {
+                    setFunc(m, f, cr + dr, cc + dc, Math.max(Math.abs(dr), Math.abs(dc)) != 1);
+                }
+            }
+        }
+
+        private static void drawVersionInfo(boolean[][] m, boolean[][] f, int ver, int size) {
+            int rem = ver;
+            for (int i = 0; i < 12; i++) rem = (rem << 1) ^ (((rem >>> 11) & 1) * 0x1F25);
+            int bits = (ver << 12) | rem;
+            for (int i = 0; i < 18; i++) {
+                boolean bit = ((bits >>> i) & 1) != 0;
+                int a = size - 11 + i % 3;
+                int b = i / 3;
+                setFunc(m, f, a, b, bit);
+                setFunc(m, f, b, a, bit);
+            }
+        }
+
+        private static void drawFormatInfo(boolean[][] m, int mask, int size) {
+            int data = (0b00 << 3) | mask; // ECC M = 00
+            int rem = data;
+            for (int i = 0; i < 10; i++) rem = (rem << 1) ^ (((rem >>> 9) & 1) * 0x537);
+            int bits = ((data << 10) | rem) ^ 0x5412;
+            for (int i = 0; i <= 5; i++) m[8][i] = ((bits >>> i) & 1) != 0;
+            m[8][7] = ((bits >>> 6) & 1) != 0;
+            m[8][8] = ((bits >>> 7) & 1) != 0;
+            m[7][8] = ((bits >>> 8) & 1) != 0;
+            for (int i = 9; i < 15; i++) m[14 - i][8] = ((bits >>> i) & 1) != 0;
+            for (int i = 0; i < 8; i++) m[8][size - 1 - i] = ((bits >>> i) & 1) != 0;
+            for (int i = 8; i < 15; i++) m[size - 15 + i][8] = ((bits >>> i) & 1) != 0;
+        }
+
+        private static boolean maskBit(int mask, int r, int c) {
+            switch (mask) {
+                case 0: return ((r + c) & 1) == 0;
+                case 1: return (r & 1) == 0;
+                case 2: return c % 3 == 0;
+                case 3: return (r + c) % 3 == 0;
+                case 4: return ((r / 2 + c / 3) & 1) == 0;
+                case 5: return (r * c) % 2 + (r * c) % 3 == 0;
+                case 6: return (((r * c) % 2 + (r * c) % 3) & 1) == 0;
+                default: return (((r + c) % 2 + (r * c) % 3) & 1) == 0;
+            }
+        }
+
+        private static int calcPenalty(boolean[][] m, int n) {
+            int pen = 0;
+            for (int r = 0; r < n; r++) {
+                int runR = 1, runC = 1;
+                for (int c = 1; c < n; c++) {
+                    if (m[r][c] == m[r][c - 1]) {
+                        runR++;
+                        if (runR == 5) pen += 3;
+                        else if (runR > 5) pen++;
+                    } else runR = 1;
+                    if (m[c][r] == m[c - 1][r]) {
+                        runC++;
+                        if (runC == 5) pen += 3;
+                        else if (runC > 5) pen++;
+                    } else runC = 1;
+                }
+            }
+            int dark = 0;
+            for (int r = 0; r < n; r++) {
+                for (int c = 0; c < n; c++) {
+                    if (m[r][c]) dark++;
+                    if (r + 1 < n && c + 1 < n) {
+                        boolean v = m[r][c];
+                        if (v == m[r][c + 1] && v == m[r + 1][c] && v == m[r + 1][c + 1]) pen += 3;
+                    }
+                }
+            }
+            int pct = (dark * 100) / (n * n);
+            pen += Math.min(Math.abs(pct - 50) / 5, 10) * 10;
+            return pen;
+        }
     }
 }

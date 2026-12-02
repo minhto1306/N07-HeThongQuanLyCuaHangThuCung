@@ -2,7 +2,7 @@
 
 > **FOR ALL AI AGENTS:** Read this map and `CHECKPOINT.json` BEFORE opening raw `.java` files.
 > Use `StartLine-EndLine` targeted reads (`L<n>`) and run `python scripts/codebase_map.py --estimate <files>` before large reads.
-> **Generated:** 2026-12-02T11:08:38 | **Files:** 94 Java (33,269 LOC, ~410,723 raw tokens) + 30 SQL tables.
+> **Generated:** 2026-12-02T11:50:28 | **Files:** 94 Java (33,663 LOC, ~415,432 raw tokens) + 30 SQL tables.
 
 ## 1. Architectural Alerts (Auto-Detected)
 
@@ -15,6 +15,7 @@
 - `src/gui/PetHotelPanel.java` (Hong Ngoc): LARGE-FILE (1053 LOC - read by line range only)
 - `src/gui/ThuCungDichVuPanel.java` (Hong Ngoc): LARGE-FILE (896 LOC - read by line range only)
 - `src/gui/TongQuanPanel.java` (Le Anh Minh): LARGE-FILE (1048 LOC - read by line range only)
+- `src/gui/VietQRDialog.java` (Minh To): LARGE-FILE (1179 LOC - read by line range only)
 - `src/utils/IconHelper.java` (Shared Kernel): LARGE-FILE (854 LOC - read by line range only)
 
 ## 2. SQL Schema Summary (`sql/HeThongQuanLyCuaHangThuCung.sql`)
@@ -276,7 +277,7 @@
 - **`src/gui/TongQuanPanel.java`** (`1048 LOC`, sha:`6da1d62f`, owner:`Le Anh Minh`, status:`pending` | **FLAGS:** LARGE-FILE (1048 LOC - read by line range only))
   - Imports: `bus.ThuCungBus, entity.ChiTietLichHen, entity.DichVu, entity.LichHen, entity.NhanVien, entity.ThuCung, utils.IconHelper, utils.ThemeColors`
   - Public API: `L98: TongQuanPanel()` | `L213: componentShown(ComponentEvent e)` | `L225: lamMoiDuLieuDashboardAll()` | `L234: lamMoiDuLieuDashboard()` | `L522: mouseClicked(java.awt.event.MouseEvent e)` | `L586: isCellEditable(int row, int column)` | `L593: mouseClicked(java.awt.event.MouseEvent e)` | `L616: isCellEditable(int row, int column)` | `L623: mouseClicked(java.awt.event.MouseEvent e)` | `L705: isCellEditable(int row, int col)` | `L725: isCellEditable(int row, int col)` | `L803: isCellEditable(int row, int col)` (+6 more)
-- **`src/gui/VietQRDialog.java`** (`785 LOC`, sha:`d4561c87`, owner:`Minh To`, status:`pending`)
+- **`src/gui/VietQRDialog.java`** (`1179 LOC`, sha:`39f2182e`, owner:`Minh To`, status:`pending` | **FLAGS:** LARGE-FILE (1179 LOC - read by line range only))
   - Imports: `utils.ThemeColors`
   - Public API: `L86: VietQRDialog(Frame parent, String maHoaDon, long tongThanhToan, String tenKhach)` | `L103: xacNhanThanhToanVietQR(Component parentComp, String maHD, long tongTien, String tenKhach)` | `L111: isXacNhanThanhCong()` | `L154: dispose()`
 - **`src/gui/VNPayDialog.java`** (`480 LOC`, sha:`cfa7c209`, owner:`Minh To`, status:`pending`)

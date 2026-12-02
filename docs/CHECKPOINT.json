@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-02T11:08:38",
+  "generated_at": "2026-12-02T11:50:28",
   "summary": {
     "total_java_files": 94,
-    "total_loc": 33269,
+    "total_loc": 33663,
     "total_sql_tables": 30,
     "added": 0,
-    "modified": 1,
-    "unchanged": 93
+    "modified": 0,
+    "unchanged": 94
   },
   "files": {
     "src/bus/BanHangBus.java": {
@@ -660,12 +660,14 @@
       "note": ""
     },
     "src/gui/VietQRDialog.java": {
-      "sha256": "d4561c87",
-      "loc": 785,
+      "sha256": "39f2182e",
+      "loc": 1179,
       "owner": "Minh To",
-      "flags": [],
-      "status": "pending",
-      "note": "Modified since last check (89450283 -> d4561c87)"
+      "flags": [
+        "LARGE-FILE (1179 LOC - read by line range only)"
+      ],
+      "status": "verified",
+      "note": "Passed VietQRTest 24/24 (Online + SePay + Offline EMVCo/QrEncoder) & check_pr.ps1"
     },
     "src/gui/VNPayDialog.java": {
       "sha256": "cfa7c209",

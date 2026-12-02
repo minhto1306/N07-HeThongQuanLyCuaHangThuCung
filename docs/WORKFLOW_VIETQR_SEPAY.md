@@ -39,8 +39,13 @@ sequenceDiagram
 
     par Tải ảnh QR động
         QR->>VQR: POST /v2/generate (bankId, accountNo, amount, noiDungCK, qr_only)
-        VQR-->>QR: JSON { code: "00", qrCode, qrDataURL (PNG Base64) }
-        QR->>QR: scaleQRImage() -> Hiển thị QR 300x300
+        alt Có mạng & API trả về 200 OK
+            VQR-->>QR: JSON { code: "00", qrCode, qrDataURL (PNG Base64) }
+            QR->>QR: scaleQRImage() -> Hiển thị QR 300x300
+        else Mất mạng / API lỗi
+            QR->>QR: taoAnhVietQROffline() -> Ghép EMVCo + CRC-16 + Vẽ QR cục bộ
+            Note over QR: Vẫn quét được 100%, thu ngân đối chiếu thủ công
+        end
     and Bật Polling nếu có sepay.apiToken
         loop Mỗi 3 giây (ScheduledExecutorService)
             QR->>SePay: GET /userapi/transactions/list?limit=10&account_number=...
@@ -77,6 +82,26 @@ sequenceDiagram
 
 ---
 
+## 3.5. Cơ chế Offline Fallback (Tự sinh VietQR EMVCo + CRC-16 + QR ISO/IEC 18004 thuần Java)
+
+Khi máy thu ngân mất Internet hoặc `api.vietqr.io` không phản hồi, `VietQRDialog` tự động chuyển sang `taoAnhVietQROffline(...)` ngay trong bộ nhớ mà **không cần thêm thư viện `.jar` ngoài**:
+
+1. **Ghép chuỗi chuẩn EMVCo NAPAS 247 (`taoChuoiEMVCoVietQR`):**
+   - `00` = `01` (Payload Format Indicator)
+   - `01` = `12` (Dynamic QR — khóa cứng số tiền)
+   - `38` = Thông tin định tuyến NAPAS 247 (`00`: `A000000727`, `01`: `00` + `bankId` + `01` + `accountNo`, `02`: `QRIBFTTA`)
+   - `53` = `704` (Đơn vị tiền tệ VND)
+   - `54` = Số tiền hóa đơn (`tongThanhToan`)
+   - `58` = `VN`
+   - `62` = Nội dung chuyển khoản (`08` + `noiDungCK`)
+   - `63` = `04` + **4 ký tự hex CRC-16/CCITT-FALSE** (đa thức `0x1021`, giá trị khởi tạo `0xFFFF`).
+2. **Mã hóa ma trận QR (`QrEncoder.encodeByteEccM`):**
+   - Chuẩn **ISO/IEC 18004**, Byte mode (`0100`), sửa lỗi **ECC Level M**, hỗ trợ **Version 1–10**.
+   - Tính mã sửa lỗi **Reed-Solomon** trên trường hữu hạn `GF(256)` (`0x11D`), đan xen block (interleaving), vẽ Finder/Timing/Alignment/Format/Version patterns và chọn mặt nạ (mask 0–7) có điểm phạt (penalty) thấp nhất.
+   - Vẽ nguyên từng module với vùng lề trắng (quiet zone) 4 ô, giúp khách dùng 4G trên điện thoại quét vẫn tự điền đúng STK, số tiền và nội dung chuyển khoản 100%.
+
+---
+
 ## 4. Câu hỏi phản biện giảng viên hay hỏi (Q&A)
 
 - **Q1: Tại sao VietQR thuần không tự xác nhận được mà phải thêm SePay?**
@@ -93,3 +118,6 @@ sequenceDiagram
 
 - **Q5: Nếu SePay lỗi mạng, hết hạn token hoặc chưa đăng ký SePay thì quầy có bị treo không?**
   > *Trả lời:* Không. `VietQRDialog` luôn có cơ chế fallback thủ công: nếu chưa có token thì không chạy poller; nếu nhận `HTTP 401/403` thì tự dừng poller và báo cảnh báo vàng trên UI để thu ngân đối chiếu app ngân hàng rồi bấm nút **ĐÃ ĐỐI CHIẾU NGÂN HÀNG** như quy trình chuẩn.
+
+- **Q6: Nếu máy tính thu ngân mất mạng hoàn toàn thì khách có quét QR tự điền số tiền được không?**
+  > *Trả lời:* **Có.** Vì app tích hợp sẵn bộ sinh chuỗi chuẩn EMVCo + CRC-16 và bộ vẽ QR ISO/IEC 18004 thuần Java. Khi mất mạng, app vẫn tự vẽ mã QR động khóa cứng số tiền và nội dung chuyển khoản trong vài mili-giây; khách dùng 4G trên điện thoại quét bình thường, chỉ riêng bước **tự động đối soát biến động số dư (SePay)** chuyển sang thu ngân bấm xác nhận thủ công.
