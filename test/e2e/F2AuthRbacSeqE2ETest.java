@@ -435,5 +435,8 @@ public final class F2AuthRbacSeqE2ETest {
         if (TestDbHarness.columnExists("TaiKhoan", "thoiGianKhoa")) {
             TestDbHarness.execSql("UPDATE TaiKhoan SET thoiGianKhoa = NULL WHERE maTaiKhoan = ?", maTaiKhoan);
         }
+        if (TestDbHarness.columnExists("TaiKhoan", "thoiGianKhoaTam")) {
+            TestDbHarness.execSql("UPDATE TaiKhoan SET thoiGianKhoaTam = NULL WHERE maTaiKhoan = ?", maTaiKhoan);
+        }
     }
 }

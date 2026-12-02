@@ -76,13 +76,40 @@ public class PetHotelPanel extends JPanel {
         }
     }
 
-    public static void luuPhongXuongDB(PhongLuuTru p) {
-        if (p == null) return;
+    public static boolean luuPhongXuongDB(PhongLuuTru p) {
+        if (p == null) return false;
         try {
-            new bus.PetHotelBus().capNhatPhong(p);
+            return new bus.PetHotelBus().capNhatPhong(p);
         } catch (Exception e) {
             System.err.println("[PetHotelPanel] Lỗi cập nhật phòng CSDL: " + e.getMessage());
+            return false;
         }
+    }
+
+    public static boolean luuThongTinLuuTruXuongDB(PhongLuuTru p) {
+        if (p == null) return false;
+        try {
+            return new bus.PetHotelBus().capNhatThongTinLuuTru(p);
+        } catch (Exception e) {
+            System.err.println("[PetHotelPanel] Lỗi cập nhật thông tin lưu trú CSDL: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static PhongLuuTru copyPhong(PhongLuuTru src) {
+        PhongLuuTru dst = new PhongLuuTru(src.getMaPhong(), src.getLoaiPhong(), src.getDonGiaNgay(), src.getTrangThai());
+        dst.setTenThuCung(src.getTenThuCung());
+        dst.setGiongLoai(src.getGiongLoai());
+        dst.setTenChu(src.getTenChu());
+        dst.setSdtChu(src.getSdtChu());
+        dst.setThoiGianCheckIn(src.getThoiGianCheckIn());
+        dst.setDuKienCheckOut(src.getDuKienCheckOut());
+        dst.setGhiChuChamSoc(src.getGhiChuChamSoc());
+        dst.setDaChoAnSang(src.isDaChoAnSang());
+        dst.setDaChoAnToi(src.isDaChoAnToi());
+        dst.setDaDiDaoVeSinh(src.isDaDiDaoVeSinh());
+        dst.setPhiDichVuPhatSinh(src.getPhiDichVuPhatSinh());
+        return dst;
     }
 
     // UI Components
@@ -543,19 +570,46 @@ public class PetHotelPanel extends JPanel {
             chkAnSang.setFont(new Font("Segoe UI", Font.PLAIN, 12));
             chkAnSang.setOpaque(false);
             chkAnSang.setFocusPainted(false);
-            chkAnSang.addActionListener(e -> { p.setDaChoAnSang(chkAnSang.isSelected()); luuPhongXuongDB(p); });
+            chkAnSang.addActionListener(e -> {
+                PhongLuuTru req = copyPhong(p);
+                req.setDaChoAnSang(chkAnSang.isSelected());
+                if (luuThongTinLuuTruXuongDB(req)) {
+                    p.setDaChoAnSang(req.isDaChoAnSang());
+                } else {
+                    JOptionPane.showMessageDialog(this, "Phòng " + p.getMaPhong() + " không còn ở trạng thái đang có khách. Đang làm mới!", "Lỗi đồng bộ", JOptionPane.ERROR_MESSAGE);
+                    dongBoVaLamMoiGiaoDien();
+                }
+            });
 
             JCheckBox chkDiDao = new JCheckBox("Đã dắt đi dạo sân chơi (09:00)", p.isDaDiDaoVeSinh());
             chkDiDao.setFont(new Font("Segoe UI", Font.PLAIN, 12));
             chkDiDao.setOpaque(false);
             chkDiDao.setFocusPainted(false);
-            chkDiDao.addActionListener(e -> { p.setDaDiDaoVeSinh(chkDiDao.isSelected()); luuPhongXuongDB(p); });
+            chkDiDao.addActionListener(e -> {
+                PhongLuuTru req = copyPhong(p);
+                req.setDaDiDaoVeSinh(chkDiDao.isSelected());
+                if (luuThongTinLuuTruXuongDB(req)) {
+                    p.setDaDiDaoVeSinh(req.isDaDiDaoVeSinh());
+                } else {
+                    JOptionPane.showMessageDialog(this, "Phòng " + p.getMaPhong() + " không còn ở trạng thái đang có khách. Đang làm mới!", "Lỗi đồng bộ", JOptionPane.ERROR_MESSAGE);
+                    dongBoVaLamMoiGiaoDien();
+                }
+            });
 
             JCheckBox chkAnToi = new JCheckBox("Đã cho ăn chiều & đệm ấm (17:30)", p.isDaChoAnToi());
             chkAnToi.setFont(new Font("Segoe UI", Font.PLAIN, 12));
             chkAnToi.setOpaque(false);
             chkAnToi.setFocusPainted(false);
-            chkAnToi.addActionListener(e -> { p.setDaChoAnToi(chkAnToi.isSelected()); luuPhongXuongDB(p); });
+            chkAnToi.addActionListener(e -> {
+                PhongLuuTru req = copyPhong(p);
+                req.setDaChoAnToi(chkAnToi.isSelected());
+                if (luuThongTinLuuTruXuongDB(req)) {
+                    p.setDaChoAnToi(req.isDaChoAnToi());
+                } else {
+                    JOptionPane.showMessageDialog(this, "Phòng " + p.getMaPhong() + " không còn ở trạng thái đang có khách. Đang làm mới!", "Lỗi đồng bộ", JOptionPane.ERROR_MESSAGE);
+                    dongBoVaLamMoiGiaoDien();
+                }
+            });
 
             gbc.insets = new Insets(1, 0, 1, 0);
             gbc.gridy++;
@@ -572,15 +626,25 @@ public class PetHotelPanel extends JPanel {
             JButton btnLuuCapNhat = ThemeColors.createSecondaryButton("Lưu cập nhật thông tin & Dặn dò", IconHelper.getIcon(IconHelper.EDIT, 14, ThemeColors.PRIMARY_ACTIVE));
             btnLuuCapNhat.setPreferredSize(new Dimension(0, 32));
             btnLuuCapNhat.addActionListener(e -> {
-                if (!txtEditBe.getText().trim().isEmpty()) p.setTenThuCung(txtEditBe.getText().trim());
-                if (!txtEditChu.getText().trim().isEmpty()) p.setTenChu(txtEditChu.getText().trim());
-                if (!txtEditSdt.getText().trim().isEmpty()) p.setSdtChu(txtEditSdt.getText().trim());
-                p.setGhiChuChamSoc(txtEditNote.getText().trim());
+                PhongLuuTru req = copyPhong(p);
+                if (!txtEditBe.getText().trim().isEmpty()) req.setTenThuCung(txtEditBe.getText().trim());
+                if (!txtEditChu.getText().trim().isEmpty()) req.setTenChu(txtEditChu.getText().trim());
+                if (!txtEditSdt.getText().trim().isEmpty()) req.setSdtChu(txtEditSdt.getText().trim());
+                req.setGhiChuChamSoc(txtEditNote.getText().trim());
                 try {
                     String rawPhi = txtEditPhi.getText().trim().replaceAll("[^0-9]", "");
-                    p.setPhiDichVuPhatSinh(rawPhi.isEmpty() ? 0L : Long.parseLong(rawPhi));
+                    req.setPhiDichVuPhatSinh(rawPhi.isEmpty() ? 0L : Long.parseLong(rawPhi));
                 } catch (Exception ignored) { System.err.println("[PetHotelPanel] " + ignored.getMessage()); }
-                luuPhongXuongDB(p);
+                if (!luuThongTinLuuTruXuongDB(req)) {
+                    JOptionPane.showMessageDialog(this, "Không thể cập nhật thông tin phòng " + p.getMaPhong() + " (phòng vừa được check-out hoặc thay đổi trạng thái)!", "Lỗi cập nhật", JOptionPane.ERROR_MESSAGE);
+                    dongBoVaLamMoiGiaoDien();
+                    return;
+                }
+                p.setTenThuCung(req.getTenThuCung());
+                p.setTenChu(req.getTenChu());
+                p.setSdtChu(req.getSdtChu());
+                p.setGhiChuChamSoc(req.getGhiChuChamSoc());
+                p.setPhiDichVuPhatSinh(req.getPhiDichVuPhatSinh());
                 locVaHienThiGridPhong();
                 capNhatKhungChiTiet(p);
                 JOptionPane.showMessageDialog(this, "Đã lưu cập nhật thông tin lưu trú phòng " + p.getMaPhong() + "!", "Đã lưu", JOptionPane.INFORMATION_MESSAGE);
@@ -595,13 +659,15 @@ public class PetHotelPanel extends JPanel {
                 String emailChu = "";
                 try {
                     entity.KhachHang kh = new bus.KhachHangBus().timKhachHangTheoSoDienThoai(p.getSdtChu());
-                    if (kh != null && kh.getEmail() != null && !kh.getEmail().isEmpty()) {
-                        emailChu = kh.getEmail();
-                    } else {
-                        emailChu = "khachhang.an@gmail.com";
+                    if (kh != null && kh.getEmail() != null && !kh.getEmail().trim().isEmpty()) {
+                        emailChu = kh.getEmail().trim();
                     }
-                } catch (Exception ignored) {
-                    emailChu = "khachhang.an@gmail.com";
+                } catch (Exception ignored) {}
+                if (emailChu.isEmpty() || !emailChu.contains("@")) {
+                    JOptionPane.showMessageDialog(this,
+                            "Khách hàng [" + p.getTenChu() + " - " + p.getSdtChu() + "] chưa có địa chỉ Email hợp lệ!\nVui lòng cập nhật Email ở tab 'Khách hàng Thành viên' trước khi gửi.",
+                            "Thiếu Email khách hàng", JOptionPane.WARNING_MESSAGE);
+                    return;
                 }
                 String tieuDe = "[Mio Pet Hotel] Nhật Ký Chăm Sóc Hàng Ngày Cho Bé " + (p.getTenThuCung().isEmpty() ? "Cưng" : p.getTenThuCung());
                 String html = utils.EmailThongBaoHelper.taoEmailBaoCaoDinhDuong(
@@ -629,19 +695,22 @@ public class PetHotelPanel extends JPanel {
             JButton btnHoanTatDon = ThemeColors.createPrimaryButton("Đánh dấu Đã Dọn Xong & Sẵn Sàng", IconHelper.getIcon(IconHelper.CHECK, 15, ThemeColors.TEXT_PRIMARY));
             btnHoanTatDon.setPreferredSize(new Dimension(0, 38));
             btnHoanTatDon.addActionListener(e -> {
-                p.setTrangThai("TRỐNG");
-                p.setTenThuCung("");
-                p.setTenChu("");
-                p.setSdtChu("");
-                p.setGiongLoai("");
-                p.setThoiGianCheckIn(null);
-                p.setDuKienCheckOut(null);
-                p.setGhiChuChamSoc("");
-                p.setPhiDichVuPhatSinh(0L);
-                luuPhongXuongDB(p);
-                capNhatSoLieuKPI();
-                locVaHienThiGridPhong();
-                capNhatKhungChiTiet(p);
+                PhongLuuTru req = copyPhong(p);
+                req.setTrangThai("TRỐNG");
+                req.setTenThuCung("");
+                req.setTenChu("");
+                req.setSdtChu("");
+                req.setGiongLoai("");
+                req.setThoiGianCheckIn(null);
+                req.setDuKienCheckOut(null);
+                req.setGhiChuChamSoc("");
+                req.setPhiDichVuPhatSinh(0L);
+                if (!luuPhongXuongDB(req)) {
+                    JOptionPane.showMessageDialog(this, "Không thể hoàn tất dọn phòng " + p.getMaPhong() + " (trạng thái vừa thay đổi). Đang làm mới!", "Lỗi đồng bộ", JOptionPane.ERROR_MESSAGE);
+                    dongBoVaLamMoiGiaoDien();
+                    return;
+                }
+                dongBoVaLamMoiGiaoDien();
                 JOptionPane.showMessageDialog(this, "Phòng " + p.getMaPhong() + " đã sẵn sàng tiếp nhận bé cưng mới!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             });
             pnl.add(btnHoanTatDon, gbc);
@@ -719,22 +788,27 @@ public class PetHotelPanel extends JPanel {
                     return;
                 }
                 int soNgay = (Integer) spnSoNgay.getValue();
-                p.setTrangThai("ĐANG CÓ KHÁCH");
-                p.setTenThuCung(tenBe);
-                p.setGiongLoai(txtGiongIn.getText().trim());
-                p.setTenChu(tenChu);
-                p.setSdtChu(sdt);
-                p.setThoiGianCheckIn(LocalDateTime.now());
-                p.setDuKienCheckOut(LocalDateTime.now().plusDays(soNgay));
-                p.setGhiChuChamSoc(txtDanDoIn.getText().trim());
-                p.setDaChoAnSang(false);
-                p.setDaChoAnToi(false);
-                p.setDaDiDaoVeSinh(false);
-                p.setPhiDichVuPhatSinh(0L);
-                luuPhongXuongDB(p);
-                capNhatSoLieuKPI();
-                locVaHienThiGridPhong();
-                capNhatKhungChiTiet(p);
+                PhongLuuTru req = copyPhong(p);
+                req.setTrangThai("ĐANG CÓ KHÁCH");
+                req.setTenThuCung(tenBe);
+                req.setGiongLoai(txtGiongIn.getText().trim());
+                req.setTenChu(tenChu);
+                req.setSdtChu(sdt);
+                req.setThoiGianCheckIn(LocalDateTime.now());
+                req.setDuKienCheckOut(LocalDateTime.now().plusDays(soNgay));
+                req.setGhiChuChamSoc(txtDanDoIn.getText().trim());
+                req.setDaChoAnSang(false);
+                req.setDaChoAnToi(false);
+                req.setDaDiDaoVeSinh(false);
+                req.setPhiDichVuPhatSinh(0L);
+                if (!luuPhongXuongDB(req)) {
+                    JOptionPane.showMessageDialog(this,
+                            "Phòng " + p.getMaPhong() + " không còn trống (vừa có khách check-in hoặc đang dọn dẹp). Đang làm mới sơ đồ phòng!",
+                            "Không thể Check-in", JOptionPane.ERROR_MESSAGE);
+                    dongBoVaLamMoiGiaoDien();
+                    return;
+                }
+                dongBoVaLamMoiGiaoDien();
                 JOptionPane.showMessageDialog(this, "Đã Check-in bé [" + tenBe + "] vào phòng " + p.getMaPhong() + " thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
             });
             pnl.add(btnCheckInPhong, gbc);
@@ -743,19 +817,20 @@ public class PetHotelPanel extends JPanel {
             JButton btnChuyenDonDep = ThemeColors.createSecondaryButton("Đổi sang trạng thái Dọn dẹp", IconHelper.getIcon(IconHelper.REFRESH, 14, ThemeColors.TEXT_SECONDARY));
             btnChuyenDonDep.setPreferredSize(new Dimension(0, 32));
             btnChuyenDonDep.addActionListener(e -> {
-                p.setTrangThai("ĐANG DỌN DẸP");
-                p.setTenThuCung("");
-                p.setTenChu("");
-                p.setSdtChu("");
-                p.setGiongLoai("");
-                p.setThoiGianCheckIn(null);
-                p.setDuKienCheckOut(null);
-                p.setGhiChuChamSoc("");
-                p.setPhiDichVuPhatSinh(0L);
-                luuPhongXuongDB(p);
-                capNhatSoLieuKPI();
-                locVaHienThiGridPhong();
-                capNhatKhungChiTiet(p);
+                PhongLuuTru req = copyPhong(p);
+                req.setTrangThai("ĐANG DỌN DẸP");
+                req.setTenThuCung("");
+                req.setTenChu("");
+                req.setSdtChu("");
+                req.setGiongLoai("");
+                req.setThoiGianCheckIn(null);
+                req.setDuKienCheckOut(null);
+                req.setGhiChuChamSoc("");
+                req.setPhiDichVuPhatSinh(0L);
+                if (!luuPhongXuongDB(req)) {
+                    JOptionPane.showMessageDialog(this, "Phòng " + p.getMaPhong() + " không còn trống để chuyển sang Dọn dẹp. Đang làm mới!", "Lỗi đồng bộ", JOptionPane.ERROR_MESSAGE);
+                }
+                dongBoVaLamMoiGiaoDien();
             });
             pnl.add(btnChuyenDonDep, gbc);
         }
@@ -895,31 +970,36 @@ public class PetHotelPanel extends JPanel {
             }
 
             PhongLuuTru pChon = dsTrong.get(selIdx);
-            pChon.setTrangThai("ĐANG CÓ KHÁCH");
-            pChon.setTenThuCung(tenBe);
-            pChon.setGiongLoai(txtGiongLoai.getText().trim().isEmpty() ? "Thú cưng" : txtGiongLoai.getText().trim());
-            pChon.setTenChu(tenChu);
-            pChon.setSdtChu(sdt);
-            pChon.setThoiGianCheckIn(LocalDateTime.now());
+            PhongLuuTru req = copyPhong(pChon);
+            req.setTrangThai("ĐANG CÓ KHÁCH");
+            req.setTenThuCung(tenBe);
+            req.setGiongLoai(txtGiongLoai.getText().trim().isEmpty() ? "Thú cưng" : txtGiongLoai.getText().trim());
+            req.setTenChu(tenChu);
+            req.setSdtChu(sdt);
+            req.setThoiGianCheckIn(LocalDateTime.now());
             int soNgay = (Integer) spnSoNgay.getValue();
-            pChon.setDuKienCheckOut(LocalDateTime.now().plusDays(soNgay));
-            pChon.setGhiChuChamSoc(txtGhiChu.getText().trim());
-            pChon.setDaChoAnSang(false);
-            pChon.setDaChoAnToi(false);
-            pChon.setDaDiDaoVeSinh(false);
-            pChon.setPhiDichVuPhatSinh(0L);
-            luuPhongXuongDB(pChon);
+            req.setDuKienCheckOut(LocalDateTime.now().plusDays(soNgay));
+            req.setGhiChuChamSoc(txtGhiChu.getText().trim());
+            req.setDaChoAnSang(false);
+            req.setDaChoAnToi(false);
+            req.setDaDiDaoVeSinh(false);
+            req.setPhiDichVuPhatSinh(0L);
+            if (!luuPhongXuongDB(req)) {
+                JOptionPane.showMessageDialog(dlg,
+                        "Phòng " + pChon.getMaPhong() + " không còn trống (vừa có khách check-in hoặc đang dọn dẹp). Đang làm mới sơ đồ phòng!",
+                        "Không thể Check-in", JOptionPane.ERROR_MESSAGE);
+                dongBoVaLamMoiGiaoDien();
+                return;
+            }
 
-            capNhatSoLieuKPI();
-            locVaHienThiGridPhong();
-            capNhatKhungChiTiet(pChon);
+            dongBoVaLamMoiGiaoDien();
             dlg.dispose();
 
             JOptionPane.showMessageDialog(this,
                     "CHECK-IN THÀNH CÔNG CHO BÉ " + tenBe.toUpperCase() + "!\n" +
-                            "• Phòng: " + pChon.getMaPhong() + " (" + pChon.getLoaiPhong() + ")\n" +
-                            "• Dự kiến đón: " + pChon.getDuKienCheckOut().format(dtfDisplay) + " (" + soNgay + " ngày)\n" +
-                            "• Đơn giá: " + dfMoney.format(pChon.getDonGiaNgay()) + "/ngày",
+                            "• Phòng: " + req.getMaPhong() + " (" + req.getLoaiPhong() + ")\n" +
+                            "• Dự kiến đón: " + req.getDuKienCheckOut().format(dtfDisplay) + " (" + soNgay + " ngày)\n" +
+                            "• Đơn giá: " + dfMoney.format(req.getDonGiaNgay()) + "/ngày",
                     "Check-in thành công", JOptionPane.INFORMATION_MESSAGE);
             // hỏi nhân viên có muốn gửi email xác nhận check-in lưu trú cho chủ nuôi không
             int hoiGui = JOptionPane.showConfirmDialog(this,
@@ -928,21 +1008,23 @@ public class PetHotelPanel extends JPanel {
             if (hoiGui == JOptionPane.YES_OPTION) {
                 String emailChu = "";
                 try {
-                    entity.KhachHang kh = new bus.KhachHangBus().timKhachHangTheoSoDienThoai(pChon.getSdtChu());
-                    if (kh != null && kh.getEmail() != null && !kh.getEmail().isEmpty()) {
-                        emailChu = kh.getEmail();
-                    } else {
-                        emailChu = "khachhang.an@gmail.com";
+                    entity.KhachHang kh = new bus.KhachHangBus().timKhachHangTheoSoDienThoai(req.getSdtChu());
+                    if (kh != null && kh.getEmail() != null && !kh.getEmail().trim().isEmpty()) {
+                        emailChu = kh.getEmail().trim();
                     }
-                } catch (Exception ignored) {
-                    emailChu = "khachhang.an@gmail.com";
+                } catch (Exception ignored) {}
+                if (emailChu.isEmpty() || !emailChu.contains("@")) {
+                    JOptionPane.showMessageDialog(this,
+                            "Khách hàng [" + req.getTenChu() + " - " + req.getSdtChu() + "] chưa có địa chỉ Email hợp lệ. Vui lòng cập nhật Email ở tab 'Khách hàng Thành viên' trước khi gửi!",
+                            "Thiếu Email khách hàng", JOptionPane.WARNING_MESSAGE);
+                    return;
                 }
                 String html = utils.EmailThongBaoHelper.taoEmailCheckInHotel(
-                        pChon.getTenChu(), pChon.getSdtChu(), pChon.getMaPhong(), pChon.getLoaiPhong(), pChon.getDonGiaNgay(),
-                        pChon.getTenThuCung(), pChon.getGiongLoai(), pChon.getThoiGianCheckIn().format(dtfDisplay),
-                        pChon.getDuKienCheckOut().format(dtfDisplay), pChon.getGhiChuChamSoc());
+                        req.getTenChu(), req.getSdtChu(), req.getMaPhong(), req.getLoaiPhong(), req.getDonGiaNgay(),
+                        req.getTenThuCung(), req.getGiongLoai(), req.getThoiGianCheckIn().format(dtfDisplay),
+                        req.getDuKienCheckOut().format(dtfDisplay), req.getGhiChuChamSoc());
                 utils.EmailThongBaoHelper.moHopThoaiGuiEmail(SwingUtilities.getWindowAncestor(this),
-                        emailChu, "[Mio Pet Hotel] Xác Nhận Tiếp Nhận Bé " + pChon.getTenThuCung() + " Lưu Trú", html);
+                        emailChu, "[Mio Pet Hotel] Xác Nhận Tiếp Nhận Bé " + req.getTenThuCung() + " Lưu Trú", html);
             }
         });
 

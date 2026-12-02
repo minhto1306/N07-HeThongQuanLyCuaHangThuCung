@@ -110,9 +110,12 @@ public class BaoCaoThongKeDAO {
                 ")," +
                 "CT_Cost AS (" +
                 " SELECT maHoaDon, SUM(giaVonHang) giaVonHang, SUM(giaVonDV) giaVonDV FROM (" +
-                "  SELECT sp.maHoaDon, CAST(COALESCE(xl.soLuongXuatCoSo, sp.soLuong) AS BIGINT) * CAST(COALESCE(l.donGiaNhapCoSo,0) AS BIGINT) giaVonHang, CAST(0 AS BIGINT) giaVonDV" +
+                "  SELECT sp.maHoaDon," +
+                "   CAST(COALESCE(xl.soLuongXuatCoSo, sp.soLuong * COALESCE(qd.tyLeQuyDoi, 1)) AS BIGINT) * CAST(COALESCE(l.donGiaNhapCoSo,0) AS BIGINT) giaVonHang," +
+                "   CAST(0 AS BIGINT) giaVonDV" +
                 "  FROM ChiTietHoaDon_SanPham sp" +
-                "  LEFT JOIN ChiTietXuatLo xl ON xl.maHoaDon=sp.maHoaDon AND xl.maSanPham=sp.maSanPham" +
+                "  LEFT JOIN QuyDoiDonVi qd ON qd.maQuyDoi=sp.maQuyDoi" +
+                "  LEFT JOIN ChiTietXuatLo xl ON xl.maHoaDon=sp.maHoaDon AND xl.maSanPham=sp.maSanPham AND xl.maQuyDoi=sp.maQuyDoi" +
                 "  LEFT JOIN LoHang l ON l.soLo=xl.soLo" +
                 "  UNION ALL" +
                 "  SELECT dv.maHoaDon, CAST(0 AS BIGINT) giaVonHang, CAST(COALESCE(dv.tienHoaHong,0) AS BIGINT) giaVonDV" +
@@ -168,10 +171,11 @@ public class BaoCaoThongKeDAO {
         String sql =
                 "SELECT ma, ten, phanNhom, donViTinh, SUM(soLuong) soLuong, SUM(doanhThu) doanhThu FROM (" +
                 " SELECT ct.maSanPham ma, COALESCE(sp.tenSanPham, N'Sản phẩm') ten, N'Hàng hóa' phanNhom," +
-                " COALESCE(sp.donViCoSo, N'Đơn vị') donViTinh, ct.soLuong, CAST(ct.soLuong * ct.donGiaLucBan AS BIGINT) doanhThu" +
+                " COALESCE(sp.donViCoSo, N'Đơn vị') donViTinh, ct.soLuong * COALESCE(qd.tyLeQuyDoi, 1) soLuong, CAST(ct.soLuong * ct.donGiaLucBan AS BIGINT) doanhThu" +
                 " FROM ChiTietHoaDon_SanPham ct" +
                 " JOIN HoaDon h ON h.maHoaDon=ct.maHoaDon" +
                 " LEFT JOIN SanPham sp ON sp.maSanPham=ct.maSanPham" +
+                " LEFT JOIN QuyDoiDonVi qd ON qd.maQuyDoi=ct.maQuyDoi" +
                 " WHERE h.trangThaiHoaDon=N'Đã thanh toán'" +
                 " AND COALESCE(h.thoiGianThanhToan,h.ngayLap)>=? AND COALESCE(h.thoiGianThanhToan,h.ngayLap)<?" +
                 " UNION ALL" +
@@ -362,9 +366,9 @@ public class BaoCaoThongKeDAO {
                 " FROM ChiTietXuatLo x JOIN LoHang l ON l.soLo=x.soLo" +
                 " JOIN HoaDon h ON h.maHoaDon=x.maHoaDon WHERE h.trangThaiHoaDon=N'Đã thanh toán' GROUP BY l.maSanPham)," +
                 " R AS (SELECT ct.maSanPham," +
-                " SUM(CASE WHEN p.ngayDoiTra>=? AND p.ngayDoiTra<? THEN COALESCE(NULLIF(ct.soLuongCoSoHoan,0),ct.soLuongDoiTra) ELSE 0 END) traKy," +
-                " SUM(CASE WHEN p.ngayDoiTra>=? THEN COALESCE(NULLIF(ct.soLuongCoSoHoan,0),ct.soLuongDoiTra) ELSE 0 END) traSau," +
-                " SUM(CASE WHEN p.ngayDoiTra>=? THEN CAST(COALESCE(NULLIF(ct.soLuongCoSoHoan,0),ct.soLuongDoiTra) AS BIGINT)*CAST(COALESCE(l.donGiaNhapCoSo,0) AS BIGINT) ELSE 0 END) giaTriTraSau" +
+                " SUM(CASE WHEN p.ngayDoiTra>=? AND p.ngayDoiTra<? THEN COALESCE(ct.soLuongCoSoHoan,0) ELSE 0 END) traKy," +
+                " SUM(CASE WHEN p.ngayDoiTra>=? THEN COALESCE(ct.soLuongCoSoHoan,0) ELSE 0 END) traSau," +
+                " SUM(CASE WHEN p.ngayDoiTra>=? THEN CAST(COALESCE(ct.soLuongCoSoHoan,0) AS BIGINT)*CAST(COALESCE(l.donGiaNhapCoSo,0) AS BIGINT) ELSE 0 END) giaTriTraSau" +
                 " FROM ChiTietDoiTra ct JOIN PhieuDoiTra p ON p.maPhieuDoiTra=ct.maPhieuDoiTra LEFT JOIN LoHang l ON l.soLo=ct.soLo GROUP BY ct.maSanPham)" +
                 " SELECT sp.maSanPham,sp.tenSanPham,COALESCE(dvt.tenDonVi,N'Đơn vị') donViTinh," +
                 " (COALESCE(l.tonHienTai,0)-COALESCE(n.nhapSau,0)+COALESCE(x.xuatSau,0)-COALESCE(r.traSau,0)) tonCuoi," +
@@ -402,6 +406,38 @@ public class BaoCaoThongKeDAO {
             }
         }
         return rows;
+    }
+
+    public int[] getTongQuanSanPhamTonKho() throws SQLException {
+        String sql = "SELECT " +
+                "(SELECT COUNT(*) FROM SanPham) AS tongSanPham, " +
+                "(SELECT COUNT(DISTINCT l.maSanPham) FROM LoHang l " +
+                " WHERE l.soLuongTon > 0 AND l.hanSuDung >= CAST(GETDATE() AS DATE)) AS sanPhamConTonKhaDung";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return new int[]{rs.getInt("tongSanPham"), rs.getInt("sanPhamConTonKhaDung")};
+            }
+        }
+        return new int[]{0, 0};
+    }
+
+    public long getDoanhThuPetHotel(LocalDateTime tu, LocalDateTime den) throws SQLException {
+        String sql = "SELECT COALESCE(SUM(CAST(ls.soNgayLuuTru AS BIGINT) * CAST(ls.donGiaNgay AS BIGINT) + " +
+                "CAST(COALESCE(ls.phiPhatSinh, 0) AS BIGINT)), 0) AS dtHotel " +
+                "FROM LichSuLuuTru ls " +
+                "JOIN HoaDon h ON h.maHoaDon = ls.maHoaDon " +
+                "WHERE ls.trangThaiThanhToan = 'DA_THANH_TOAN' " +
+                "AND h.trangThaiHoaDon = N'Đã thanh toán' " +
+                "AND COALESCE(h.thoiGianThanhToan, h.ngayLap) >= ? " +
+                "AND COALESCE(h.thoiGianThanhToan, h.ngayLap) < ?";
+        try (Connection c = DBConnection.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            setRange(ps, tu, den);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong("dtHotel") : 0L;
+            }
+        }
     }
 
     private static void setRange(PreparedStatement ps, LocalDateTime tu, LocalDateTime den) throws SQLException {

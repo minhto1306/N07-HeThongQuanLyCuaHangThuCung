@@ -44,7 +44,7 @@ public class NhanVienBus {
             throw new SecurityException("Chỉ Quản lý (NVQL) mới có quyền thêm nhân viên mới!");
         }
         String maNV = MaTuSinhHelper.sinhMaNhanVien();
-        String passHash = PasswordHasher.hashSHA256((matKhau != null && !matKhau.trim().isEmpty()) ? matKhau.trim() : "123456");
+        String passHash = PasswordHasher.hashPBKDF2((matKhau != null && !matKhau.trim().isEmpty()) ? matKhau.trim() : "123456");
         String role = (vaiTro != null && !vaiTro.trim().isEmpty()) ? vaiTro.trim() : "NVTN";
         String sdt = (soDienThoai != null) ? soDienThoai.trim() : "";
         String mail = (email != null && !email.trim().isEmpty()) ? email.trim() : maNV.toLowerCase() + "@mio.vn";
@@ -84,7 +84,7 @@ public class NhanVienBus {
             throw new SecurityException("Chỉ Quản lý (NVQL) mới có quyền cấp lại mật khẩu tài khoản!");
         }
         String rawPass = (matKhauMoi != null && !matKhauMoi.trim().isEmpty()) ? matKhauMoi.trim() : "123456";
-        String hash = PasswordHasher.hashSHA256(rawPass);
+        String hash = PasswordHasher.hashPBKDF2(rawPass);
         try {
             return nhanVienDAO.resetMatKhau(maNVHoacSdt, hash);
         } catch (SQLException e) {
@@ -110,6 +110,10 @@ public class NhanVienBus {
                     boolean ok = nhanVienDAO.toggleTrangThai(nv.getMaNhanVien(), trangThaiMoi);
                     if (ok) {
                         nv.getTaiKhoan().setTrangThaiHoatDong(trangThaiMoi);
+                        if (trangThaiMoi) {
+                            nv.getTaiKhoan().setSoLanDangNhapSai(0);
+                            nv.getTaiKhoan().setThoiGianKhoaTam(null);
+                        }
                         return true;
                     }
                 } catch (SQLException e) {

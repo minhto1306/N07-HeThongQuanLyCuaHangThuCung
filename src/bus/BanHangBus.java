@@ -5,7 +5,10 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import dao.HoaDonDAO;
@@ -15,13 +18,17 @@ import entity.ChiTietDichVu;
 import entity.ChiTietHoaDon;
 import entity.ChiTietXuatLo;
 import entity.DichVu;
+import entity.DonTam;
 import entity.HoaDon;
+import entity.HotelCheckoutSnapshot;
 import entity.KhachHang;
+import entity.LichHen;
 import entity.LoHang;
 import entity.NhanVien;
 import entity.PhieuDoiTra;
 import entity.QuyDoiDonVi;
 import entity.SanPham;
+import entity.TheSpaPass;
 import entity.ThuCung;
 
 //  xử lý bán hàng và khách hàng
@@ -71,6 +78,7 @@ public class BanHangBus {
 	private final LoHangDAO loHangDAO;
 	private final KhachHangDAO khachHangDAO;
 	private HoaDon hoaDonHienTai;
+	private String lastErrorMessage = "";
 
 	public BanHangBus() {
 		this.hoaDonDAO = new HoaDonDAO();
@@ -78,6 +86,10 @@ public class BanHangBus {
 		this.khachHangDAO = new KhachHangDAO();
 		// Mặc định khởi tạo ngay một phiên hóa đơn trắng khi mở màn hình POS
 		khoiTaoHoaDonMoi(null, null);
+	}
+
+	public String getLastErrorMessage() {
+		return lastErrorMessage;
 	}
 
 	/**
@@ -119,30 +131,109 @@ public class BanHangBus {
 		public boolean laDichVu;
 		public int thoiLuongPhut;
 		public String maVach;
+		public String maQuyDoi;
+		public boolean laDonViCoSo;
+		public String loaiHang;
 
 		public CatalogItem() {
 		}
 	}
 
+	private static String asStr(Object o) {
+		return o != null ? o.toString() : "";
+	}
+
+	private static long asLong(Object o) {
+		if (o == null) return 0L;
+		if (o instanceof BigDecimal) return ((BigDecimal) o).longValue();
+		if (o instanceof Number) return ((Number) o).longValue();
+		try {
+			return new BigDecimal(o.toString().trim()).longValue();
+		} catch (Exception e) {
+			return 0L;
+		}
+	}
+
+	private static int asInt(Object o, int fallback) {
+		if (o == null) return fallback;
+		if (o instanceof Number) return ((Number) o).intValue();
+		try {
+			return Integer.parseInt(o.toString().trim());
+		} catch (Exception e) {
+			return fallback;
+		}
+	}
+
+	private static boolean asBool(Object o, boolean fallback) {
+		if (o == null) return fallback;
+		if (o instanceof Boolean) return (Boolean) o;
+		return Boolean.parseBoolean(o.toString().trim());
+	}
+
 	/**
 	 * Lấy toàn bộ danh mục sản phẩm (kèm tỷ lệ quy đổi và tồn kho) cùng các dịch vụ
-	 * Spa cho POS. Tuân thủ kiến trúc N-Tier: Gọi qua SanPhamDAO và DichVuDAO,
-	 * không truy vấn SQL trực tiếp tại tầng BUS.
+	 * Spa cho POS. Hỗ trợ tương thích cả định dạng 9 cột cũ [0..8] lẫn 10 cột M3 [0..9],
+	 * đồng thời phủ tồn kho thực tế còn hạn trừ phần đang giữ chỗ trong DonTam.
 	 */
 	public List<CatalogItem> layDanhSachMatHangCatalog() {
 		List<CatalogItem> result = new ArrayList<>();
 		try {
+			Map<String, Integer> liveTonMap = null;
+			try {
+				liveTonMap = hoaDonDAO.layMapTonKhaDungThucTe(null);
+			} catch (SQLException ignored) {
+			}
+
 			dao.SanPhamDAO spDao = new dao.SanPhamDAO();
 			for (Object[] row : spDao.layDanhSachSanPhamCatalogPOS()) {
+				if (row == null || row.length < 9) {
+					continue;
+				}
 				CatalogItem item = new CatalogItem();
-				item.ma = (String) row[0];
-				item.ten = (String) row[1];
-				item.moTa = (String) row[2];
-				item.maVach = (String) row[3];
-				item.gia = (Long) row[5];
-				item.dvt = (String) row[6];
-				item.tyLe = (Integer) row[7];
-				item.tonCoSo = (Integer) row[8];
+				if (row.length >= 10 && !(row[3] instanceof String)) {
+					// M3 Contract [0..9]: maSanPham, tenSanPham, tenDonVi, giaBan(BigDecimal), maQuyDoi, tonCoSo, tyLeQuyDoi, maVach, laDonViCoSo, loaiHang
+					item.ma = asStr(row[0]);
+					item.ten = asStr(row[1]);
+					item.dvt = asStr(row[2]);
+					item.gia = asLong(row[3]);
+					item.maQuyDoi = asStr(row[4]);
+					item.tonCoSo = Math.max(0, asInt(row[5], 0));
+					item.tyLe = Math.max(1, asInt(row[6], 1));
+					item.maVach = asStr(row[7]);
+					item.laDonViCoSo = asBool(row[8], item.tyLe == 1);
+					item.loaiHang = asStr(row[9]);
+					item.moTa = !item.loaiHang.isEmpty() ? item.loaiHang : "Sản phẩm chính hãng";
+				} else if (row.length >= 10 && row[3] instanceof String && (row[5] instanceof Number)) {
+					// Defensive fallback if M3 appended [9] after legacy [0..8]
+					item.ma = asStr(row[0]);
+					item.ten = asStr(row[1]);
+					item.moTa = asStr(row[2]);
+					item.maVach = asStr(row[3]);
+					item.maQuyDoi = asStr(row[4]);
+					item.gia = asLong(row[5]);
+					item.dvt = asStr(row[6]);
+					item.tyLe = Math.max(1, asInt(row[7], 1));
+					item.tonCoSo = Math.max(0, asInt(row[8], 0));
+					item.laDonViCoSo = asBool(row[9], item.tyLe == 1);
+					item.loaiHang = row.length >= 11 ? asStr(row[10]) : "";
+				} else {
+					// Legacy 9-column [0..8]: maSP, tenSP, moTa, maVach, maQuyDoi, giaBan, tenDonVi, tyLe, tonKhoCoSo
+					item.ma = asStr(row[0]);
+					item.ten = asStr(row[1]);
+					item.moTa = asStr(row[2]);
+					item.maVach = asStr(row[3]);
+					item.maQuyDoi = asStr(row[4]);
+					item.gia = asLong(row[5]);
+					item.dvt = asStr(row[6]);
+					item.tyLe = Math.max(1, asInt(row[7], 1));
+					item.tonCoSo = Math.max(0, asInt(row[8], 0));
+					item.laDonViCoSo = item.tyLe == 1;
+					item.loaiHang = "";
+				}
+
+				if (liveTonMap != null && !item.ma.isEmpty()) {
+					item.tonCoSo = Math.max(0, liveTonMap.getOrDefault(item.ma.trim().toUpperCase(), 0));
+				}
 				item.tonTheoQuyCach = item.tyLe > 0 ? (item.tonCoSo / item.tyLe) : item.tonCoSo;
 				item.tenHienThi = item.tyLe > 1 ? (item.ten + " (" + item.dvt + ")") : item.ten;
 				item.laDichVu = false;
@@ -169,6 +260,56 @@ public class BanHangBus {
 			System.err.println("[BanHangBus] Lỗi đọc danh mục hàng hóa POS: " + e.getMessage());
 		}
 		return result;
+	}
+
+	public List<CatalogItem> timCacDonViTheoMaVachHoacMaSP(String maInput) {
+		List<CatalogItem> matches = new ArrayList<>();
+		if (maInput == null || maInput.trim().isEmpty()) {
+			return matches;
+		}
+		String kw = maInput.trim();
+		for (CatalogItem item : layDanhSachMatHangCatalog()) {
+			if (!item.laDichVu) {
+				if ((item.maVach != null && item.maVach.equalsIgnoreCase(kw))
+						|| (item.ma != null && item.ma.equalsIgnoreCase(kw))) {
+					matches.add(item);
+				}
+			}
+		}
+		matches.sort(Comparator.comparingInt(c -> Math.max(1, c.tyLe)));
+		return matches;
+	}
+
+	public int layTonCoSoKhaDung(String maSanPham) {
+		return layTonCoSoKhaDung(maSanPham, null);
+	}
+
+	public int layTonCoSoKhaDung(String maSanPham, String excludeMaDonTam) {
+		if (maSanPham == null || maSanPham.isBlank()) {
+			return 0;
+		}
+		try {
+			return hoaDonDAO.layTonCoSoKhaDung(maSanPham, excludeMaDonTam);
+		} catch (SQLException e) {
+			System.err.println("[BanHangBus] Lỗi layTonCoSoKhaDung: " + e.getMessage());
+			return 0;
+		}
+	}
+
+	public void kiemTraTonKhoGioHang(Map<String, Integer> coSoTheoSanPham, String excludeMaDonTam) {
+		if (coSoTheoSanPham == null || coSoTheoSanPham.isEmpty()) {
+			return;
+		}
+		for (Map.Entry<String, Integer> entry : coSoTheoSanPham.entrySet()) {
+			String maSP = entry.getKey();
+			int req = entry.getValue() != null ? entry.getValue() : 0;
+			if (maSP == null || maSP.isBlank() || req <= 0) continue;
+			int khaDung = layTonCoSoKhaDung(maSP, excludeMaDonTam);
+			if (req > khaDung) {
+				throw new IllegalStateException("Sản phẩm [" + maSP + "] vượt quá tồn kho khả dụng còn hạn ("
+						+ khaDung + " đơn vị cơ sở, yêu cầu: " + req + ")!");
+			}
+		}
 	}
 
 	/**
@@ -220,6 +361,14 @@ public class BanHangBus {
 	public boolean luuGiaoDichPosDayDu(HoaDon hd, PhieuDoiTra pdt, String maTheSuDung, entity.TheSpaPass theMoi,
 			List<String> dsMaPhongHotel, List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel, int diemSuDung,
 			int diemThuHoiDoTraHang) {
+		return luuGiaoDichPosDayDu(hd, pdt, maTheSuDung, theMoi, dsMaPhongHotel, dsSnapshotsHotel,
+				diemSuDung, diemThuHoiDoTraHang, null, null);
+	}
+
+	public boolean luuGiaoDichPosDayDu(HoaDon hd, PhieuDoiTra pdt, String maTheSuDung, entity.TheSpaPass theMoi,
+			List<String> dsMaPhongHotel, List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel, int diemSuDung,
+			int diemThuHoiDoTraHang, String maLichHen, String maDonTamDangXuLy) {
+		lastErrorMessage = "";
 		if (diemSuDung < 0) {
 			throw new IllegalArgumentException("Điểm sử dụng không được là số âm: " + diemSuDung);
 		}
@@ -234,6 +383,37 @@ public class BanHangBus {
 		if (diemThuHoiDoTraHang < 0) {
 			throw new IllegalArgumentException("Điểm thu hồi do trả hàng không được là số âm: " + diemThuHoiDoTraHang);
 		}
+		if (maTheSuDung != null && !maTheSuDung.isBlank()) {
+			String sdtHd = (hd != null && hd.getKhachHang() != null && hd.getKhachHang().getSoDienThoai() != null)
+					? hd.getKhachHang().getSoDienThoai().trim()
+					: "";
+			if (sdtHd.isEmpty()) {
+				throw new IllegalArgumentException(
+						"Sử dụng thẻ Spa Pass bắt buộc phải chọn khách hàng thành viên có số điện thoại!");
+			}
+			try {
+				TheSpaPass theDb = new dao.TheSpaPassDAO().findByMaThe(maTheSuDung.trim());
+				if (theDb == null) {
+					throw new IllegalArgumentException("Không tìm thấy thẻ Spa Pass [" + maTheSuDung + "]!");
+				}
+				String sdtThe = theDb.getSdtKhachHang() != null ? theDb.getSdtKhachHang().trim() : "";
+				if (!sdtThe.equals(sdtHd)) {
+					throw new IllegalArgumentException("Thẻ Spa Pass [" + maTheSuDung + "] thuộc SĐT [" + sdtThe
+							+ "], không khớp khách hàng hóa đơn [" + sdtHd + "]!");
+				}
+			} catch (SQLException e) {
+				lastErrorMessage = e.getMessage();
+				throw new IllegalStateException("Lỗi kiểm tra thẻ Spa Pass: " + e.getMessage(), e);
+			}
+		}
+		if (theMoi != null && hd != null && hd.getKhachHang() != null && hd.getKhachHang().getSoDienThoai() != null
+				&& !hd.getKhachHang().getSoDienThoai().isBlank()) {
+			String sdtHd = hd.getKhachHang().getSoDienThoai().trim();
+			String sdtTheMoi = theMoi.getSdtKhachHang() != null ? theMoi.getSdtKhachHang().trim() : "";
+			if (!sdtTheMoi.equals(sdtHd)) {
+				throw new IllegalArgumentException("Số điện thoại kích hoạt Spa Pass không khớp khách hàng hóa đơn!");
+			}
+		}
 		if (hd != null && hd.getKhachHang() != null && diemSuDung > 0) {
 			KhachHang kh = timKhachHang(hd.getKhachHang().getMaKhachHang());
 			if (kh == null)
@@ -245,9 +425,10 @@ public class BanHangBus {
 		}
 		try {
 			return hoaDonDAO.thanhToanHoaDonDayDu(hd, pdt, maTheSuDung, theMoi, dsMaPhongHotel, dsSnapshotsHotel,
-					diemSuDung, diemThuHoiDoTraHang);
+					diemSuDung, diemThuHoiDoTraHang, maLichHen, maDonTamDangXuLy);
 		} catch (SQLException | RuntimeException e) {
-			System.err.println("[BanHangBus] Lỗi luuGiaoDichPosDayDu: " + e.getMessage());
+			lastErrorMessage = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+			System.err.println("[BanHangBus] Lỗi luuGiaoDichPosDayDu: " + lastErrorMessage);
 			return false;
 		}
 	}
@@ -255,7 +436,7 @@ public class BanHangBus {
 	public boolean luuGiaoDichPosDayDu(HoaDon hd, PhieuDoiTra pdt, String maTheSuDung, entity.TheSpaPass theMoi,
 			List<String> dsMaPhongHotel, int diemSuDung, int diemThuHoiDoTraHang) {
 		return luuGiaoDichPosDayDu(hd, pdt, maTheSuDung, theMoi, dsMaPhongHotel, Collections.emptyList(), diemSuDung,
-				diemThuHoiDoTraHang);
+				diemThuHoiDoTraHang, null, null);
 	}
 
 	/**
@@ -415,7 +596,10 @@ public class BanHangBus {
 			if (kh.getMaKhachHang().equalsIgnoreCase(maKH)) {
 				kh.setHoTen(hoTenMoi.trim());
 				kh.setSoDienThoai(sdtMoi.trim());
-				kh.setDiemTichLuy(Math.max(0, diemMoi));
+				// RBAC-01: chỉ Quản lý được chỉnh điểm tích lũy thủ công
+				if (utils.UserSession.isQuanLy()) {
+					kh.setDiemTichLuy(Math.max(0, diemMoi));
+				}
 				kh.setEmail(emailMoi != null ? emailMoi.trim() : "");
 				kh.setDiaChi(diaChiMoi != null ? diaChiMoi.trim() : "");
 				try {
@@ -448,7 +632,10 @@ public class BanHangBus {
 				if (hoTen != null && !hoTen.trim().isEmpty() && !hoTen.trim().equalsIgnoreCase("Khách vãng lai")) {
 					kh.setHoTen(hoTen.trim());
 				}
-				kh.setDiemTichLuy(Math.max(0, diemMoi));
+				// RBAC-01: chỉ Quản lý được chỉnh điểm tích lũy thủ công
+				if (utils.UserSession.isQuanLy()) {
+					kh.setDiemTichLuy(Math.max(0, diemMoi));
+				}
 				if (email != null && !email.trim().isEmpty())
 					kh.setEmail(email.trim());
 				if (diaChi != null && !diaChi.trim().isEmpty())

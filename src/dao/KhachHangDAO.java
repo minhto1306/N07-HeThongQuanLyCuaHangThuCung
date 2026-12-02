@@ -48,9 +48,14 @@ public class KhachHangDAO {
 
     // Tìm khách hàng bằng số điện thoại - cái này quầy POS hay gọi nhất để tích điểm
     public KhachHang findBySoDienThoai(String soDienThoai) throws SQLException {
+        try (Connection conn = DBConnection.getConnection()) {
+            return findBySoDienThoai(conn, soDienThoai);
+        }
+    }
+
+    public KhachHang findBySoDienThoai(Connection conn, String soDienThoai) throws SQLException {
         String sql = "SELECT * FROM KhachHang WHERE soDienThoai = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, soDienThoai);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -70,9 +75,14 @@ public class KhachHangDAO {
 
     // Tìm khách hàng theo mã định danh KH001, KH002...
     public KhachHang findByMaKhachHang(String maKhachHang) throws SQLException {
+        try (Connection conn = DBConnection.getConnection()) {
+            return findByMaKhachHang(conn, maKhachHang);
+        }
+    }
+
+    public KhachHang findByMaKhachHang(Connection conn, String maKhachHang) throws SQLException {
         String sql = "SELECT * FROM KhachHang WHERE maKhachHang = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maKhachHang);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {

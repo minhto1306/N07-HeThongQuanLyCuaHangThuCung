@@ -167,7 +167,28 @@ public class SanPhamDAO {
                 }
             }
         } catch (SQLException e) {
+            System.err.println("[SanPhamDAO] Lỗi findByMaVachHoacMaSP: " + e.getMessage());
             return getSanPhamById(kw);
+        }
+        return null;
+    }
+
+    /**
+     * Tìm mã sản phẩm đang sở hữu mã vạch (phục vụ kiểm tra trùng UQ_SanPham_MaVach).
+     */
+    public String findMaSanPhamByMaVach(String maVach) throws SQLException {
+        if (maVach == null || maVach.trim().isEmpty()) {
+            return null;
+        }
+        String sql = "SELECT TOP 1 maSanPham FROM SanPham WHERE maVach = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maVach.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("maSanPham");
+                }
+            }
         }
         return null;
     }
@@ -176,12 +197,19 @@ public class SanPhamDAO {
      * Thêm sản phẩm mới vào CSDL
      */
     public boolean insertSanPham(SanPham sp) throws SQLException {
+        if (sp == null || sp.getMaSanPham() == null || sp.getMaSanPham().isBlank()
+                || sp.getTenSanPham() == null || sp.getTenSanPham().isBlank()
+                || sp.getDanhMucHang() == null || sp.getDanhMucHang().getMaDanhMuc() == null
+                || sp.getDanhMucHang().getMaDanhMuc().isBlank()
+                || sp.getGiaBanCoSo() == null || sp.getGiaBanCoSo().signum() < 0) {
+            throw new IllegalArgumentException("Thông tin sản phẩm không hợp lệ!");
+        }
         String sql = "INSERT INTO SanPham (maSanPham, maDanhMuc, tenSanPham, maVach, donViCoSo, giaBanCoSo, moTa) VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, sp.getMaSanPham());
-            ps.setString(2, sp.getDanhMucHang() != null ? sp.getDanhMucHang().getMaDanhMuc() : null);
-            ps.setString(3, sp.getTenSanPham());
+            ps.setString(1, sp.getMaSanPham().trim());
+            ps.setString(2, sp.getDanhMucHang().getMaDanhMuc().trim());
+            ps.setString(3, sp.getTenSanPham().trim());
             if (sp.getMaVach() != null && !sp.getMaVach().trim().isEmpty()) {
                 ps.setString(4, sp.getMaVach().trim());
             } else {
@@ -270,8 +298,11 @@ public class SanPhamDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     DonViTinh dvt = new DonViTinh(rs.getString("maDonVi"), rs.getString("tenDonVi"));
+                    SanPham spRef = new SanPham();
+                    spRef.setMaSanPham(rs.getString("maSanPham"));
                     QuyDoiDonVi qd = new QuyDoiDonVi();
                     qd.setMaQuyDoi(rs.getString("maQuyDoi"));
+                    qd.setSanPham(spRef);
                     qd.setDonViTinh(dvt);
                     qd.setTyLeQuyDoi(rs.getInt("tyLeQuyDoi"));
                     qd.setLaDonViCoSo(rs.getBoolean("laDonViCoSo"));
@@ -281,6 +312,38 @@ public class SanPhamDAO {
             }
         }
         return list;
+    }
+
+    /**
+     * Lấy một quy đổi đơn vị theo mã quy đổi.
+     */
+    public QuyDoiDonVi getQuyDoiById(String maQuyDoi) throws SQLException {
+        if (maQuyDoi == null || maQuyDoi.trim().isEmpty()) {
+            return null;
+        }
+        String sql = "SELECT q.*, dv.tenDonVi " +
+                     "FROM QuyDoiDonVi q JOIN DonViTinh dv ON q.maDonVi = dv.maDonVi " +
+                     "WHERE q.maQuyDoi = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maQuyDoi.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    DonViTinh dvt = new DonViTinh(rs.getString("maDonVi"), rs.getString("tenDonVi"));
+                    SanPham spRef = new SanPham();
+                    spRef.setMaSanPham(rs.getString("maSanPham"));
+                    QuyDoiDonVi qd = new QuyDoiDonVi();
+                    qd.setMaQuyDoi(rs.getString("maQuyDoi"));
+                    qd.setSanPham(spRef);
+                    qd.setDonViTinh(dvt);
+                    qd.setTyLeQuyDoi(rs.getInt("tyLeQuyDoi"));
+                    qd.setLaDonViCoSo(rs.getBoolean("laDonViCoSo"));
+                    qd.setGiaBan(rs.getBigDecimal("giaBan"));
+                    return qd;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -394,42 +457,29 @@ public class SanPhamDAO {
         }
     }
     /**
-     * Tự động sinh mã sản phẩm 
+     * Tự động sinh mã sản phẩm qua MaTuSinhHelper (BangCapSo).
      */
     public String phatSinhMaSanPham() {
-        int maxId = 0;
-        String sql = "SELECT maSanPham FROM SanPham";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                String ma = rs.getString("maSanPham");
-                if (ma != null && ma.trim().toUpperCase().startsWith("SP")) {
-                    try {
-                        // Trích xuất phần số đằng sau chữ SP
-                        int num = Integer.parseInt(ma.trim().substring(2).replaceAll("[^0-9]", ""));
-                        if (num > maxId) {
-                            maxId = num;
-                        }
-                    } catch (Exception ignored) {}
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("[SanPhamDAO] Lỗi phát sinh mã sản phẩm: " + e.getMessage());
-        }
-        // Trả về mã kế tiếp 
-        return String.format("SP%03d", maxId + 1);
+        return utils.MaTuSinhHelper.sinhMaSanPham();
     }
 
     /**
-     * Lấy danh sách sản phẩm kèm quy đổi đơn vị tính và tồn kho cơ sở phục vụ Catalog bán hàng POS.
-     * Mỗi phần tử Object[] gồm: [0] maSP, [1] tenSP, [2] moTa, [3] maVach, [4] maQuyDoi, [5] giaBan(long), [6] tenDonVi, [7] tyLe(int), [8] tonKhoCoSo(int)
+     * Lấy danh sách sản phẩm kèm quy đổi đơn vị tính và tồn kho cơ sở khả dụng (không tính lô hết hạn) phục vụ Catalog bán hàng POS.
+     * Mỗi phần tử Object[10] gồm: [0] maSanPham (String), [1] tenSanPham (String), [2] tenDonVi (String),
+     * [3] giaBan (BigDecimal), [4] maQuyDoi (String), [5] tonCoSo (int), [6] tyLeQuyDoi (int >= 1),
+     * [7] maVach (String, nullable), [8] laDonViCoSo (boolean), [9] loaiHang (String).
      */
     public List<Object[]> layDanhSachSanPhamCatalogPOS() throws SQLException {
         List<Object[]> list = new ArrayList<>();
-        String sqlSP = "SELECT sp.maSanPham, sp.tenSanPham, sp.moTa, ISNULL(sp.maVach, '') AS maVach, qd.maQuyDoi, qd.giaBan, dvt.tenDonVi, qd.tyLeQuyDoi AS tyLe, " +
-                "       ISNULL((SELECT SUM(soLuongTon) FROM LoHang WHERE maSanPham = sp.maSanPham AND soLuongTon > 0), 0) AS tonKhoCoSo " +
+        String sqlSP = "SELECT sp.maSanPham, sp.tenSanPham, dvt.tenDonVi, " +
+                "       ISNULL(qd.giaBan, sp.giaBanCoSo) AS giaBan, " +
+                "       qd.maQuyDoi, " +
+                "       ISNULL((SELECT SUM(soLuongTon) FROM LoHang WHERE maSanPham = sp.maSanPham AND soLuongTon > 0 AND hanSuDung >= CAST(GETDATE() AS DATE)), 0) AS tonCoSo, " +
+                "       CASE WHEN qd.tyLeQuyDoi > 0 THEN qd.tyLeQuyDoi ELSE 1 END AS tyLeQuyDoi, " +
+                "       sp.maVach, qd.laDonViCoSo, " +
+                "       ISNULL(dm.tenDanhMuc, N'Hàng hóa') AS loaiHang " +
                 "FROM SanPham sp " +
+                "LEFT JOIN DanhMucHang dm ON sp.maDanhMuc = dm.maDanhMuc " +
                 "INNER JOIN QuyDoiDonVi qd ON sp.maSanPham = qd.maSanPham " +
                 "INNER JOIN DonViTinh dvt ON qd.maDonVi = dvt.maDonVi " +
                 "ORDER BY sp.maSanPham ASC, qd.tyLeQuyDoi ASC";
@@ -437,16 +487,22 @@ public class SanPhamDAO {
              PreparedStatement ps = conn.prepareStatement(sqlSP);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                java.math.BigDecimal giaBan = rs.getBigDecimal("giaBan");
+                String maVach = rs.getString("maVach");
+                if (maVach != null && maVach.trim().isEmpty()) {
+                    maVach = null;
+                }
                 list.add(new Object[]{
                         rs.getString("maSanPham"),
                         rs.getString("tenSanPham"),
-                        rs.getString("moTa"),
-                        rs.getString("maVach"),
-                        rs.getString("maQuyDoi"),
-                        (long) rs.getDouble("giaBan"),
                         rs.getString("tenDonVi"),
-                        rs.getInt("tyLe"),
-                        rs.getInt("tonKhoCoSo")
+                        giaBan != null ? giaBan : java.math.BigDecimal.ZERO,
+                        rs.getString("maQuyDoi"),
+                        rs.getInt("tonCoSo"),
+                        Math.max(1, rs.getInt("tyLeQuyDoi")),
+                        maVach,
+                        rs.getBoolean("laDonViCoSo"),
+                        rs.getString("loaiHang")
                 });
             }
         }

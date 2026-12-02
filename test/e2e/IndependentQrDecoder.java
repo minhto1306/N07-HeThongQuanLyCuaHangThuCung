@@ -16,6 +16,8 @@ public final class IndependentQrDecoder {
     private IndependentQrDecoder() {}
 
     public static final class QrDecodeException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
         public QrDecodeException(String message) {
             super(message);
         }
@@ -728,18 +730,25 @@ public final class IndependentQrDecoder {
     }
 
     /**
-     * Standalone sanity check exercising v1-v6 decoding & v7+ alignment defect detection.
+     * Standalone sanity check exercising v1-v6 decoding, GF(256) RS recovery,
+     * independent v7+ decoder verification, and VietQRDialog v7+ QR-01 status.
      */
     public static void main(String[] args) {
-        // 1. Version <= 6 VietQR payload (no addInfo -> ~98 bytes -> v6)
-        String shortPayload = gui.VietQrTestBridge.taoChuoiEMVCoVietQR("970422", "0349445392", 500, "");
-        BufferedImage shortImg = gui.VietQrTestBridge.taoAnhVietQROffline("970422", "0349445392", 500, "", 320);
+        // 1. Version <= 6 VietQR payload (<= 106 UTF-8 bytes -> QR v6 ECC-M)
+        String shortPayload = gui.VietQrTestBridge.taoChuoiEMVCoVietQR("970422", "123456", 500, "A");
+        int shortByteLen = shortPayload.getBytes(StandardCharsets.UTF_8).length;
+        if (shortByteLen > 106) {
+            throw new IllegalStateException("Expected <= 106 UTF-8 bytes for v6 VietQR, got " + shortByteLen);
+        }
+        BufferedImage shortImg = gui.VietQrTestBridge.taoAnhVietQROffline("970422", "123456", 500, "A", 320);
         DecodedQr shortDecoded = decodeDetailed(shortImg);
-        if (!shortPayload.equals(shortDecoded.payload()) || !verifyEmvCoCrc16(shortDecoded.payload())) {
+        if (shortDecoded.version() > 6
+                || !shortPayload.equals(shortDecoded.payload())
+                || !verifyEmvCoCrc16(shortDecoded.payload())) {
             throw new IllegalStateException("Short QR v" + shortDecoded.version() + " round-trip failed!");
         }
-        System.out.println("[QR-CHECK] Short v" + shortDecoded.version() + " decoded=true, CRC=true, TLV="
-                + parseEmvCoTlv(shortDecoded.payload()).keySet());
+        System.out.println("[QR-CHECK] Short v" + shortDecoded.version() + " decoded=true, bytes="
+                + shortByteLen + ", CRC=true, TLV=" + parseEmvCoTlv(shortDecoded.payload()).keySet());
 
         // 2. Verify GF(256) Reed-Solomon error correction on corrupted data modules in v6 matrix
         boolean[][] corrupted = sampleImageToMatrix(shortImg);
@@ -753,18 +762,209 @@ public final class IndependentQrDecoder {
         System.out.println("[QR-CHECK] RS error correction recovered exact payload (correctedBytes="
                 + rsRecovered.rsCorrectedBytes() + ")");
 
-        // 3. Version 7+ VietQR payload with addInfo (exposes unpatched QR-01 alignment overwrite)
+        // 3. Self-verify IndependentQrDecoder on genuine valid v7 and v8+ matrices
         String longInfo = "HD261202-01-999";
         String longPayload = gui.VietQrTestBridge.taoChuoiEMVCoVietQR("970422", "0349445392", 1250000, longInfo);
-        BufferedImage longImg = gui.VietQrTestBridge.taoAnhVietQROffline("970422", "0349445392", 1250000, longInfo, 320);
+        String v7SelfPayload = gui.VietQrTestBridge.taoChuoiEMVCoVietQR("970422", "0349445392", 500, "");
+        DecodedQr v7SelfDecoded = decodeMatrix(encodeTestByteEccMMatrix(v7SelfPayload, 7));
+        if (v7SelfDecoded.version() != 7 || !v7SelfPayload.equals(v7SelfDecoded.payload())) {
+            throw new IllegalStateException("Independent v7 self-test failed!");
+        }
+        DecodedQr v8SelfDecoded = decodeMatrix(encodeTestByteEccMMatrix(longPayload, 8));
+        if (v8SelfDecoded.version() != 8 || !longPayload.equals(v8SelfDecoded.payload())) {
+            throw new IllegalStateException("Independent v8 self-test failed!");
+        }
+        System.out.println("[QR-CHECK] Independent v7 & v8+ decoder self-check PASS (v7 bytes="
+                + v7SelfPayload.getBytes(StandardCharsets.UTF_8).length + ", v8 bytes="
+                + longPayload.getBytes(StandardCharsets.UTF_8).length + ")");
+
+        // 4. Check VietQRDialog v7+ offline image (exposes unpatched QR-01 alignment overwrite pre-M2)
+        BufferedImage longImg = gui.VietQrTestBridge.taoAnhVietQROffline("970422", "0349445392", 1250000, longInfo, 360);
         try {
             DecodedQr longDecoded = decodeDetailed(longImg);
-            System.out.println("[QR-CHECK] Long v" + longDecoded.version() + " decoded="
-                    + longDecoded.payload().equals(longPayload)
-                    + ", CRC=" + verifyEmvCoCrc16(longDecoded.payload()));
-        } catch (QrDecodeException expectedOnUnpatchedQr01) {
-            System.out.println("[QR-CHECK] Long v7+ rejected as expected on unpatched QR-01: "
-                    + expectedOnUnpatchedQr01.getMessage());
+            if (!longPayload.equals(longDecoded.payload()) || !verifyEmvCoCrc16(longDecoded.payload())) {
+                throw new IllegalStateException("Long QR v" + longDecoded.version() + " payload/CRC mismatch!");
+            }
+            System.out.println("[QR-CHECK] Long v" + longDecoded.version() + " decoded=true, CRC=true");
+        } catch (QrDecodeException ex) {
+            String msg = ex.getMessage();
+            if (msg != null && msg.contains("Alignment pattern missing or corrupted")) {
+                System.out.println("[QR-01 PRE-M2 DETECTED] VietQRDialog v7+ alignment defect reproduced: " + msg);
+            } else {
+                throw ex;
+            }
+        }
+    }
+
+    private static boolean[][] encodeTestByteEccMMatrix(String payload, int version) {
+        byte[] utf8 = payload.getBytes(StandardCharsets.UTF_8);
+        int[] spec = ECC_M_TABLE[version];
+        int totalData = spec[0];
+        int ecLen = spec[1];
+        int b1 = spec[2];
+        int d1 = spec[3];
+        int b2 = spec[4];
+        int d2 = spec[5];
+        int lenBits = (version <= 9) ? 8 : 16;
+        if (4 + lenBits + utf8.length * 8 > totalData * 8) {
+            throw new IllegalArgumentException("Payload too large for QR v" + version + " ECC-M");
+        }
+
+        byte[] data = new byte[totalData];
+        int[] bitPos = {0};
+        appendBits(data, bitPos, 0b0100, 4);
+        appendBits(data, bitPos, utf8.length, lenBits);
+        for (byte b : utf8) {
+            appendBits(data, bitPos, b & 0xFF, 8);
+        }
+        int term = Math.min(4, totalData * 8 - bitPos[0]);
+        appendBits(data, bitPos, 0, term);
+        while ((bitPos[0] & 7) != 0) {
+            bitPos[0]++;
+        }
+        int padIdx = 0;
+        while (bitPos[0] < totalData * 8) {
+            appendBits(data, bitPos, (padIdx++ & 1) == 0 ? 0xEC : 0x11, 8);
+        }
+
+        int[] gen = new int[ecLen + 1];
+        gen[0] = 1;
+        for (int i = 0; i < ecLen; i++) {
+            int root = GF_EXP[i];
+            for (int j = i + 1; j >= 1; j--) {
+                gen[j] = gen[j - 1] ^ gfMul(gen[j], root);
+            }
+            gen[0] = gfMul(gen[0], root);
+        }
+
+        int totalBlocks = b1 + b2;
+        byte[][] dataBlocks = new byte[totalBlocks][];
+        byte[][] eccBlocks = new byte[totalBlocks][ecLen];
+        int offset = 0;
+        for (int b = 0; b < totalBlocks; b++) {
+            int dataLen = (b < b1) ? d1 : d2;
+            dataBlocks[b] = Arrays.copyOfRange(data, offset, offset + dataLen);
+            offset += dataLen;
+            int[] rem = new int[ecLen];
+            for (int d = 0; d < dataLen; d++) {
+                int factor = (dataBlocks[b][d] & 0xFF) ^ rem[ecLen - 1];
+                for (int k = ecLen - 1; k >= 1; k--) {
+                    rem[k] = rem[k - 1] ^ gfMul(gen[k], factor);
+                }
+                rem[0] = gfMul(gen[0], factor);
+            }
+            for (int k = 0; k < ecLen; k++) {
+                eccBlocks[b][k] = (byte) rem[ecLen - 1 - k];
+            }
+        }
+
+        byte[] rawCodewords = new byte[totalData + totalBlocks * ecLen];
+        int idx = 0;
+        int maxDataLen = Math.max(d1, d2);
+        for (int c = 0; c < maxDataLen; c++) {
+            for (int b = 0; b < totalBlocks; b++) {
+                if (c < dataBlocks[b].length) {
+                    rawCodewords[idx++] = dataBlocks[b][c];
+                }
+            }
+        }
+        for (int c = 0; c < ecLen; c++) {
+            for (int b = 0; b < totalBlocks; b++) {
+                rawCodewords[idx++] = eccBlocks[b][c];
+            }
+        }
+
+        int n = 17 + 4 * version;
+        boolean[][] m = new boolean[n][n];
+        boolean[][] isFunc = buildFunctionMask(version, n);
+
+        // Finder patterns
+        int[][] corners = {{0, 0}, {0, n - 7}, {n - 7, 0}};
+        for (int[] corner : corners) {
+            for (int dr = 0; dr < 7; dr++) {
+                for (int dc = 0; dc < 7; dc++) {
+                    int dist = Math.max(Math.abs(dr - 3), Math.abs(dc - 3));
+                    m[corner[0] + dr][corner[1] + dc] = (dist != 2);
+                }
+            }
+        }
+        // Timing patterns
+        for (int i = 8; i < n - 8; i++) {
+            boolean bit = (i & 1) == 0;
+            m[6][i] = bit;
+            m[i][6] = bit;
+        }
+        // Dark module
+        m[n - 8][8] = true;
+        // Alignment patterns
+        for (int cr : ALIGN_POS[version]) {
+            for (int cc : ALIGN_POS[version]) {
+                if ((cr == 6 && cc == 6) || (cr == 6 && cc == n - 7) || (cr == n - 7 && cc == 6)) {
+                    continue;
+                }
+                for (int dr = -2; dr <= 2; dr++) {
+                    for (int dc = -2; dc <= 2; dc++) {
+                        m[cr + dr][cc + dc] = Math.max(Math.abs(dr), Math.abs(dc)) != 1;
+                    }
+                }
+            }
+        }
+        // Format info: ECC M (00) + mask 0 (000) -> data=0
+        int fmtWord = VALID_FORMAT_WORDS[0] ^ FORMAT_INFO_MASK;
+        for (int i = 0; i <= 5; i++) m[8][i] = ((fmtWord >>> i) & 1) != 0;
+        m[8][7] = ((fmtWord >>> 6) & 1) != 0;
+        m[8][8] = ((fmtWord >>> 7) & 1) != 0;
+        m[7][8] = ((fmtWord >>> 8) & 1) != 0;
+        for (int i = 9; i < 15; i++) m[14 - i][8] = ((fmtWord >>> i) & 1) != 0;
+        for (int i = 0; i < 8; i++) m[8][n - 1 - i] = ((fmtWord >>> i) & 1) != 0;
+        for (int i = 8; i < 15; i++) m[n - 15 + i][8] = ((fmtWord >>> i) & 1) != 0;
+
+        // Version info (v7+)
+        if (version >= 7) {
+            int rem = version;
+            for (int i = 0; i < 12; i++) {
+                rem = (rem << 1) ^ (((rem >>> 11) & 1) * 0x1F25);
+            }
+            int verWord = (version << 12) | rem;
+            for (int i = 0; i < 18; i++) {
+                boolean bit = ((verWord >>> i) & 1) != 0;
+                int a = n - 11 + i % 3;
+                int b = i / 3;
+                m[a][b] = bit;
+                m[b][a] = bit;
+            }
+        }
+
+        // Data placement with mask 0
+        int bitIdx = 0;
+        int totalBits = rawCodewords.length * 8;
+        for (int right = n - 1; right >= 1; right -= 2) {
+            if (right == 6) right = 5;
+            for (int vert = 0; vert < n; vert++) {
+                for (int j = 0; j < 2; j++) {
+                    int x = right - j;
+                    boolean upward = ((right + 1) & 2) == 0;
+                    int y = upward ? n - 1 - vert : vert;
+                    if (!isFunc[y][x]) {
+                        boolean dataBit = false;
+                        if (bitIdx < totalBits) {
+                            dataBit = ((rawCodewords[bitIdx >>> 3] >>> (7 - (bitIdx & 7))) & 1) != 0;
+                            bitIdx++;
+                        }
+                        m[y][x] = dataBit ^ maskBit(0, y, x);
+                    }
+                }
+            }
+        }
+        return m;
+    }
+
+    private static void appendBits(byte[] buf, int[] bitPos, int value, int count) {
+        for (int i = count - 1; i >= 0; i--) {
+            if (((value >>> i) & 1) != 0) {
+                buf[bitPos[0] >>> 3] |= (byte) (1 << (7 - (bitPos[0] & 7)));
+            }
+            bitPos[0]++;
         }
     }
 }

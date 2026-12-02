@@ -389,8 +389,7 @@ public class QuanLyNhanVienPanel extends JPanel {
     }
 
     public void moDialogThemNhanVien() {
-        String maTuDong = MaTuSinhHelper.sinhMaNhanVien();
-        JTextField txtMaNV = new JTextField(maTuDong);
+        JTextField txtMaNV = new JTextField("Tự động cấp khi lưu (NVxxx)");
         txtMaNV.setEditable(false);
         txtMaNV.setBackground(new Color(0xF1, 0xF5, 0xF9));
 
@@ -399,8 +398,8 @@ public class QuanLyNhanVienPanel extends JPanel {
         JTextField txtPhone = new JTextField();
         txtPhone.putClientProperty("JTextField.placeholderText", "Số điện thoại dùng để đăng nhập...");
 
-        JTextField txtEmail = new JTextField(maTuDong.toLowerCase() + "@miopet.vn");
-        txtEmail.putClientProperty("JTextField.placeholderText", "Hòm thư nhận OTP khôi phục mật khẩu...");
+        JTextField txtEmail = new JTextField();
+        txtEmail.putClientProperty("JTextField.placeholderText", "Để trống để tự tạo theo mã NV (@mio.vn)...");
 
         JPasswordField txtPass = new JPasswordField("123456");
         txtPass.putClientProperty("FlatLaf.style", "showRevealButton: true");
@@ -433,8 +432,13 @@ public class QuanLyNhanVienPanel extends JPanel {
             boolean ok = controller.themNhanVien(ten, cv, sdt, email, p, r);
             if (ok) {
                 taiDuLieuNhanVien();
+                String maMoi = danhSachNhanVien.stream()
+                        .filter(nv -> sdt.equals(nv.getSoDienThoai()))
+                        .map(NhanVien::getMaNhanVien)
+                        .findFirst()
+                        .orElse("(đã cấp tự động)");
                 JOptionPane.showMessageDialog(this,
-                        "Đã thêm mới nhân viên [" + ten + "] thành công!\nMã nhân viên: " + maTuDong + "\nĐăng nhập bằng SĐT: " + sdt,
+                        "Đã thêm mới nhân viên [" + ten + "] thành công!\nMã nhân viên: " + maMoi + "\nĐăng nhập bằng SĐT: " + sdt,
                         "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             }
         }

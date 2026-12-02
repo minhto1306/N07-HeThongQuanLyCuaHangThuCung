@@ -45,12 +45,31 @@ public class PhongLuuTruDAO {
     }
 
     public boolean updatePhong(PhongLuuTru p) throws SQLException {
+        if (p == null || p.getMaPhong() == null || p.getTrangThai() == null) {
+            return false;
+        }
+        String target = p.getTrangThai().trim();
+        String canonicalTarget;
+        String wherePrecondition;
+        if ("ĐANG CÓ KHÁCH".equalsIgnoreCase(target)) {
+            canonicalTarget = "ĐANG CÓ KHÁCH";
+            wherePrecondition = "AND trangThai IN (N'TRỐNG', N'Trống')";
+        } else if ("TRỐNG".equalsIgnoreCase(target)) {
+            canonicalTarget = "TRỐNG";
+            wherePrecondition = "AND trangThai IN (N'ĐANG DỌN DẸP', N'Đang dọn dẹp')";
+        } else if ("ĐANG DỌN DẸP".equalsIgnoreCase(target)) {
+            canonicalTarget = "ĐANG DỌN DẸP";
+            wherePrecondition = "AND trangThai IN (N'TRỐNG', N'Trống')";
+        } else {
+            return false;
+        }
+
         String sql = "UPDATE PhongLuuTru SET trangThai = ?, tenThuCung = ?, giongLoai = ?, tenChu = ?, sdtChu = ?, " +
                      "thoiGianCheckIn = ?, duKienCheckOut = ?, ghiChuChamSoc = ?, daChoAnSang = ?, daChoAnToi = ?, " +
-                     "daDiDaoVeSinh = ?, phiDichVuPhatSinh = ? WHERE maPhong = ?";
+                     "daDiDaoVeSinh = ?, phiDichVuPhatSinh = ? WHERE maPhong = ? " + wherePrecondition;
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, p.getTrangThai());
+            ps.setString(1, canonicalTarget);
             ps.setString(2, p.getTenThuCung() != null ? p.getTenThuCung() : "");
             ps.setString(3, p.getGiongLoai() != null ? p.getGiongLoai() : "");
             ps.setString(4, p.getTenChu() != null ? p.getTenChu() : "");
@@ -64,7 +83,33 @@ public class PhongLuuTruDAO {
             ps.setBoolean(10, p.isDaChoAnToi());
             ps.setBoolean(11, p.isDaDiDaoVeSinh());
             ps.setLong(12, p.getPhiDichVuPhatSinh());
-            ps.setString(13, p.getMaPhong());
+            ps.setString(13, p.getMaPhong().trim());
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /**
+     * Cập nhật nhật ký chăm sóc / thông tin thú cưng trên phòng đang có khách.
+     */
+    public boolean capNhatThongTinLuuTru(PhongLuuTru p) throws SQLException {
+        if (p == null || p.getMaPhong() == null) {
+            return false;
+        }
+        String sql = "UPDATE PhongLuuTru SET tenThuCung = ?, giongLoai = ?, tenChu = ?, sdtChu = ?, " +
+                     "ghiChuChamSoc = ?, daChoAnSang = ?, daChoAnToi = ?, daDiDaoVeSinh = ?, phiDichVuPhatSinh = ? " +
+                     "WHERE maPhong = ? AND trangThai IN (N'ĐANG CÓ KHÁCH', N'Đang có khách')";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, p.getTenThuCung() != null ? p.getTenThuCung() : "");
+            ps.setString(2, p.getGiongLoai() != null ? p.getGiongLoai() : "");
+            ps.setString(3, p.getTenChu() != null ? p.getTenChu() : "");
+            ps.setString(4, p.getSdtChu() != null ? p.getSdtChu() : "");
+            ps.setString(5, p.getGhiChuChamSoc() != null ? p.getGhiChuChamSoc() : "");
+            ps.setBoolean(6, p.isDaChoAnSang());
+            ps.setBoolean(7, p.isDaChoAnToi());
+            ps.setBoolean(8, p.isDaDiDaoVeSinh());
+            ps.setLong(9, p.getPhiDichVuPhatSinh());
+            ps.setString(10, p.getMaPhong().trim());
             return ps.executeUpdate() > 0;
         }
     }

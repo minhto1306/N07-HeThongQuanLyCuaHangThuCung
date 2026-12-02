@@ -51,8 +51,8 @@ public class LoHangDAO {
         List<LoHang> list = new ArrayList<>();
         int safeLimit = Math.max(0, Math.min(limit, 1000));
         String topClause = safeLimit > 0 ? "TOP (" + safeLimit + ") " : "";
-        String sql = "SELECT " + topClause + "l.soLo, l.maSanPham, l.maNhaCungCap, l.ngaySanXuat, l.hanSuDung, l.donGiaNhapCoSo, l.soLuongNhap, l.soLuongTon, " +
-                "s.tenSanPham, n.tenNhaCungCap " +
+        String sql = "SELECT " + topClause + "l.soLo, l.maSanPham, l.maNhaCungCap, l.ngaySanXuat, l.hanSuDung, l.ngayNhap, l.donGiaNhapCoSo, l.soLuongNhap, l.soLuongTon, " +
+                "s.tenSanPham, s.donViCoSo, n.tenNhaCungCap " +
                 "FROM LoHang l " +
                 "JOIN SanPham s ON l.maSanPham = s.maSanPham " +
                 "JOIN NhaCungCap n ON l.maNhaCungCap = n.maNhaCungCap " +
@@ -91,36 +91,23 @@ public class LoHangDAO {
     }
 
     /**
-     * Lấy lô hàng khả dụng theo quy tắc FEFO (Hạn sử dụng gần nhất, còn tồn kho)
+     * Lấy lô hàng khả dụng theo quy tắc FEFO (Còn hạn sử dụng, còn tồn kho, ưu tiên HSD gần nhất).
+     * Không bao giờ trả về lô đã hết hạn hoặc hết tồn kho.
      */
     public LoHang getLoHangFEFOBySanPham(String maSanPham) throws SQLException {
+        if (maSanPham == null || maSanPham.trim().isEmpty()) {
+            return null;
+        }
         String sql = "SELECT TOP 1 l.*, s.tenSanPham, n.tenNhaCungCap " +
                 "FROM LoHang l " +
                 "JOIN SanPham s ON l.maSanPham = s.maSanPham " +
                 "JOIN NhaCungCap n ON l.maNhaCungCap = n.maNhaCungCap " +
-                "WHERE l.maSanPham = ? AND l.soLuongTon > 0 " +
-                "ORDER BY l.hanSuDung ASC";
+                "WHERE l.maSanPham = ? AND l.soLuongTon > 0 AND l.hanSuDung >= CAST(GETDATE() AS DATE) " +
+                "ORDER BY l.hanSuDung ASC, l.soLuongTon DESC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, maSanPham);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return mapResultSetToLoHang(rs);
-                }
-            }
-        }
-
-        // Nếu hết hàng hoặc chưa có lô, thử lấy lô bất kỳ của sản phẩm
-        String sqlFallback = "SELECT TOP 1 l.*, s.tenSanPham, n.tenNhaCungCap " +
-                "FROM LoHang l " +
-                "JOIN SanPham s ON l.maSanPham = s.maSanPham " +
-                "JOIN NhaCungCap n ON l.maNhaCungCap = n.maNhaCungCap " +
-                "WHERE l.maSanPham = ? " +
-                "ORDER BY l.hanSuDung DESC";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sqlFallback)) {
-            ps.setString(1, maSanPham);
+            ps.setString(1, maSanPham.trim());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return mapResultSetToLoHang(rs);
@@ -134,18 +121,30 @@ public class LoHangDAO {
      * Thêm lô hàng mới nhập kho
      */
     public boolean insertLoHang(LoHang lh) throws SQLException {
-        String sql = "INSERT INTO LoHang (soLo, maSanPham, maNhaCungCap, ngaySanXuat, hanSuDung, donGiaNhapCoSo, soLuongNhap, soLuongTon) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        if (lh == null || lh.getSoLo() == null || lh.getSoLo().isBlank()
+                || lh.getSanPham() == null || lh.getSanPham().getMaSanPham() == null || lh.getSanPham().getMaSanPham().isBlank()
+                || lh.getNhaCungCap() == null || lh.getNhaCungCap().getMaNhaCungCap() == null || lh.getNhaCungCap().getMaNhaCungCap().isBlank()
+                || lh.getNgaySanXuat() == null || lh.getHanSuDung() == null
+                || !lh.getHanSuDung().isAfter(lh.getNgaySanXuat())
+                || lh.getDonGiaNhapCoSo() == null || lh.getDonGiaNhapCoSo().signum() < 0
+                || lh.getSoLuongNhap() <= 0 || lh.getSoLuongTon() < 0) {
+            throw new IllegalArgumentException("Thông tin lô hàng nhập kho không hợp lệ!");
+        }
+        java.time.LocalDateTime ngayNhap = lh.getNgayNhap() != null ? lh.getNgayNhap() : java.time.LocalDateTime.now();
+        lh.setNgayNhap(ngayNhap);
+        String sql = "INSERT INTO LoHang (soLo, maSanPham, maNhaCungCap, ngaySanXuat, hanSuDung, ngayNhap, donGiaNhapCoSo, soLuongNhap, soLuongTon) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, lh.getSoLo());
-            ps.setString(2, lh.getSanPham() != null ? lh.getSanPham().getMaSanPham() : null);
-            ps.setString(3, lh.getNhaCungCap() != null ? lh.getNhaCungCap().getMaNhaCungCap() : null);
-            ps.setDate(4, lh.getNgaySanXuat() != null ? Date.valueOf(lh.getNgaySanXuat()) : null);
+            ps.setString(1, lh.getSoLo().trim());
+            ps.setString(2, lh.getSanPham().getMaSanPham().trim());
+            ps.setString(3, lh.getNhaCungCap().getMaNhaCungCap().trim());
+            ps.setDate(4, Date.valueOf(lh.getNgaySanXuat()));
             ps.setDate(5, Date.valueOf(lh.getHanSuDung()));
-            ps.setBigDecimal(6, lh.getDonGiaNhapCoSo());
-            ps.setInt(7, lh.getSoLuongNhap());
-            ps.setInt(8, lh.getSoLuongTon());
+            ps.setTimestamp(6, Timestamp.valueOf(ngayNhap));
+            ps.setBigDecimal(7, lh.getDonGiaNhapCoSo());
+            ps.setInt(8, lh.getSoLuongNhap());
+            ps.setInt(9, lh.getSoLuongTon());
             return ps.executeUpdate() > 0;
         }
     }
@@ -186,11 +185,17 @@ public class LoHangDAO {
      * Trừ tồn kho của một lô hàng cụ thể
      */
     public boolean truTonKho(String soLo, int soLuongXuat) throws SQLException {
+        if (soLo == null || soLo.isBlank()) {
+            throw new IllegalArgumentException("Số lô không được để trống!");
+        }
+        if (soLuongXuat <= 0) {
+            throw new IllegalArgumentException("Số lượng xuất kho phải lớn hơn 0: " + soLuongXuat);
+        }
         String sql = "UPDATE LoHang SET soLuongTon = soLuongTon - ? WHERE soLo = ? AND soLuongTon >= ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, soLuongXuat);
-            ps.setString(2, soLo);
+            ps.setString(2, soLo.trim());
             ps.setInt(3, soLuongXuat);
             return ps.executeUpdate() > 0;
         }
@@ -200,24 +205,36 @@ public class LoHangDAO {
      * Cộng hoàn trả tồn kho cho một lô hàng cụ thể (khi đổi trả hàng nguyên tem)
      */
     public boolean congTonKho(String soLo, int soLuongCong) throws SQLException {
+        if (soLo == null || soLo.isBlank()) {
+            throw new IllegalArgumentException("Số lô không được để trống!");
+        }
+        if (soLuongCong <= 0) {
+            throw new IllegalArgumentException("Số lượng cộng tồn kho phải lớn hơn 0: " + soLuongCong);
+        }
         String sql = "UPDATE LoHang SET soLuongTon = soLuongTon + ? WHERE soLo = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, soLuongCong);
-            ps.setString(2, soLo);
+            ps.setString(2, soLo.trim());
             return ps.executeUpdate() > 0;
         }
     }
 
     /**
-     * Cập nhật số lượng tồn kho thực tế sau kiểm kê
+     * Cập nhật số lượng tồn kho thực tế sau kiểm kê (từ chối giá trị âm < 0, giữ nguyên 0 hợp lệ).
      */
     public boolean capNhatSoLuongTon(String soLo, int soLuongMoi) throws SQLException {
+        if (soLo == null || soLo.isBlank()) {
+            throw new IllegalArgumentException("Số lô không được để trống!");
+        }
+        if (soLuongMoi < 0) {
+            throw new IllegalArgumentException("Số lượng tồn kho kiểm kê không được âm (< 0): " + soLuongMoi);
+        }
         String sql = "UPDATE LoHang SET soLuongTon = ? WHERE soLo = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, Math.max(0, soLuongMoi));
-            ps.setString(2, soLo);
+            ps.setInt(1, soLuongMoi);
+            ps.setString(2, soLo.trim());
             return ps.executeUpdate() > 0;
         }
     }
@@ -327,36 +344,10 @@ public class LoHangDAO {
         }
     }
     /**
-     * Tự động phát sinh số lô tiếp theo trong năm 
+     * Tự động phát sinh số lô tiếp theo qua MaTuSinhHelper (BangCapSo).
      */
     public String phatSinhSoLoTuDong() {
-        int maxNum = 0;
-        int namHienTai = java.time.LocalDate.now().getYear();
-        String prefix = "LO_" + namHienTai + "_";
-        String sql = "SELECT soLo FROM LoHang WHERE soLo LIKE ?";
-        
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, prefix + "%");
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String soLo = rs.getString("soLo");
-                    if (soLo != null && soLo.length() > prefix.length()) {
-                        try {
-                            String sttPart = soLo.substring(prefix.length()).replaceAll("[^0-9]", "");
-                            int stt = Integer.parseInt(sttPart);
-                            if (stt > maxNum) {
-                                maxNum = stt;
-                            }
-                        } catch (Exception ignored) {}
-                    }
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("[LoHangDAO] Lỗi phát sinh số lô: " + e.getMessage());
-        }
-        // Trả về mã kế tiếp
-        return String.format("%s%03d", prefix, maxNum + 1);
+        return utils.MaTuSinhHelper.sinhSoLo();
     }
 
     private LoHang mapResultSetToLoHang(ResultSet rs) throws SQLException {
@@ -366,6 +357,12 @@ public class LoHangDAO {
         SanPham sp = new SanPham();
         sp.setMaSanPham(rs.getString("maSanPham"));
         sp.setTenSanPham(rs.getString("tenSanPham"));
+        try {
+            String dvc = rs.getString("donViCoSo");
+            if (dvc != null && !dvc.isBlank()) {
+                sp.setDonViCoSo(dvc);
+            }
+        } catch (SQLException ignored) {}
         lo.setSanPham(sp);
 
         NhaCungCap ncc = new NhaCungCap();
@@ -376,6 +373,10 @@ public class LoHangDAO {
         Date nsx = rs.getDate("ngaySanXuat");
         if (nsx != null) lo.setNgaySanXuat(nsx.toLocalDate());
         lo.setHanSuDung(rs.getDate("hanSuDung").toLocalDate());
+        try {
+            Timestamp tsNhap = rs.getTimestamp("ngayNhap");
+            lo.setNgayNhap(tsNhap != null ? tsNhap.toLocalDateTime() : null);
+        } catch (SQLException ignored) {}
         lo.setDonGiaNhapCoSo(rs.getBigDecimal("donGiaNhapCoSo"));
         lo.setSoLuongNhap(rs.getInt("soLuongNhap"));
         lo.setSoLuongTon(rs.getInt("soLuongTon"));

@@ -12,8 +12,13 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -39,6 +44,15 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
 
     private final OnNhapHangThanhCongListener listener;
 
+    private JRadioButton rdoSpMoi;
+    private JRadioButton rdoSpCoSan;
+    private JComboBox<String> cboSanPhamCoSan;
+    private final List<entity.SanPham> dsSanPhamCoSan = new ArrayList<>();
+    private String maSpMoiMacDinh;
+    private JButton btnTuSinhMV;
+    private JCheckBox chkXuatPhieuNhap;
+    private String lastErrorMessage;
+
     private JTextField txtMaSP;
     private JTextField txtTenSP;
     private JComboBox<String> cboDanhMuc;
@@ -57,10 +71,14 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
     private JLabel lblFefoBadge;
 
     public NhapSanPhamVaLoHangDialog(Frame parent, OnNhapHangThanhCongListener listener) {
+        this(parent, false, listener);
+    }
+
+    public NhapSanPhamVaLoHangDialog(Frame parent, boolean macDinhNhapLoSpCoSan, OnNhapHangThanhCongListener listener) {
         super(parent, "NHẬP SẢN PHẨM & LÔ HÀNG MỚI (FEFO)", true);
         this.listener = listener;
 
-        setSize(800, 660);
+        setSize(830, 710);
         setLocationRelativeTo(parent);
         setResizable(false);
         setLayout(new BorderLayout());
@@ -68,7 +86,10 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
 
         initUI();
         napDanhMucTuCoSoDuLieu();
-        tuSinhMaVachTheoForm();
+        if (macDinhNhapLoSpCoSan && !dsSanPhamCoSan.isEmpty() && rdoSpCoSan != null) {
+            rdoSpCoSan.setSelected(true);
+        }
+        apDungCheDoSanPham();
         capNhatDanhGiaFefo();
     }
 
@@ -76,11 +97,20 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         return txtMaVach != null ? txtMaVach.getText().trim() : "";
     }
 
+    public boolean isNhapLoSanPhamCoSan() {
+        return rdoSpCoSan != null && rdoSpCoSan.isSelected();
+    }
+
+    public void setLastErrorMessage(String msg) {
+        this.lastErrorMessage = msg;
+    }
+
     private void napDanhMucTuCoSoDuLieu() {
         bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
         java.util.List<entity.DanhMucHang> danhMuc = khoBus.layDanhSachDanhMuc();
         java.util.List<entity.NhaCungCap> nhaCungCap = khoBus.layDanhSachNhaCungCap();
         java.util.List<entity.DonViTinh> donViTinh = khoBus.layDanhSachDonViTinh();
+        java.util.List<entity.SanPham> sanPhams = khoBus.layDanhSachSanPham();
         if (!danhMuc.isEmpty()) {
             danhMucMaList.clear();
             for (entity.DanhMucHang dm : danhMuc) {
@@ -96,6 +126,20 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         if (!donViTinh.isEmpty()) {
             cboDvtCoSo.setModel(new DefaultComboBoxModel<>(donViTinh.stream()
                     .map(entity.DonViTinh::getTenDonVi).toArray(String[]::new)));
+        }
+        dsSanPhamCoSan.clear();
+        if (sanPhams != null && !sanPhams.isEmpty()) {
+            dsSanPhamCoSan.addAll(sanPhams);
+            cboSanPhamCoSan.setModel(new DefaultComboBoxModel<>(sanPhams.stream()
+                    .map(sp -> sp.getMaSanPham() + " - " + sp.getTenSanPham()).toArray(String[]::new)));
+            if (rdoSpCoSan != null) {
+                rdoSpCoSan.setEnabled(true);
+            }
+        } else {
+            cboSanPhamCoSan.setModel(new DefaultComboBoxModel<>(new String[0]));
+            if (rdoSpCoSan != null) {
+                rdoSpCoSan.setEnabled(false);
+            }
         }
     }
 
@@ -132,18 +176,30 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         add(pnlBody, BorderLayout.CENTER);
 
         // 3. Footer Buttons
-        JPanel pnlFooter = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
+        JPanel pnlFooter = new JPanel(new BorderLayout(10, 0));
         pnlFooter.setBackground(ThemeColors.SURFACE);
-        pnlFooter.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeColors.BORDER_LIGHT));
+        pnlFooter.setBorder(new CompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeColors.BORDER_LIGHT),
+                new EmptyBorder(10, 16, 10, 16)
+        ));
 
+        chkXuatPhieuNhap = new JCheckBox("Xuất Phiếu nhập lô (.txt) sau khi lưu");
+        chkXuatPhieuNhap.setOpaque(false);
+        chkXuatPhieuNhap.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        chkXuatPhieuNhap.setForeground(ThemeColors.TEXT_SECONDARY);
+
+        JPanel pnlFooterBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        pnlFooterBtns.setOpaque(false);
         JButton btnHuy = ThemeColors.createSecondaryButton("Hủy bỏ", null);
         JButton btnLuu = ThemeColors.createPrimaryButton("Lưu & Nhập kho", IconHelper.getIcon(IconHelper.CHECK, 14, Color.WHITE));
 
         btnHuy.addActionListener(e -> dispose());
         btnLuu.addActionListener(e -> xuLyLuuKho());
 
-        pnlFooter.add(btnHuy);
-        pnlFooter.add(btnLuu);
+        pnlFooterBtns.add(btnHuy);
+        pnlFooterBtns.add(btnLuu);
+        pnlFooter.add(chkXuatPhieuNhap, BorderLayout.WEST);
+        pnlFooter.add(pnlFooterBtns, BorderLayout.EAST);
         add(pnlFooter, BorderLayout.SOUTH);
     }
 
@@ -154,7 +210,7 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(5, 4, 5, 4);
+        gbc.insets = new Insets(4, 4, 4, 4);
 
         // Tiêu đề card
         gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
@@ -164,33 +220,64 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         lblSecTitle.setForeground(ThemeColors.PRIMARY_ACTIVE);
         card.add(lblSecTitle, gbc);
 
+        // Chế độ nhập: Sản phẩm mới vs Nhập thêm lô cho SP đã có
+        gbc.gridx = 0; gbc.gridy = 1; gbc.gridwidth = 2;
+        JPanel pnlMode = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        pnlMode.setOpaque(false);
+        rdoSpMoi = new JRadioButton("Sản phẩm mới", true);
+        rdoSpCoSan = new JRadioButton("Nhập thêm lô SP đã có", false);
+        rdoSpMoi.setOpaque(false);
+        rdoSpCoSan.setOpaque(false);
+        rdoSpMoi.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        rdoSpCoSan.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        ButtonGroup bgMode = new ButtonGroup();
+        bgMode.add(rdoSpMoi);
+        bgMode.add(rdoSpCoSan);
+        rdoSpMoi.addActionListener(e -> apDungCheDoSanPham());
+        rdoSpCoSan.addActionListener(e -> apDungCheDoSanPham());
+        pnlMode.add(rdoSpMoi);
+        pnlMode.add(rdoSpCoSan);
+        card.add(pnlMode, gbc);
+
         gbc.gridwidth = 1;
+        gbc.gridx = 0; gbc.gridy = 2; gbc.weightx = 0.35;
+        card.add(new JLabel("Chọn SP đã có:"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.65;
+        cboSanPhamCoSan = new JComboBox<>();
+        cboSanPhamCoSan.setPreferredSize(new Dimension(0, 30));
+        cboSanPhamCoSan.setEnabled(false);
+        cboSanPhamCoSan.addActionListener(e -> {
+            if (isNhapLoSanPhamCoSan()) {
+                napThongTinSanPhamCoSanDangChon();
+            }
+        });
+        card.add(cboSanPhamCoSan, gbc);
 
         // Mã SP & Tên SP
-        gbc.gridx = 0; gbc.gridy = 1; gbc.weightx = 0.35;
+        gbc.gridx = 0; gbc.gridy = 3; gbc.weightx = 0.35;
         card.add(new JLabel("Mã sản phẩm:"), gbc);
         gbc.gridx = 1; gbc.weightx = 0.65;
-     //  Tự động lấy mã tiếp theo từ Database
-        txtMaSP = new JTextField(utils.MaTuSinhHelper.sinhMaSanPham());
-        txtMaSP.setPreferredSize(new Dimension(0, 32));
+        maSpMoiMacDinh = utils.MaTuSinhHelper.sinhMaSanPham();
+        txtMaSP = new JTextField(maSpMoiMacDinh);
+        txtMaSP.setPreferredSize(new Dimension(0, 30));
         txtMaSP.setBorder(ThemeColors.createInputBorder());
 
         //  KHÓA CỨNG không cho người dùng tự gõ tay sửa mã (tránh trùng khóa chính)
         txtMaSP.setEditable(false);
         txtMaSP.setFocusable(false);
-        txtMaSP.setBackground(new Color(241, 245, 249)); // Màu xám nhạt báo hiệu 
+        txtMaSP.setBackground(new Color(241, 245, 249));
         card.add(txtMaSP, gbc);
 
-        gbc.gridx = 0; gbc.gridy = 2;
+        gbc.gridx = 0; gbc.gridy = 4;
         card.add(new JLabel("Tên sản phẩm:"), gbc);
         gbc.gridx = 1;
         txtTenSP = new JTextField();
-        txtTenSP.setPreferredSize(new Dimension(0, 32));
+        txtTenSP.setPreferredSize(new Dimension(0, 30));
         txtTenSP.setBorder(ThemeColors.createInputBorder());
         card.add(txtTenSP, gbc);
 
         // Danh mục
-        gbc.gridx = 0; gbc.gridy = 3;
+        gbc.gridx = 0; gbc.gridy = 5;
         card.add(new JLabel("Danh mục hàng:"), gbc);
         gbc.gridx = 1;
         cboDanhMuc = new JComboBox<>(new String[]{
@@ -199,12 +286,16 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
                 "Thuốc thú y & Dinh dưỡng",
                 "Phụ kiện & Đồ chơi thú cưng"
         });
-        cboDanhMuc.setPreferredSize(new Dimension(0, 32));
-        cboDanhMuc.addActionListener(e -> tuSinhMaVachTheoForm());
+        cboDanhMuc.setPreferredSize(new Dimension(0, 30));
+        cboDanhMuc.addActionListener(e -> {
+            if (!isNhapLoSanPhamCoSan()) {
+                tuSinhMaVachTheoForm();
+            }
+        });
         card.add(cboDanhMuc, gbc);
 
         // Khu vực kệ (K) & Mã vạch nội bộ EAN-8 (DKSSSSSC)
-        gbc.gridx = 0; gbc.gridy = 4;
+        gbc.gridx = 0; gbc.gridy = 6;
         card.add(new JLabel("Khu vực kệ (K):"), gbc);
         gbc.gridx = 1;
         cboKhuVuc = new JComboBox<>(new String[]{
@@ -214,20 +305,24 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
                 "4 - Tủ Y tế",
                 "5 - Kho dự trữ"
         });
-        cboKhuVuc.setPreferredSize(new Dimension(0, 32));
-        cboKhuVuc.addActionListener(e -> tuSinhMaVachTheoForm());
+        cboKhuVuc.setPreferredSize(new Dimension(0, 30));
+        cboKhuVuc.addActionListener(e -> {
+            if (!isNhapLoSanPhamCoSan()) {
+                tuSinhMaVachTheoForm();
+            }
+        });
         card.add(cboKhuVuc, gbc);
 
-        gbc.gridx = 0; gbc.gridy = 5;
+        gbc.gridx = 0; gbc.gridy = 7;
         card.add(new JLabel("Mã vạch (EAN-8):"), gbc);
         gbc.gridx = 1;
         JPanel pnlBarcode = new JPanel(new BorderLayout(4, 0));
         pnlBarcode.setOpaque(false);
         txtMaVach = new JTextField();
-        txtMaVach.setPreferredSize(new Dimension(0, 32));
+        txtMaVach.setPreferredSize(new Dimension(0, 30));
         txtMaVach.setBorder(ThemeColors.createInputBorder());
         txtMaVach.putClientProperty("JTextField.placeholderText", "Quét hoặc bấm Tự sinh...");
-        JButton btnTuSinhMV = ThemeColors.createSecondaryButton("Tự sinh", null);
+        btnTuSinhMV = ThemeColors.createSecondaryButton("Tự sinh", null);
         btnTuSinhMV.setMargin(new Insets(2, 8, 2, 8));
         btnTuSinhMV.addActionListener(e -> tuSinhMaVachTheoForm());
         JButton btnXemTem = ThemeColors.createSecondaryButton("Xem tem", null);
@@ -242,7 +337,7 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         card.add(pnlBarcode, gbc);
 
         // Nhà cung cấp
-        gbc.gridx = 0; gbc.gridy = 6;
+        gbc.gridx = 0; gbc.gridy = 8;
         card.add(new JLabel("Nhà cung cấp:"), gbc);
         gbc.gridx = 1;
         cboNhaCungCap = new JComboBox<>(new String[]{
@@ -251,35 +346,78 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
                 "Công ty TNHH SmartHeart VN",
                 "Xưởng Phụ kiện Thú cưng Sài Gòn"
         });
-        cboNhaCungCap.setPreferredSize(new Dimension(0, 32));
+        cboNhaCungCap.setPreferredSize(new Dimension(0, 30));
         card.add(cboNhaCungCap, gbc);
 
         // Đơn vị tính cơ sở
-        gbc.gridx = 0; gbc.gridy = 7;
+        gbc.gridx = 0; gbc.gridy = 9;
         card.add(new JLabel("ĐVT cơ sở:"), gbc);
         gbc.gridx = 1;
         cboDvtCoSo = new JComboBox<>(new String[]{"Lon", "Gói", "Cái", "Chai", "Hộp", "Bao", "Kg"});
-        cboDvtCoSo.setPreferredSize(new Dimension(0, 32));
+        cboDvtCoSo.setPreferredSize(new Dimension(0, 30));
         card.add(cboDvtCoSo, gbc);
 
         // Giá nhập & Giá bán niêm yết
-        gbc.gridx = 0; gbc.gridy = 8;
+        gbc.gridx = 0; gbc.gridy = 10;
         card.add(new JLabel("Giá nhập cơ sở:"), gbc);
         gbc.gridx = 1;
         txtGiaNhap = new JTextField("25000");
-        txtGiaNhap.setPreferredSize(new Dimension(0, 32));
+        txtGiaNhap.setPreferredSize(new Dimension(0, 30));
         txtGiaNhap.setBorder(ThemeColors.createInputBorder());
         card.add(txtGiaNhap, gbc);
 
-        gbc.gridx = 0; gbc.gridy = 9;
+        gbc.gridx = 0; gbc.gridy = 11;
         card.add(new JLabel("Giá bán lẻ cơ sở:"), gbc);
         gbc.gridx = 1;
         txtGiaBan = new JTextField("38000");
-        txtGiaBan.setPreferredSize(new Dimension(0, 32));
+        txtGiaBan.setPreferredSize(new Dimension(0, 30));
         txtGiaBan.setBorder(ThemeColors.createInputBorder());
         card.add(txtGiaBan, gbc);
 
         return card;
+    }
+
+    private void apDungCheDoSanPham() {
+        boolean coSan = isNhapLoSanPhamCoSan();
+        cboSanPhamCoSan.setEnabled(coSan);
+        txtTenSP.setEditable(!coSan);
+        cboDanhMuc.setEnabled(!coSan);
+        cboKhuVuc.setEnabled(!coSan);
+        txtMaVach.setEditable(!coSan);
+        if (btnTuSinhMV != null) btnTuSinhMV.setEnabled(!coSan);
+        cboDvtCoSo.setEnabled(!coSan);
+        txtGiaBan.setEditable(!coSan);
+
+        if (coSan) {
+            napThongTinSanPhamCoSanDangChon();
+        } else {
+            txtMaSP.setText(maSpMoiMacDinh);
+            txtTenSP.setText("");
+            txtTenSP.setBackground(Color.WHITE);
+            txtGiaBan.setBackground(Color.WHITE);
+            txtMaVach.setBackground(Color.WHITE);
+            tuSinhMaVachTheoForm();
+        }
+    }
+
+    private void napThongTinSanPhamCoSanDangChon() {
+        int idx = cboSanPhamCoSan.getSelectedIndex();
+        if (idx < 0 || idx >= dsSanPhamCoSan.size()) return;
+        entity.SanPham sp = dsSanPhamCoSan.get(idx);
+        txtMaSP.setText(sp.getMaSanPham());
+        txtTenSP.setText(sp.getTenSanPham());
+        txtTenSP.setBackground(new Color(241, 245, 249));
+        txtMaVach.setText(sp.getMaVach());
+        txtMaVach.setBackground(new Color(241, 245, 249));
+        if (sp.getDanhMucHang() != null && sp.getDanhMucHang().getTenDanhMuc() != null) {
+            cboDanhMuc.setSelectedItem(sp.getDanhMucHang().getTenDanhMuc());
+        }
+        if (sp.getDonViCoSo() != null && !sp.getDonViCoSo().isBlank()) {
+            cboDvtCoSo.setSelectedItem(sp.getDonViCoSo());
+        }
+        long giaBan = sp.getGiaBanCoSo() != null ? sp.getGiaBanCoSo().longValue() : 0L;
+        txtGiaBan.setText(String.valueOf(giaBan));
+        txtGiaBan.setBackground(new Color(241, 245, 249));
     }
 
     private JPanel taoCardLoHang() {
@@ -402,8 +540,12 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
 
             long days = ChronoUnit.DAYS.between(now, hsd);
 
-            if (days <= 0) {
+            if (days < 0) {
                 lblFefoBadge.setText("ĐÃ HẾT HẠN SỬ DỤNG");
+                lblFefoBadge.setBackground(ThemeColors.DANGER_BG);
+                lblFefoBadge.setForeground(ThemeColors.DANGER_TEXT);
+            } else if (days == 0) {
+                lblFefoBadge.setText("CẬN DATE NGUY CẤP (Hết hạn hôm nay) - CẦN THANH LÝ");
                 lblFefoBadge.setBackground(ThemeColors.DANGER_BG);
                 lblFefoBadge.setForeground(ThemeColors.DANGER_TEXT);
             } else if (days <= 30) {
@@ -451,43 +593,97 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
             String nsx = txtNgaySX.getText().trim();
             String hsd = txtHanSD.getText().trim();
 
-            //  Kiểm tra logic HSD phải sau NSX
+            if (danhMuc == null || ncc == null || dvt == null) {
+                JOptionPane.showMessageDialog(this, "Vui lòng chọn đầy đủ Danh mục, Nhà cung cấp và Đơn vị tính cơ sở!", "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            // Kiểm tra logic HSD phải sau NSX
             LocalDate dNgaySX = LocalDate.parse(nsx, dtf);
             LocalDate dHanSD = LocalDate.parse(hsd, dtf);
             if (!dHanSD.isAfter(dNgaySX)) {
-                JOptionPane.showMessageDialog(this, 
-                        "Lỗi logic thời gian:\nHạn sử dụng (" + hsd + ") phải diễn ra SAU Ngày sản xuất (" + nsx + ")!", 
+                JOptionPane.showMessageDialog(this,
+                        "Lỗi logic thời gian:\nHạn sử dụng (" + hsd + ") phải diễn ra SAU Ngày sản xuất (" + nsx + ")!",
                         "Lỗi ngày tháng", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
-            // 2. Kiểm tra giá bán không được thấp hơn giá nhập
-            if (giaBan < giaNhap) {
-                JOptionPane.showMessageDialog(this, 
-                        "Giá bán lẻ cơ sở không được nhỏ hơn giá nhập cơ sở!", 
-                        "Lỗi nghiệp vụ giá", JOptionPane.WARNING_MESSAGE);
-                txtGiaBan.requestFocus();
+            // Chặn nhập kho lô đã hết hạn sử dụng
+            LocalDate today = LocalDate.now();
+            if (dHanSD.isBefore(today)) {
+                JOptionPane.showMessageDialog(this,
+                        "Không thể nhập kho lô hàng đã hết hạn sử dụng (" + hsd + ")!",
+                        "Lô hàng hết hạn", JOptionPane.ERROR_MESSAGE);
                 return;
             }
 
+            long daysToExpire = ChronoUnit.DAYS.between(today, dHanSD);
+            if (daysToExpire <= 30) {
+                int confirm = JOptionPane.showConfirmDialog(this,
+                        "Cảnh báo cận date: Lô hàng chỉ còn " + daysToExpire + " ngày sử dụng (HSD: " + hsd + ").\n"
+                                + "Bạn có chắc chắn muốn nhập kho lô cận date này không?",
+                        "Xác nhận nhập lô cận date", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                if (confirm != JOptionPane.YES_OPTION) {
+                    return;
+                }
+            }
+
+            // Kiểm tra giá bán không được thấp hơn giá nhập (áp dụng cho sản phẩm mới hoặc cảnh báo)
+            if (giaBan < giaNhap) {
+                JOptionPane.showMessageDialog(this,
+                        "Giá bán lẻ cơ sở không được nhỏ hơn giá nhập cơ sở!",
+                        "Lỗi nghiệp vụ giá", JOptionPane.WARNING_MESSAGE);
+                if (!isNhapLoSanPhamCoSan()) {
+                    txtGiaBan.requestFocus();
+                } else {
+                    txtGiaNhap.requestFocus();
+                }
+                return;
+            }
+
+            // Kiểm tra trùng mã vạch trước khi lưu (chỉ khi tạo sản phẩm mới)
+            String maVach = getMaVach();
+            if (!isNhapLoSanPhamCoSan() && !maVach.isEmpty()) {
+                String existingSpId = new bus.KhoLoHangBus().findMaSanPhamByMaVach(maVach);
+                if (existingSpId != null && !existingSpId.equalsIgnoreCase(maSP)) {
+                    JOptionPane.showMessageDialog(this,
+                            "Mã vạch [" + maVach + "] đã được gán cho sản phẩm [" + existingSpId + "]!\n"
+                                    + "Vui lòng bấm 'Tự sinh' hoặc nhập mã vạch khác.",
+                            "Trùng mã vạch", JOptionPane.ERROR_MESSAGE);
+                    txtMaVach.requestFocus();
+                    return;
+                }
+            }
+
             String fefo = lblFefoBadge.getText();
+            lastErrorMessage = null;
 
             boolean daLuu = listener != null
                     && listener.onNhapHang(maSP, ten, danhMuc, dvt, soLo, ncc, nsx, hsd,
                             giaNhap, giaBan, sl, fefo);
             if (!daLuu) {
-                JOptionPane.showMessageDialog(this,
-                        "Không thể lưu sản phẩm/lô hàng vào CSDL. Không có thông báo thành công giả.\n"
-                        + "Vui lòng kiểm tra kết nối và dữ liệu danh mục rồi thử lại.",
-                        "Nhập kho thất bại", JOptionPane.ERROR_MESSAGE);
+                String errMsg = (lastErrorMessage != null && !lastErrorMessage.isBlank())
+                        ? lastErrorMessage
+                        : "Không thể lưu sản phẩm/lô hàng vào CSDL. Vui lòng kiểm tra kết nối và dữ liệu rồi thử lại.";
+                JOptionPane.showMessageDialog(this, errMsg, "Nhập kho thất bại", JOptionPane.ERROR_MESSAGE);
                 return;
             }
 
+            String extraReceiptInfo = "";
+            if (chkXuatPhieuNhap != null && chkXuatPhieuNhap.isSelected()) {
+                try {
+                    File receipt = xuatPhieuNhapLoTxt(maSP, ten, dvt, soLo, ncc, nsx, hsd, giaNhap, sl, fefo);
+                    extraReceiptInfo = "\n• Phiếu nhập lô: " + receipt.getAbsolutePath();
+                } catch (Exception exReceipt) {
+                    extraReceiptInfo = "\n• Cảnh báo xuất phiếu: " + exReceipt.getMessage();
+                }
+            }
+
             JOptionPane.showMessageDialog(this,
-                    "Nhập kho sản phẩm & lô hàng thành công!\n" +
+                    (isNhapLoSanPhamCoSan() ? "Nhập thêm lô hàng vào sản phẩm đã có thành công!\n" : "Nhập kho sản phẩm & lô hàng mới thành công!\n") +
                             "• Sản phẩm: " + ten + " [" + maSP + "]\n" +
                             "• Lô: " + soLo + " (" + sl + " " + dvt + ")\n" +
-                            "• Trạng thái FEFO: " + fefo,
+                            "• Trạng thái FEFO: " + fefo + extraReceiptInfo,
                     "Nhập hàng thành công", JOptionPane.INFORMATION_MESSAGE);
 
             dispose();
@@ -498,6 +694,35 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Lỗi định dạng ngày tháng (dd/MM/yyyy)!", "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private File xuatPhieuNhapLoTxt(String maSP, String tenSP, String dvt, String soLo, String ncc,
+                                      String nsx, String hsd, long giaNhap, int sl, String fefo) throws Exception {
+        File dir = new File("export");
+        if (!dir.exists()) dir.mkdirs();
+        String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        File outFile = new File(dir, "PhieuNhapLo_" + soLo.replaceAll("[^A-Za-z0-9_-]", "_") + "_" + ts + ".txt");
+        String nguoiLap = utils.UserSession.getFullName() != null ? utils.UserSession.getFullName() : "N/A";
+        try (PrintWriter pw = new PrintWriter(new OutputStreamWriter(new FileOutputStream(outFile), StandardCharsets.UTF_8))) {
+            pw.println("======================================================================");
+            pw.println("                     PHIẾU NHẬP LÔ HÀNG VÀO KHO                       ");
+            pw.println("                   CỬA HÀNG THÚ CƯNG MIO PET SHOP                     ");
+            pw.println("======================================================================");
+            pw.println("Số lô hàng     : " + soLo);
+            pw.println("Ngày giờ nhập  : " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")));
+            pw.println("Nhân viên lập  : " + nguoiLap);
+            pw.println("Nhà cung cấp   : " + ncc);
+            pw.println("----------------------------------------------------------------------");
+            pw.println("Mã sản phẩm    : " + maSP);
+            pw.println("Tên sản phẩm   : " + tenSP);
+            pw.println("Ngày sản xuất  : " + nsx + "    |    Hạn sử dụng: " + hsd);
+            pw.println("Trạng thái FEFO: " + fefo);
+            pw.println("Số lượng nhập  : " + sl + " " + dvt);
+            pw.println("Đơn giá nhập   : " + df.format(giaNhap));
+            pw.println("Thành tiền nhập: " + df.format(giaNhap * sl));
+            pw.println("======================================================================");
+        }
+        return outFile;
     }
 
     // Bật Popup bảng lịch chọn ngày tháng trực quan chống gõ sai

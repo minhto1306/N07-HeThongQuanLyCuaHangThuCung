@@ -14,6 +14,8 @@ import java.security.SecureRandom;
  * Đăng nhập bằng Số điện thoại nhân viên + Mật khẩu băm SHA-256.
  */
 public class DangNhapBus {
+    public static final int MAX_FAILED_ATTEMPTS = 5;
+    public static final int LOCKOUT_MINUTES = 15;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final TaiKhoanDAO taiKhoanDAO;
@@ -94,13 +96,39 @@ public class DangNhapBus {
                 return new KetQuaDangNhap(false, "Tài khoản của nhân viên này đang bị khóa hoặc ngừng hoạt động!", null);
             }
 
-            // 2. Xác thực mật khẩu bằng constant-time verify (hỗ trợ cả PBKDF2 và SHA-256 cũ)
-            boolean hopLe = PasswordHasher.verifyPassword(matKhau.trim(), tk.getMatKhau());
-            if (!hopLe) {
-                return new KetQuaDangNhap(false, "Mật khẩu không chính xác! Vui lòng thử lại hoặc sử dụng 'Quên mật khẩu'.", null);
+            // 2. Kiểm tra khóa tạm do nhập sai mật khẩu quá giới hạn (theo SYSDATETIME của SQL Server)
+            long giayConLai = taiKhoanDAO.laySoGiayKhoaConLai(tk.getMaTaiKhoan());
+            if (giayConLai > 0) {
+                long phut = giayConLai / 60;
+                long giay = giayConLai % 60;
+                String thoiGianCho = (phut > 0 ? phut + " phút " : "") + giay + " giây";
+                return new KetQuaDangNhap(false,
+                        "Tài khoản đang bị tạm khóa do nhập sai mật khẩu quá " + MAX_FAILED_ATTEMPTS +
+                        " lần! Vui lòng thử lại sau " + thoiGianCho + ".", null);
             }
 
-            // 3. Nếu mật khẩu khớp và còn là hash cũ (SHA-256), tự động nâng cấp sang PBKDF2 (khi CSDL cho phép)
+            // 3. Xác thực mật khẩu bằng constant-time verify (hỗ trợ cả PBKDF2 và SHA-256 cũ)
+            boolean hopLe = PasswordHasher.verifyPassword(matKhau.trim(), tk.getMatKhau());
+            if (!hopLe) {
+                TaiKhoan updatedTk = taiKhoanDAO.ghiNhanDangNhapSai(tk.getMaTaiKhoan(), MAX_FAILED_ATTEMPTS, LOCKOUT_MINUTES);
+                int soLanSai = updatedTk != null ? updatedTk.getSoLanDangNhapSai() : (tk.getSoLanDangNhapSai() + 1);
+                if (updatedTk != null && updatedTk.getThoiGianKhoaTam() != null && soLanSai >= MAX_FAILED_ATTEMPTS) {
+                    return new KetQuaDangNhap(false,
+                            "Bạn đã nhập sai mật khẩu " + MAX_FAILED_ATTEMPTS + " lần liên tiếp! Tài khoản bị tạm khóa " +
+                            LOCKOUT_MINUTES + " phút.", null);
+                }
+                int conLai = Math.max(0, MAX_FAILED_ATTEMPTS - soLanSai);
+                return new KetQuaDangNhap(false,
+                        "Mật khẩu không chính xác! (Sai " + soLanSai + "/" + MAX_FAILED_ATTEMPTS +
+                        " lần; còn " + conLai + " lần trước khi bị khóa tạm " + LOCKOUT_MINUTES + " phút).", null);
+            }
+
+            // 4. Đăng nhập hợp lệ -> xóa bộ đếm sai & mở khóa tạm nếu đã hết hạn
+            taiKhoanDAO.resetDangNhapSai(tk.getMaTaiKhoan());
+            tk.setSoLanDangNhapSai(0);
+            tk.setThoiGianKhoaTam(null);
+
+            // 5. Nếu mật khẩu khớp và còn là hash cũ (SHA-256), tự động nâng cấp sang PBKDF2 (khi CSDL cho phép)
             if (PasswordHasher.needsUpgrade(tk.getMatKhau())) {
                 try {
                     String newPbkdf2 = PasswordHasher.hashPBKDF2(matKhau.trim());

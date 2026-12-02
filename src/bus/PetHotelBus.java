@@ -45,6 +45,19 @@ public class PetHotelBus {
     }
 
     /**
+     * Cập nhật nhật ký chăm sóc / phụ phí cho phòng đang có khách.
+     */
+    public boolean capNhatThongTinLuuTru(PhongLuuTru phong) {
+        if (phong == null) return false;
+        try {
+            return phongLuuTruDAO.capNhatThongTinLuuTru(phong);
+        } catch (SQLException e) {
+            System.err.println("[PetHotelBus] Lỗi capNhatThongTinLuuTru: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Lưu lịch sử lưu trú vào CSDL khi khách làm thủ tục Check-out.
      */
     public boolean luuLichSuLuuTru(PhongLuuTru p, long soNgay, long tongTien) {

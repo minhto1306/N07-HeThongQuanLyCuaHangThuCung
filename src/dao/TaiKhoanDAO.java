@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -102,10 +103,72 @@ public class TaiKhoanDAO {
     }
 
     /**
+     * Lấy số giây khóa tạm còn lại theo đồng hồ CSDL (SYSDATETIME).
+     */
+    public long laySoGiayKhoaConLai(String maTaiKhoan) throws SQLException {
+        String sql = "SELECT CASE WHEN thoiGianKhoaTam IS NOT NULL AND thoiGianKhoaTam > SYSDATETIME() " +
+                     "THEN CASE WHEN DATEDIFF(SECOND, SYSDATETIME(), thoiGianKhoaTam) <= 0 THEN 1 " +
+                     "ELSE DATEDIFF(SECOND, SYSDATETIME(), thoiGianKhoaTam) END ELSE 0 END AS giayConLai " +
+                     "FROM TaiKhoan WHERE maTaiKhoan = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maTaiKhoan);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Math.max(0L, rs.getLong("giayConLai"));
+                }
+            }
+        }
+        return 0L;
+    }
+
+    /**
+     * Ghi nhận đăng nhập sai nguyên tử (UPDLOCK, ROWLOCK) và khóa tạm khi đạt ngưỡng.
+     */
+    public TaiKhoan ghiNhanDangNhapSai(String maTaiKhoan, int maxAttempts, int lockMinutes) throws SQLException {
+        String sql = "UPDATE TaiKhoan WITH (UPDLOCK, ROWLOCK) " +
+                     "SET soLanDangNhapSai = CASE " +
+                     "        WHEN thoiGianKhoaTam IS NOT NULL AND thoiGianKhoaTam > SYSDATETIME() THEN soLanDangNhapSai " +
+                     "        WHEN thoiGianKhoaTam IS NOT NULL AND thoiGianKhoaTam <= SYSDATETIME() THEN 1 " +
+                     "        ELSE soLanDangNhapSai + 1 END, " +
+                     "    thoiGianKhoaTam = CASE " +
+                     "        WHEN thoiGianKhoaTam IS NOT NULL AND thoiGianKhoaTam > SYSDATETIME() THEN thoiGianKhoaTam " +
+                     "        WHEN (CASE WHEN thoiGianKhoaTam IS NOT NULL AND thoiGianKhoaTam <= SYSDATETIME() THEN 1 ELSE soLanDangNhapSai + 1 END) >= ? " +
+                     "            THEN DATEADD(MINUTE, ?, SYSDATETIME()) " +
+                     "        ELSE NULL END " +
+                     "OUTPUT INSERTED.* " +
+                     "WHERE maTaiKhoan = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, maxAttempts);
+            ps.setInt(2, lockMinutes);
+            ps.setString(3, maTaiKhoan);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapResultSetToTaiKhoan(rs);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Đặt lại bộ đếm đăng nhập sai và thời gian khóa tạm về mặc định.
+     */
+    public boolean resetDangNhapSai(String maTaiKhoan) throws SQLException {
+        String sql = "UPDATE TaiKhoan SET soLanDangNhapSai = 0, thoiGianKhoaTam = NULL WHERE maTaiKhoan = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maTaiKhoan);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /**
      * Đổi mật khẩu tài khoản theo mã tài khoản (maTaiKhoan).
      */
     public boolean doiMatKhau(String maTaiKhoan, String matKhauMoiHash) throws SQLException {
-        String sql = "UPDATE TaiKhoan SET matKhau = ? WHERE maTaiKhoan = ?";
+        String sql = "UPDATE TaiKhoan SET matKhau = ?, soLanDangNhapSai = 0, thoiGianKhoaTam = NULL WHERE maTaiKhoan = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, matKhauMoiHash);
@@ -118,7 +181,7 @@ public class TaiKhoanDAO {
      * Đổi mật khẩu tài khoản theo Số điện thoại (dùng cho Quên mật khẩu).
      */
     public boolean doiMatKhauTheoSoDienThoai(String soDienThoai, String matKhauMoiHash) throws SQLException {
-        String sql = "UPDATE TaiKhoan SET matKhau = ? WHERE soDienThoai = ?";
+        String sql = "UPDATE TaiKhoan SET matKhau = ?, soLanDangNhapSai = 0, thoiGianKhoaTam = NULL WHERE soDienThoai = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, matKhauMoiHash);
@@ -131,7 +194,9 @@ public class TaiKhoanDAO {
      * Cập nhật trạng thái hoạt động (Khóa / Mở khóa).
      */
     public boolean toggleTrangThai(String maTaiKhoan, boolean trangThaiMoi) throws SQLException {
-        String sql = "UPDATE TaiKhoan SET trangThaiHoatDong = ? WHERE maTaiKhoan = ? OR soDienThoai = ?";
+        String sql = trangThaiMoi
+                ? "UPDATE TaiKhoan SET trangThaiHoatDong = ?, soLanDangNhapSai = 0, thoiGianKhoaTam = NULL WHERE maTaiKhoan = ? OR soDienThoai = ?"
+                : "UPDATE TaiKhoan SET trangThaiHoatDong = ? WHERE maTaiKhoan = ? OR soDienThoai = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setBoolean(1, trangThaiMoi);
@@ -203,7 +268,7 @@ public class TaiKhoanDAO {
     }
 
     private TaiKhoan mapResultSetToTaiKhoan(ResultSet rs) throws SQLException {
-        return new TaiKhoan(
+        TaiKhoan tk = new TaiKhoan(
                 rs.getString("maTaiKhoan"),
                 rs.getString("soDienThoai"),
                 rs.getString("email"),
@@ -211,5 +276,9 @@ public class TaiKhoanDAO {
                 rs.getString("vaiTro"),
                 rs.getBoolean("trangThaiHoatDong")
         );
+        tk.setSoLanDangNhapSai(rs.getInt("soLanDangNhapSai"));
+        Timestamp lockTs = rs.getTimestamp("thoiGianKhoaTam");
+        tk.setThoiGianKhoaTam(lockTs != null ? lockTs.toLocalDateTime() : null);
+        return tk;
     }
 }

@@ -1,8 +1,10 @@
 package bus;
 
+import dao.DichVuDAO;
 import dao.LichHenDAO;
 import dao.ThuCungDAO;
 import entity.*;
+import utils.TrangThaiCuocHen;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -10,7 +12,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Controller điều phối quản lý Thú cưng, Hồ sơ Microchip, Kiểm tra thể trạng & Lịch hẹn dịch vụ.
@@ -20,10 +24,15 @@ public class ThuCungBus {
 
     private final ThuCungDAO thuCungDAO;
     private final LichHenDAO lichHenDAO;
+    private volatile String lastError = "";
 
     public ThuCungBus() {
         this.thuCungDAO = new ThuCungDAO();
         this.lichHenDAO = new LichHenDAO();
+    }
+
+    public String getLastError() {
+        return lastError;
     }
 
     // Nạp toàn bộ hồ sơ thú cưng từ CSDL lên, nếu lỗi thì trả về danh sách rỗng để UI không bị NullPointerException
@@ -50,6 +59,18 @@ public class ThuCungBus {
         } catch (SQLException e) {
             System.err.println("[ThuCungBus] Lỗi tìm kiếm HoSoThuCung: " + e.getMessage());
             return Collections.emptyList();
+        }
+    }
+
+    public HoSoThuCung layHoSoTheoMaThuCung(String maThuCung) {
+        if (maThuCung == null || maThuCung.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return thuCungDAO.getHoSoThuCungByMaThuCung(maThuCung.trim());
+        } catch (SQLException e) {
+            System.err.println("[ThuCungBus] Lỗi lấy HoSoThuCung theo mã thú cưng: " + e.getMessage());
+            return null;
         }
     }
 
@@ -147,32 +168,105 @@ public class ThuCungBus {
         }
     }
 
-    // Đặt lịch hẹn mới: kiểm tra số điện thoại của chủ, nếu số đã có trong hệ thống thì liên kết ngay để tích điểm
-    public boolean datLichHenMoi(LichHen lh) {
+    public LichHen layLichHenTheoMa(String maLichHen) {
+        if (maLichHen == null || maLichHen.trim().isEmpty()) {
+            return null;
+        }
         try {
-            dao.KhachHangDAO khDao = new dao.KhachHangDAO();
-            KhachHang kh = lh.getKhachHang();
-            if (kh != null) {
-                // Ưu tiên tìm khách hàng theo số điện thoại trước
-                KhachHang bySdt = khDao.findBySoDienThoai(kh.getSoDienThoai());
-                if (bySdt != null) {
-                    lh.setKhachHang(bySdt);
-                    kh = bySdt;
-                } else if (khDao.findByMaKhachHang(kh.getMaKhachHang()) == null) {
-                    // Nếu là khách mới thì lưu thông tin liên hệ vào danh mục khách hàng
-                    khDao.insert(kh);
+            return lichHenDAO.getById(maLichHen.trim());
+        } catch (SQLException e) {
+            System.err.println("[ThuCungBus] Lỗi lấy LichHen theo mã: " + e.getMessage());
+            return null;
+        }
+    }
+
+    public boolean laLichHenDaThanhToan(String maLichHen) {
+        LichHen lh = layLichHenTheoMa(maLichHen);
+        return lh != null && lh.getMaHoaDon() != null && !lh.getMaHoaDon().trim().isEmpty();
+    }
+
+    private int resolveThoiLuongDichVu(DichVu dv) {
+        if (dv != null && dv.getThoiLuongPhut() > 0) {
+            return Math.max(15, dv.getThoiLuongPhut());
+        }
+        if (dv != null && dv.getMaDichVu() != null && !dv.getMaDichVu().trim().isEmpty()) {
+            try {
+                DichVu dbDv = new DichVuDAO().getDichVuById(dv.getMaDichVu().trim());
+                if (dbDv != null && dbDv.getThoiLuongPhut() > 0) {
+                    dv.setThoiLuongPhut(dbDv.getThoiLuongPhut());
+                    return Math.max(15, dbDv.getThoiLuongPhut());
+                }
+            } catch (SQLException ignored) {}
+        }
+        return 45;
+    }
+
+    // Đặt lịch hẹn mới: kiểm tra giờ hoạt động (08:00-20:00), trùng lịch thú cưng/KTV, và liên kết khách hàng
+    public boolean datLichHenMoi(LichHen lh) {
+        lastError = "";
+        if (lh == null || lh.getNgayHen() == null || lh.getKhachHang() == null) {
+            lastError = "Thông tin lịch hẹn, ngày giờ hẹn hoặc khách hàng không hợp lệ!";
+            return false;
+        }
+        LocalDateTime ngayHen = lh.getNgayHen();
+        List<ChiTietLichHen> dsChiTiet = lh.getDsChiTiet();
+
+        try {
+            // 1. Kiểm tra giờ mở cửa (08:00 - 20:00) & trùng KTV trước khi tạo khách/thú cưng mới
+            if (dsChiTiet == null || dsChiTiet.isEmpty()) {
+                if (!LichHenDAO.namTrongKhungGioLamViec(ngayHen, 45)) {
+                    lastError = "Giờ hẹn phải nằm trong khung giờ phục vụ 08:00 - 20:00!";
+                    return false;
+                }
+            } else {
+                Set<String> ktvSet = new HashSet<>();
+                for (ChiTietLichHen ct : dsChiTiet) {
+                    if (ct == null || ct.getDichVu() == null) {
+                        lastError = "Chi tiết lịch hẹn thiếu thông tin dịch vụ!";
+                        return false;
+                    }
+                    int dur = resolveThoiLuongDichVu(ct.getDichVu());
+                    if (!LichHenDAO.namTrongKhungGioLamViec(ngayHen, dur)) {
+                        lastError = "Khung giờ hẹn (bao gồm thời lượng " + dur + " phút) vượt ngoài giờ đóng cửa 20:00 hoặc trước 08:00!";
+                        return false;
+                    }
+                    if (ct.getKtvChiDinh() != null && ct.getKtvChiDinh().getMaNhanVien() != null
+                            && !ct.getKtvChiDinh().getMaNhanVien().trim().isEmpty()) {
+                        String maKtv = ct.getKtvChiDinh().getMaNhanVien().trim();
+                        if (!ktvSet.add(maKtv)) {
+                            lastError = "Kỹ thuật viên [" + maKtv + "] không thể phục vụ 2 dịch vụ cùng thời điểm!";
+                            return false;
+                        }
+                        if (lichHenDAO.kiemTraTrungLich(maKtv, ngayHen, dur)) {
+                            lastError = "Kỹ thuật viên [" + maKtv + "] đã có lịch hẹn trùng khung giờ này!";
+                            return false;
+                        }
+                    }
                 }
             }
-            if (lh.getDsChiTiet() != null) {
+
+            dao.KhachHangDAO khDao = new dao.KhachHangDAO();
+            KhachHang kh = lh.getKhachHang();
+            // Ưu tiên tìm khách hàng theo số điện thoại trước
+            KhachHang bySdt = kh.getSoDienThoai() != null ? khDao.findBySoDienThoai(kh.getSoDienThoai()) : null;
+            if (bySdt != null) {
+                lh.setKhachHang(bySdt);
+                kh = bySdt;
+            } else if (kh.getMaKhachHang() == null || khDao.findByMaKhachHang(kh.getMaKhachHang()) == null) {
+                // Nếu là khách mới thì lưu thông tin liên hệ vào danh mục khách hàng
+                khDao.insert(kh);
+            }
+
+            if (dsChiTiet != null) {
                 // Kiểm tra từng bé cưng trong phiếu hẹn, đảm bảo bé nào cũng có thông tin định danh
                 List<ThuCung> thuCungCuaKhach = kh != null
                         ? thuCungDAO.getThuCungByKhachHang(kh.getMaKhachHang())
                         : Collections.emptyList();
-                for (ChiTietLichHen ct : lh.getDsChiTiet()) {
+                for (ChiTietLichHen ct : dsChiTiet) {
                     ThuCung tc = ct.getThuCung();
                     if (tc == null) continue;
                     ThuCung daCo = thuCungCuaKhach.stream()
-                            .filter(x -> x.getTenThuCung() != null
+                            .filter(x -> x.getTenThuCung() != null && tc.getTenThuCung() != null
                                     && x.getTenThuCung().trim().equalsIgnoreCase(tc.getTenThuCung().trim()))
                             .findFirst().orElse(null);
                     if (daCo != null) {
@@ -180,23 +274,70 @@ public class ThuCungBus {
                         ct.setThuCung(daCo);
                     } else if (thuCungDAO.getThuCungById(tc.getMaThuCung()) == null) {
                         String maKH = kh != null ? kh.getMaKhachHang() : "KH001";
-                        if (!thuCungDAO.insertThuCung(tc, maKH, null)) return false;
+                        if (!thuCungDAO.insertThuCung(tc, maKH, null)) {
+                            lastError = "Không thể lưu hồ sơ thú cưng mới trước khi đặt lịch!";
+                            return false;
+                        }
                         thuCungCuaKhach.add(tc);
+                    }
+
+                    int dur = resolveThoiLuongDichVu(ct.getDichVu());
+                    if (lichHenDAO.kiemTraTrungLichThuCung(ct.getThuCung().getMaThuCung(), ngayHen, dur)) {
+                        lastError = "Thú cưng [" + ct.getThuCung().getTenThuCung() + "] đã có lịch hẹn trùng khung giờ này!";
+                        return false;
                     }
                 }
             }
             return lichHenDAO.insertLichHen(lh);
         } catch (SQLException e) {
+            lastError = e.getMessage();
             System.err.println("[ThuCungBus] Lỗi đặt lịch hẹn CSDL: " + e.getMessage());
             return false;
         }
     }
 
-    // Cập nhật tiến độ lịch hẹn (Chờ xác nhận -> Đang thực hiện -> Hoàn thành) để bên quầy POS tiện theo dõi thanh toán
+    // Cập nhật tiến độ lịch hẹn (Chờ tiếp nhận -> Đang phục vụ -> Đã hoàn thành; hoặc Hủy khi chưa xuất hóa đơn)
     public boolean capNhatTrangThaiLichHen(String maLichHen, String trangThaiMoi) {
+        lastError = "";
+        if (maLichHen == null || maLichHen.trim().isEmpty()) {
+            lastError = "Mã lịch hẹn không hợp lệ!";
+            return false;
+        }
+        TrangThaiCuocHen target = LichHenDAO.chuanHoaTrangThai(trangThaiMoi);
+        if (target == null) {
+            lastError = "Trạng thái đích không hợp lệ: " + trangThaiMoi;
+            return false;
+        }
+        if (target == TrangThaiCuocHen.CHO_TIEP_NHAN) {
+            lastError = "Không thể chuyển ngược lịch hẹn về trạng thái Chờ tiếp nhận!";
+            return false;
+        }
         try {
-            return lichHenDAO.capNhatTrangThai(maLichHen, trangThaiMoi);
+            LichHen current = lichHenDAO.getById(maLichHen.trim());
+            if (current == null) {
+                lastError = "Không tìm thấy lịch hẹn [" + maLichHen + "] trong CSDL!";
+                return false;
+            }
+            TrangThaiCuocHen curSt = LichHenDAO.chuanHoaTrangThai(current.getTrangThaiLichHen());
+            if (curSt == TrangThaiCuocHen.HOAN_THANH || curSt == TrangThaiCuocHen.HUY) {
+                lastError = "Lịch hẹn [" + maLichHen + "] đã ở trạng thái kết thúc (" + current.getTrangThaiLichHen() + "), không thể thay đổi!";
+                return false;
+            }
+            if (target == TrangThaiCuocHen.HOAN_THANH && curSt != TrangThaiCuocHen.DANG_THUC_HIEN) {
+                lastError = "Lịch hẹn [" + maLichHen + "] phải chuyển sang 'Đang phục vụ' trước khi 'Hoàn thành'!";
+                return false;
+            }
+            if (target == TrangThaiCuocHen.HUY && current.getMaHoaDon() != null && !current.getMaHoaDon().trim().isEmpty()) {
+                lastError = "Lịch hẹn [" + maLichHen + "] đã gắn hóa đơn [" + current.getMaHoaDon() + "], không thể hủy!";
+                return false;
+            }
+            boolean ok = lichHenDAO.capNhatTrangThai(maLichHen, trangThaiMoi);
+            if (!ok) {
+                lastError = "Trạng thái lịch hẹn [" + maLichHen + "] vừa thay đổi bởi phiên làm việc khác, vui lòng tải lại!";
+            }
+            return ok;
         } catch (Exception e) {
+            lastError = e.getMessage();
             System.err.println("[ThuCungBus] Lỗi cập nhật trạng thái lịch hẹn CSDL: " + e.getMessage());
             return false;
         }
@@ -204,9 +345,15 @@ public class ThuCungBus {
 
     // Chỉ định kỹ thuật viên chăm sóc cho dịch vụ của bé, để lát tính đúng 10% hoa hồng trên hóa đơn
     public boolean phanCongKtv(String maLichHen, String maThuCung, String maDichVu, String maKtv) {
+        lastError = "";
         try {
-            return lichHenDAO.capNhatKtvChiDinh(maLichHen, maThuCung, maDichVu, maKtv);
+            boolean ok = lichHenDAO.capNhatKtvChiDinh(maLichHen, maThuCung, maDichVu, maKtv);
+            if (!ok) {
+                lastError = "Không thể phân công KTV cho chi tiết lịch hẹn này!";
+            }
+            return ok;
         } catch (Exception e) {
+            lastError = e.getMessage();
             System.err.println("[ThuCungBus] Lỗi phân công KTV CSDL: " + e.getMessage());
             return false;
         }

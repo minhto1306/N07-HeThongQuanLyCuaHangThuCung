@@ -270,24 +270,35 @@ public class DatLichHenDialog extends JDialog {
         // 1. Dịch vụ Spa & Grooming thuần túy
         pnlContent.add(new JLabel("Gói Dịch vụ Chăm sóc:"));
         pnlContent.add(Box.createVerticalStrut(3));
-        cboDichVu = new JComboBox<>(new String[]{
-                "DV001 - Cắt Tia Lông Tạo Kiểu Thẩm Mỹ (300,000 đ - 90p)",
-                "DV002 - Cắt Mài Móng & Vệ Sinh Tai (100,000 đ - 30p)",
-                "DV003 - Vắt Tuyến Hôi & Cạo Bàn Chân (90,000 đ - 30p)",
-                "DV004 - Tắm Sấy Khử Mùi & Dưỡng Lông (150,000 đ - 45p)",
-                "DV005 - Tắm Thảo Dược & Trị Ve Rận (220,000 đ - 60p)",
-                "DV006 - Ngâm Bồn Sục Ozone Thư Giãn (250,000 đ - 60p)",
-                "DV007 - Nhuộm Lông Nghệ Thuật (Tai & Đuôi) (180,000 đ - 60p)",
-                "DV008 - Lưu Chuồng Pet Hotel (VIP) (200,000 đ - 1440p)"
-        });
+        cboDichVu = new JComboBox<>();
+        try {
+            List<DichVu> dsDv = new dao.DichVuDAO().getAllDichVu();
+            if (dsDv != null) {
+                for (DichVu dv : dsDv) {
+                    long gia = dv.getGiaDichVu() != null ? dv.getGiaDichVu().longValue() : 0L;
+                    int phut = dv.getThoiLuongPhut() > 0 ? dv.getThoiLuongPhut() : 45;
+                    cboDichVu.addItem(dv.getMaDichVu() + " - " + dv.getTenDichVu() + " (" + String.format("%,d", gia) + " đ - " + phut + "p)");
+                }
+            }
+        } catch (Exception ignored) {}
+        if (cboDichVu.getItemCount() == 0) {
+            cboDichVu.addItem("DV001 - Tắm sấy vệ sinh toàn diện (150,000 đ - 45p)");
+            cboDichVu.addItem("DV002 - Cắt tỉa tạo kiểu lông nghệ thuật (250,000 đ - 60p)");
+            cboDichVu.addItem("DV003 - Nhuộm lông thẩm mỹ 4 chân/tai (350,000 đ - 90p)");
+            cboDichVu.addItem("DV004 - Combo Spa VIP (Tắm dưỡng + Cắt tỉa + Đắp mặt nạ) (400,000 đ - 100p)");
+            cboDichVu.addItem("DV005 - Khám sức khỏe tổng quát thú cưng (120,000 đ - 30p)");
+            cboDichVu.addItem("DV006 - Tiêm ngừa Vaccine 7 bệnh phòng dại (280,000 đ - 20p)");
+            cboDichVu.addItem("DV008 - Spa Thư Giãn Hương Thảo Mộc (180,000 đ - 50p)");
+        }
         cboDichVu.setPreferredSize(new Dimension(360, 30));
         cboDichVu.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
         cboDichVu.addActionListener(e -> {
-            if (cboDichVu.getSelectedItem() != null && cboDichVu.getSelectedItem().toString().contains("Khách sạn")) {
+            String sel = cboDichVu.getSelectedItem() != null ? cboDichVu.getSelectedItem().toString() : "";
+            if (sel.contains("Khách sạn") || sel.contains("Pet Hotel")) {
                 JOptionPane.showMessageDialog(this,
-                        "Chức năng Khách sạn thú cưng đang được hoàn thiện trong giai đoạn tiếp theo!",
+                        "Dịch vụ lưu trú Pet Hotel vui lòng thực hiện Check-in tại tab 'Pet Hotel'!",
                         "Thông báo", JOptionPane.INFORMATION_MESSAGE);
-                cboDichVu.setSelectedIndex(0);
+                if (cboDichVu.getItemCount() > 0) cboDichVu.setSelectedIndex(0);
             }
             capNhatSlotAvailability();
         });
@@ -297,11 +308,20 @@ public class DatLichHenDialog extends JDialog {
         pnlContent.add(Box.createVerticalStrut(8));
         pnlContent.add(new JLabel("Kỹ thuật viên chăm sóc (NVCS):"));
         pnlContent.add(Box.createVerticalStrut(3));
-        cboKtv = new JComboBox<>(new String[]{
-                "NV004 - Võ Thị Hồng Ngọc (Chuyên Spa & Tắm)",
-                "NV005 - Trần Thị Thu Hà (Chuyên Cắt tỉa & Grooming)",
-                "Chờ phân công ca trực sau"
-        });
+        cboKtv = new JComboBox<>();
+        try {
+            List<NhanVien> dsKtv = new bus.NhanVienBus().layDanhSachKtvHoatDong();
+            if (dsKtv != null) {
+                for (NhanVien nv : dsKtv) {
+                    cboKtv.addItem(nv.getMaNhanVien() + " - " + nv.getHoTen() + " (" + nv.getChucVu() + ")");
+                }
+            }
+        } catch (Exception ignored) {}
+        if (cboKtv.getItemCount() == 0) {
+            cboKtv.addItem("NV008 - Lâm Gia Bảo (Kỹ thuật viên Spa)");
+            cboKtv.addItem("NV009 - Phạm Thị Minh Thư (Kỹ thuật viên Grooming)");
+        }
+        cboKtv.addItem("Chờ phân công ca trực sau");
         cboKtv.setPreferredSize(new Dimension(360, 30));
         cboKtv.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
         cboKtv.addActionListener(e -> capNhatSlotAvailability());
@@ -473,19 +493,31 @@ public class DatLichHenDialog extends JDialog {
         String ktvSelected = (String) cboKtv.getSelectedItem();
         String maKtv = "";
         if (ktvSelected != null && ktvSelected.startsWith("NV")) {
-            maKtv = ktvSelected.substring(0, 5);
+            int dashIdx = ktvSelected.indexOf(" - ");
+            maKtv = dashIdx > 0 ? ktvSelected.substring(0, dashIdx).trim() : ktvSelected.substring(0, Math.min(5, ktvSelected.length()));
         }
 
         List<LichHen> allHen = controller.layDanhSachLichHen();
         List<String> bookedSlots = new ArrayList<>();
-        int currentDuration = layThoiLuongDichVuHienTai();
+        List<String> outOfHoursSlots = new ArrayList<>();
+        int currentDuration = Math.max(15, layThoiLuongDichVuHienTai());
+
+        for (String slot : slotButtons.keySet()) {
+            try {
+                LocalTime slotStart = LocalTime.parse(slot);
+                if (!dao.LichHenDAO.namTrongKhungGioLamViec(LocalDateTime.of(selectedDate, slotStart), currentDuration)) {
+                    outOfHoursSlots.add(slot);
+                }
+            } catch (Exception ignored) {}
+        }
 
         if (allHen != null && !maKtv.isEmpty()) {
             for (LichHen lh : allHen) {
+                utils.TrangThaiCuocHen st = dao.LichHenDAO.chuanHoaTrangThai(lh.getTrangThaiLichHen());
                 if (lh.getNgayHen() != null &&
                         lh.getNgayHen().toLocalDate().equals(selectedDate) &&
-                        !lh.getTrangThaiLichHen().equalsIgnoreCase("Hủy") &&
-                        !lh.getTrangThaiLichHen().equalsIgnoreCase("Đã hủy")) {
+                        st != utils.TrangThaiCuocHen.HUY &&
+                        st != utils.TrangThaiCuocHen.HOAN_THANH) {
 
                     boolean matchKtv = (lh.getNhanVienTiepNhan() != null && lh.getNhanVienTiepNhan().getMaNhanVien().equals(maKtv));
                     if (!matchKtv && lh.getDsChiTiet() != null) {
@@ -502,7 +534,7 @@ public class DatLichHenDialog extends JDialog {
                         int lhDuration = 45;
                         if (lh.getDsChiTiet() != null && !lh.getDsChiTiet().isEmpty() && lh.getDsChiTiet().get(0).getDichVu() != null) {
                             int d = lh.getDsChiTiet().get(0).getDichVu().getThoiLuongPhut();
-                            if (d > 0) lhDuration = d;
+                            if (d > 0) lhDuration = Math.max(15, d);
                         }
                         LocalTime lhEnd = lhStart.plusMinutes(lhDuration);
 
@@ -526,26 +558,45 @@ public class DatLichHenDialog extends JDialog {
             String slot = entry.getKey();
             JButton btn = entry.getValue();
 
-            if (bookedSlots.contains(slot)) {
+            if (outOfHoursSlots.contains(slot)) {
+                btn.setEnabled(false);
+                btn.setText(slot + " (Quá 20h)");
+                btn.setBackground(new Color(0xF1, 0xF5, 0xF9));
+                btn.setForeground(ThemeColors.TEXT_MUTED);
+                btn.setBorder(new LineBorder(ThemeColors.BORDER_LIGHT, 1, true));
+                btn.setToolTipText("Dịch vụ kết thúc sau 20:00 đóng cửa");
+            } else if (bookedSlots.contains(slot)) {
                 btn.setEnabled(false);
                 btn.setText(slot + " (Kín)");
                 btn.setBackground(new Color(0xF1, 0xF5, 0xF9));
                 btn.setForeground(ThemeColors.TEXT_MUTED);
                 btn.setBorder(new LineBorder(ThemeColors.BORDER_LIGHT, 1, true));
                 btn.setToolTipText("Kỹ thuật viên đã kín lịch khung giờ này");
-                if (slot.equals(selectedTimeSlot)) {
-                    // switch to an available slot
-                    for (String otherSlot : morningSlots) {
-                        if (!bookedSlots.contains(otherSlot)) {
-                            selectedTimeSlot = otherSlot;
-                            break;
-                        }
-                    }
-                }
             } else {
                 btn.setEnabled(true);
                 btn.setText(slot);
                 btn.setToolTipText("Khung giờ còn trống");
+            }
+        }
+
+        JButton selectedBtn = slotButtons.get(selectedTimeSlot);
+        if (selectedBtn == null || !selectedBtn.isEnabled()) {
+            for (String s : morningSlots) {
+                JButton b = slotButtons.get(s);
+                if (b != null && b.isEnabled()) {
+                    selectedTimeSlot = s;
+                    selectedBtn = b;
+                    break;
+                }
+            }
+            if (selectedBtn == null || !selectedBtn.isEnabled()) {
+                for (String s : afternoonSlots) {
+                    JButton b = slotButtons.get(s);
+                    if (b != null && b.isEnabled()) {
+                        selectedTimeSlot = s;
+                        break;
+                    }
+                }
             }
         }
         capNhatTimeSlotStyle();
@@ -621,10 +672,11 @@ public class DatLichHenDialog extends JDialog {
         NhanVien ktv = null;
         String tenKtv = "Chưa phân công";
         if (ktvSelected != null && ktvSelected.startsWith("NV")) {
-            String maKtv = ktvSelected.substring(0, 5);
+            int ktvDash = ktvSelected.indexOf(" - ");
+            String maKtv = ktvDash > 0 ? ktvSelected.substring(0, ktvDash).trim() : ktvSelected.substring(0, Math.min(5, ktvSelected.length()));
             tenKtv = "Kỹ thuật viên";
-            if (ktvSelected.contains("-") && ktvSelected.contains("(")) {
-                tenKtv = ktvSelected.substring(ktvSelected.indexOf("-") + 1, ktvSelected.indexOf("(")).trim();
+            if (ktvSelected.contains("-") && ktvSelected.lastIndexOf("(") > ktvSelected.indexOf("-")) {
+                tenKtv = ktvSelected.substring(ktvSelected.indexOf("-") + 1, ktvSelected.lastIndexOf("(")).trim();
             } else if (ktvSelected.contains("-")) {
                 tenKtv = ktvSelected.substring(ktvSelected.indexOf("-") + 1).trim();
             }
@@ -635,21 +687,25 @@ public class DatLichHenDialog extends JDialog {
         ThuCung tc = new ThuCung(utils.MaTuSinhHelper.sinhMaThuCung(), tenTc, (String) cboGiongLoai.getSelectedItem(), null, gioiTinh);
 
         String dvStr = (String) cboDichVu.getSelectedItem();
-        String maDv = dvStr.substring(0, 5);
-        String tenDv = dvStr.substring(8, dvStr.indexOf("(")).trim();
+        int dashIdx = dvStr.indexOf(" - ");
+        String maDv = dashIdx > 0 ? dvStr.substring(0, dashIdx).trim() : dvStr.substring(0, Math.min(5, dvStr.length()));
+        int lastParen = dvStr.lastIndexOf("(");
+        int nameStart = dashIdx > 0 ? dashIdx + 3 : Math.min(8, dvStr.length());
+        String tenDv = (lastParen > nameStart) ? dvStr.substring(nameStart, lastParen).trim() : dvStr.substring(nameStart).trim();
         int thoiLuong = layThoiLuongDichVuHienTai();
         BigDecimal giaDv = new BigDecimal("150000");
         try {
             entity.DichVu dvDb = new dao.DichVuDAO().getDichVuById(maDv);
             if (dvDb != null && dvDb.getGiaDichVu() != null) {
                 giaDv = dvDb.getGiaDichVu();
-            } else if (dvStr.contains("(") && dvStr.contains("đ")) {
-                String pricePart = dvStr.substring(dvStr.indexOf("(") + 1, dvStr.indexOf("đ")).replaceAll("[^0-9]", "").trim();
+                if (dvDb.getThoiLuongPhut() > 0) thoiLuong = dvDb.getThoiLuongPhut();
+            } else if (lastParen >= 0 && dvStr.lastIndexOf("đ") > lastParen) {
+                String pricePart = dvStr.substring(lastParen + 1, dvStr.lastIndexOf("đ")).replaceAll("[^0-9]", "").trim();
                 if (!pricePart.isEmpty()) giaDv = new BigDecimal(pricePart);
             }
         } catch (Exception e) {
-            if (dvStr.contains("(") && dvStr.contains("đ")) {
-                String pricePart = dvStr.substring(dvStr.indexOf("(") + 1, dvStr.indexOf("đ")).replaceAll("[^0-9]", "").trim();
+            if (lastParen >= 0 && dvStr.lastIndexOf("đ") > lastParen) {
+                String pricePart = dvStr.substring(lastParen + 1, dvStr.lastIndexOf("đ")).replaceAll("[^0-9]", "").trim();
                 if (!pricePart.isEmpty()) giaDv = new BigDecimal(pricePart);
             }
         }
@@ -706,11 +762,17 @@ public class DatLichHenDialog extends JDialog {
                 } catch (Exception ignored) {
                     emailChu = "";
                 }
-                String html = utils.EmailThongBaoHelper.taoEmailXacNhanLichHen(
-                        hoTen, sdt, maLH, tenDv, tenTc, tenKtv,
-                        henDateTime.format(DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy")), sbNote.toString());
-                utils.EmailThongBaoHelper.moHopThoaiGuiEmail(SwingUtilities.getWindowAncestor(this),
-                        emailChu, "[Mio Spa] Xác Nhận Lịch Hẹn Chăm Sóc Bé " + tenTc, html);
+                if (emailChu.trim().isEmpty() || !emailChu.contains("@")) {
+                    JOptionPane.showMessageDialog(this,
+                            "Khách hàng [" + hoTen + "] chưa có địa chỉ Email hợp lệ. Vui lòng cập nhật Email ở mục Khách hàng trước khi gửi!",
+                            "Chưa có Email", JOptionPane.WARNING_MESSAGE);
+                } else {
+                    String html = utils.EmailThongBaoHelper.taoEmailXacNhanLichHen(
+                            hoTen, sdt, maLH, tenDv, tenTc, tenKtv,
+                            henDateTime.format(DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy")), sbNote.toString());
+                    utils.EmailThongBaoHelper.moHopThoaiGuiEmail(SwingUtilities.getWindowAncestor(this),
+                            emailChu, "[Mio Spa] Xác Nhận Lịch Hẹn Chăm Sóc Bé " + tenTc, html);
+                }
             }
 
             if (onSuccessCallback != null) {
@@ -718,7 +780,10 @@ public class DatLichHenDialog extends JDialog {
             }
             dispose();
         } else {
-            JOptionPane.showMessageDialog(this, "Có lỗi xảy ra khi lưu lịch hẹn!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            String err = controller.getLastError();
+            String msg = (err != null && !err.isBlank()) ? err : "Có lỗi xảy ra khi lưu lịch hẹn!";
+            JOptionPane.showMessageDialog(this, msg, "Không thể đặt lịch hẹn", JOptionPane.ERROR_MESSAGE);
+            capNhatSlotAvailability();
         }
     }
 

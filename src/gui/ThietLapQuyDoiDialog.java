@@ -284,7 +284,11 @@ public class ThietLapQuyDoiDialog extends JDialog {
     private void capNhatBangTheoSanPham() {
         modelQuyDoi.setRowCount(0);
         String sel = (String) cboSanPham.getSelectedItem();
-        if (sel == null) return;
+        if (sel == null || !sel.contains(" - ")) {
+            lblDvtGoc.setText("---");
+            lblGiaGoc.setText("0 đ");
+            return;
+        }
         String maSP = sel.substring(0, sel.indexOf(" - ")).trim();
 
         QuyDoiItem coSo = null;
@@ -298,6 +302,9 @@ public class ThietLapQuyDoiDialog extends JDialog {
         if (coSo != null) {
             lblDvtGoc.setText(coSo.donVi + " (Tỷ lệ: 1)");
             lblGiaGoc.setText(df.format(coSo.giaBan));
+        } else {
+            lblDvtGoc.setText("Chưa có ĐVT cơ sở");
+            lblGiaGoc.setText("0 đ");
         }
 
         for (QuyDoiItem item : dsQuyDoi) {
@@ -323,7 +330,10 @@ public class ThietLapQuyDoiDialog extends JDialog {
     private void tinhToanGiaTuDong() {
         if (cboSanPham == null || txtGiaBanMoi == null || spnTyLe == null) return;
         String sel = (String) cboSanPham.getSelectedItem();
-        if (sel == null) return;
+        if (sel == null || !sel.contains(" - ")) {
+            txtGiaBanMoi.setText("");
+            return;
+        }
         String maSP = sel.substring(0, sel.indexOf(" - ")).trim();
 
         QuyDoiItem coSo = null;
@@ -339,11 +349,19 @@ public class ThietLapQuyDoiDialog extends JDialog {
             // Công thức: (Giá gốc * Tỷ lệ) * 0.95 (giảm 5%)
             long giaTinhToan = Math.round((double) coSo.giaBan * tyLe * 0.95);
             txtGiaBanMoi.setText(String.valueOf(giaTinhToan));
+        } else {
+            txtGiaBanMoi.setText("");
         }
     }
     
 
     private void xuLyThemQuyDoi() {
+        String sel = (String) cboSanPham.getSelectedItem();
+        if (sel == null || !sel.contains(" - ")) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một sản phẩm hợp lệ!", "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         String tenDvt = txtDonViMoi.getText().trim();
         if (tenDvt.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Vui lòng nhập tên quy cách quy đổi (ví dụ: Khay 12 lon, Thùng 24 lon)!", "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
@@ -353,23 +371,64 @@ public class ThietLapQuyDoiDialog extends JDialog {
 
         try {
             int tyLe = (int) spnTyLe.getValue();
-            long giaBan = Long.parseLong(txtGiaBanMoi.getText().replace(",", "").replace(".", "").trim());
+            if (tyLe <= 0) {
+                JOptionPane.showMessageDialog(this, "Tỷ lệ quy đổi phải lớn hơn 0!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            String rawGia = txtGiaBanMoi.getText().replace(",", "").replace(".", "").trim();
+            if (rawGia.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Sản phẩm chưa có giá bán cơ sở để tính giá quy cách!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            long giaBan = Long.parseLong(rawGia);
+            if (giaBan < 0) {
+                JOptionPane.showMessageDialog(this, "Giá bán quy cách không được âm!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
 
-            String sel = (String) cboSanPham.getSelectedItem();
             String maSP = sel.substring(0, sel.indexOf(" - ")).trim();
             String tenSP = sel.substring(sel.indexOf(" - ") + 3).trim();
 
+            for (QuyDoiItem existing : dsQuyDoi) {
+                if (existing.maSP.equalsIgnoreCase(maSP) && existing.donVi != null
+                        && existing.donVi.trim().equalsIgnoreCase(tenDvt)) {
+                    JOptionPane.showMessageDialog(this,
+                            "Sản phẩm [" + maSP + "] đã có đơn vị tính [" + existing.donVi + "]!",
+                            "Trùng đơn vị quy đổi", JOptionPane.WARNING_MESSAGE);
+                    txtDonViMoi.requestFocus();
+                    return;
+                }
+            }
+
             try {
                 bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
-                String maDvt = utils.MaTuSinhHelper.sinhMaDonViTinh();
-                entity.DonViTinh dvt = new entity.DonViTinh(maDvt, tenDvt);
-                khoBus.themDonViTinh(dvt);
+                entity.DonViTinh dvt = null;
+                for (entity.DonViTinh existingDvt : khoBus.layDanhSachDonViTinh()) {
+                    if (existingDvt.getTenDonVi() != null && existingDvt.getTenDonVi().trim().equalsIgnoreCase(tenDvt)) {
+                        dvt = existingDvt;
+                        break;
+                    }
+                }
+                if (dvt == null) {
+                    String maDvt = utils.MaTuSinhHelper.sinhMaDonViTinh();
+                    dvt = new entity.DonViTinh(maDvt, tenDvt);
+                    if (!khoBus.themDonViTinh(dvt)) {
+                        JOptionPane.showMessageDialog(this, "Không thể tạo đơn vị tính mới trong CSDL!", "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                }
                 entity.SanPham sp = new entity.SanPham(maSP, null, tenSP, "");
                 entity.QuyDoiDonVi qd = new entity.QuyDoiDonVi(
                         utils.MaTuSinhHelper.sinhMaQuyDoi(),
                         sp, dvt, tyLe, false, java.math.BigDecimal.valueOf(giaBan)
                 );
-                khoBus.themQuyDoi(qd);
+                if (!khoBus.themQuyDoi(qd)) {
+                    JOptionPane.showMessageDialog(this, "Không thể lưu quy cách mới vào CSDL!", "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+            } catch (IllegalArgumentException | SecurityException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Không hợp lệ", JOptionPane.WARNING_MESSAGE);
+                return;
             } catch (Exception ex) {
                 System.err.println("[ThietLapQuyDoiDialog] Lỗi lưu quy đổi CSDL: " + ex.getMessage());
                 JOptionPane.showMessageDialog(this, "Không thể lưu quy cách mới vào CSDL: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
@@ -393,7 +452,7 @@ public class ThietLapQuyDoiDialog extends JDialog {
 
             txtDonViMoi.setText("");
         } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Giá bán quy cách phải là số nguyên dương hợp lệ!", "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Giá bán quy cách phải là số nguyên không âm hợp lệ!", "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

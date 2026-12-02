@@ -298,7 +298,7 @@ public class QuanLyLichHenPanel extends JPanel {
                 }
 
                 String base = st.replaceAll("\\s*\\(.*\\)$", "").trim();
-                utils.TrangThaiCuocHen tt = utils.TrangThaiCuocHen.fromString(base);
+                utils.TrangThaiCuocHen tt = dao.LichHenDAO.chuanHoaTrangThai(base);
                 boolean isOverdue = st.toLowerCase().contains("quá giờ");
 
                 if (tt == utils.TrangThaiCuocHen.HOAN_THANH) {
@@ -461,7 +461,7 @@ public class QuanLyLichHenPanel extends JPanel {
 
     private boolean isCaQuaGio(LichHen lh) {
         if (lh == null || lh.getNgayHen() == null) return false;
-        utils.TrangThaiCuocHen st = utils.TrangThaiCuocHen.fromString(lh.getTrangThaiLichHen());
+        utils.TrangThaiCuocHen st = dao.LichHenDAO.chuanHoaTrangThai(lh.getTrangThaiLichHen());
         int thoiLuong = 60;
         if (lh.getDsChiTiet() != null && !lh.getDsChiTiet().isEmpty()) {
             ChiTietLichHen ct = lh.getDsChiTiet().get(0);
@@ -477,7 +477,7 @@ public class QuanLyLichHenPanel extends JPanel {
         java.util.Map<String, Integer> ktvActiveCount = new java.util.LinkedHashMap<>();
 
         for (LichHen lh : currentList) {
-            utils.TrangThaiCuocHen st = utils.TrangThaiCuocHen.fromString(lh.getTrangThaiLichHen());
+            utils.TrangThaiCuocHen st = dao.LichHenDAO.chuanHoaTrangThai(lh.getTrangThaiLichHen());
             boolean quaGio = isCaQuaGio(lh);
             if (st == utils.TrangThaiCuocHen.DANG_THUC_HIEN) {
                 dangLam++;
@@ -541,7 +541,7 @@ public class QuanLyLichHenPanel extends JPanel {
     }
 
     private int xepHangUuTienTrangThai(LichHen lh) {
-        utils.TrangThaiCuocHen st = utils.TrangThaiCuocHen.fromString(lh.getTrangThaiLichHen());
+        utils.TrangThaiCuocHen st = dao.LichHenDAO.chuanHoaTrangThai(lh.getTrangThaiLichHen());
         if (st == utils.TrangThaiCuocHen.DANG_THUC_HIEN) return 1;
         if (st == utils.TrangThaiCuocHen.CHO_TIEP_NHAN) return 2;
         if (st == utils.TrangThaiCuocHen.HOAN_THANH) return 3;
@@ -580,8 +580,8 @@ public class QuanLyLichHenPanel extends JPanel {
             } else if ("Quá giờ".equalsIgnoreCase(currentStatusFilter) || currentStatusFilter.contains("Quá giờ")) {
                 matchSt = quaGio;
             } else {
-                utils.TrangThaiCuocHen filterEnum = utils.TrangThaiCuocHen.fromString(currentStatusFilter);
-                utils.TrangThaiCuocHen rawEnum = utils.TrangThaiCuocHen.fromString(rawSt);
+                utils.TrangThaiCuocHen filterEnum = dao.LichHenDAO.chuanHoaTrangThai(currentStatusFilter);
+                utils.TrangThaiCuocHen rawEnum = dao.LichHenDAO.chuanHoaTrangThai(rawSt);
                 matchSt = (filterEnum != null && filterEnum == rawEnum);
             }
 
@@ -622,6 +622,9 @@ public class QuanLyLichHenPanel extends JPanel {
                 String tienDoGhiChu = quaGio
                         ? ("[Quá giờ] Đã vượt định mức " + thoiLuongPhut + "p • " + ghiChuGoc)
                         : ("Định mức " + thoiLuongPhut + "p" + (ghiChuGoc.isEmpty() ? "" : " • " + ghiChuGoc));
+                if (lh.getMaHoaDon() != null && !lh.getMaHoaDon().trim().isEmpty()) {
+                    tienDoGhiChu += " | Đã xuất HĐ: " + lh.getMaHoaDon().trim();
+                }
 
                 filteredRows.add(new Object[]{
                         lh.getMaLichHen(),
@@ -673,6 +676,13 @@ public class QuanLyLichHenPanel extends JPanel {
             taiDuLieuLichHen();
             TongQuanPanel.lamMoiDuLieuDashboardAll();
             JOptionPane.showMessageDialog(this, "Đã cập nhật trạng thái lịch hẹn [" + maLH + "] sang [" + trangThaiMoi + "]!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            taiDuLieuLichHen();
+            String err = controller.getLastError();
+            String msg = (err != null && !err.isBlank())
+                    ? err
+                    : ("Không thể cập nhật lịch hẹn [" + maLH + "] sang trạng thái [" + trangThaiMoi + "]!");
+            JOptionPane.showMessageDialog(this, msg, "Không thể cập nhật trạng thái", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -684,14 +694,36 @@ public class QuanLyLichHenPanel extends JPanel {
         }
 
         String maLH = (String) modelLichHen.getValueAt(row, 0);
+        LichHen lhLive = controller.layLichHenTheoMa(maLH);
+        if (lhLive == null) {
+            taiDuLieuLichHen();
+            JOptionPane.showMessageDialog(this, "Không tìm thấy lịch hẹn [" + maLH + "] trong CSDL!", "Lỗi dữ liệu", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        utils.TrangThaiCuocHen stLive = dao.LichHenDAO.chuanHoaTrangThai(lhLive.getTrangThaiLichHen());
+        if (stLive == utils.TrangThaiCuocHen.HUY) {
+            taiDuLieuLichHen();
+            JOptionPane.showMessageDialog(this,
+                    "Lịch hẹn [" + maLH + "] đã hủy, không thể chuyển sang thanh toán POS!",
+                    "Không hợp lệ", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (lhLive.getMaHoaDon() != null && !lhLive.getMaHoaDon().trim().isEmpty()) {
+            taiDuLieuLichHen();
+            JOptionPane.showMessageDialog(this,
+                    "Lịch hẹn [" + maLH + "] đã được lập hóa đơn [" + lhLive.getMaHoaDon().trim() + "], không thể chuyển sang POS lần nữa!",
+                    "Đã thanh toán", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         String khTen = (String) modelLichHen.getValueAt(row, 2);
         String sdt = (String) modelLichHen.getValueAt(row, 3);
         String thuCung = (String) modelLichHen.getValueAt(row, 4);
         String dvTen = (String) modelLichHen.getValueAt(row, 5);
         String ktv = (String) modelLichHen.getValueAt(row, 6);
-        String trangThai = (String) modelLichHen.getValueAt(row, 7);
 
-        if (!trangThai.toLowerCase().contains("hoàn thành") && !trangThai.toLowerCase().contains("xong")) {
+        if (stLive != utils.TrangThaiCuocHen.HOAN_THANH) {
             int opt = JOptionPane.showConfirmDialog(this,
                     "Lịch hẹn này chưa ở trạng thái 'Hoàn thành'. Bạn có chắc muốn chuyển thẳng sang thanh toán ngay?",
                     "Xác nhận thanh toán trước", JOptionPane.YES_NO_OPTION);
@@ -739,13 +771,16 @@ public class QuanLyLichHenPanel extends JPanel {
         String email = "";
         try {
             entity.KhachHang kh = new bus.KhachHangBus().timKhachHangTheoSoDienThoai(sdt);
-            if (kh != null && kh.getEmail() != null && !kh.getEmail().isEmpty()) {
-                email = kh.getEmail();
-            } else {
-                email = "khachhang.an@gmail.com";
+            if (kh != null && kh.getEmail() != null && !kh.getEmail().trim().isEmpty()) {
+                email = kh.getEmail().trim();
             }
-        } catch (Exception ignored) {
-            email = "khachhang.an@gmail.com";
+        } catch (Exception ignored) {}
+
+        if (email.isEmpty() || !email.contains("@")) {
+            JOptionPane.showMessageDialog(this,
+                    "Khách hàng [" + tenKhach + " - " + sdt + "] chưa có địa chỉ Email hợp lệ!\nVui lòng cập nhật Email ở tab 'Khách hàng Thành viên' trước khi gửi.",
+                    "Thiếu Email khách hàng", JOptionPane.WARNING_MESSAGE);
+            return;
         }
 
         String tieuDe = "[Mio Spa] Nhắc Hẹn Chăm Sóc Bé " + tenThuCung + " (" + ngayHenStr + ")";

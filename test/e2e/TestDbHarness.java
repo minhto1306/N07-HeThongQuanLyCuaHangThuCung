@@ -143,14 +143,6 @@ public final class TestDbHarness {
             }
         }
 
-        // parentTable -> children that reference parentTable
-        Map<String, Set<String>> childrenOf = new HashMap<>();
-        Map<String, Integer> outDegreeToParents = new HashMap<>();
-        for (String t : allTables) {
-            childrenOf.put(t, new LinkedHashSet<>());
-            outDegreeToParents.put(t, 0);
-        }
-
         String fkSql = "SELECT OBJECT_NAME(fk.parent_object_id) AS childTable, "
                 + "OBJECT_NAME(fk.referenced_object_id) AS parentTable "
                 + "FROM sys.foreign_keys fk";
@@ -163,11 +155,7 @@ public final class TestDbHarness {
                 if (child == null || parent == null || child.equalsIgnoreCase(parent)) {
                     continue;
                 }
-                String key = child + "->" + parent;
-                if (uniqueEdges.add(key) && childrenOf.containsKey(parent) && outDegreeToParents.containsKey(child)) {
-                    childrenOf.get(parent).add(child);
-                    outDegreeToParents.put(child, outDegreeToParents.get(child) + 1);
-                }
+                uniqueEdges.add(child + "->" + parent);
             }
         }
 
@@ -348,6 +336,11 @@ public final class TestDbHarness {
         if (columnExists(conn, "TaiKhoan", "thoiGianKhoa")) {
             try (Statement st = conn.createStatement()) {
                 st.executeUpdate("UPDATE TaiKhoan SET thoiGianKhoa = NULL");
+            }
+        }
+        if (columnExists(conn, "TaiKhoan", "thoiGianKhoaTam")) {
+            try (Statement st = conn.createStatement()) {
+                st.executeUpdate("UPDATE TaiKhoan SET thoiGianKhoaTam = NULL");
             }
         }
     }

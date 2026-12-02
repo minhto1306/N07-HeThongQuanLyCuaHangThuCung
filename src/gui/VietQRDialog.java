@@ -1,6 +1,7 @@
 package gui;
 
 import utils.ThemeColors;
+import utils.VietQRConfigHelper;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -23,7 +24,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.Locale;
-import java.util.Properties;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -113,41 +113,19 @@ public class VietQRDialog extends JDialog {
     }
 
     /**
-     * Nạp thông tin tài khoản từ file `config/vietqr.properties`
+     * Nạp thông tin tài khoản từ cấu hình VietQRConfigHelper (config/vietqr.properties -> local -> env).
      */
-    // nạp stk với ngân hàng từ file properties (UTF-8)
+    // nạp stk với ngân hàng từ VietQRConfigHelper (UTF-8)
     void napCauHinhVietQR() {
-        File propFile = new File("config/vietqr.properties");
-        if (propFile.exists()) {
-            try (Reader reader = new InputStreamReader(new FileInputStream(propFile), StandardCharsets.UTF_8)) {
-                Properties p = new Properties();
-                p.load(reader);
-                if (p.getProperty("vietqr.bankId") != null) bankId = p.getProperty("vietqr.bankId").trim();
-                if (p.getProperty("vietqr.bankName") != null) bankName = p.getProperty("vietqr.bankName").trim();
-                if (p.getProperty("vietqr.accountNo") != null) accountNo = p.getProperty("vietqr.accountNo").trim();
-                if (p.getProperty("vietqr.accountName") != null) accountName = p.getProperty("vietqr.accountName").trim();
-                if (p.getProperty("vietqr.template") != null) template = p.getProperty("vietqr.template").trim();
-                if (p.getProperty("sepay.apiToken") != null) sepayApiToken = p.getProperty("sepay.apiToken").trim();
-                if (p.getProperty("sepay.apiUrl") != null && !p.getProperty("sepay.apiUrl").trim().isEmpty()) {
-                    sepayApiUrl = p.getProperty("sepay.apiUrl").trim();
-                }
-                if (p.getProperty("sepay.pollIntervalSeconds") != null) {
-                    try {
-                        sepayPollIntervalSeconds = Math.max(2, Integer.parseInt(p.getProperty("sepay.pollIntervalSeconds").trim()));
-                    } catch (NumberFormatException ignored) {
-                        sepayPollIntervalSeconds = 3;
-                    }
-                }
-            } catch (Exception ex) {
-                System.err.println("[VietQRDialog] Không thể đọc config/vietqr.properties: " + ex.getMessage());
-            }
-        }
-        if (sepayApiToken == null || sepayApiToken.isEmpty()) {
-            String envToken = System.getenv("SEPAY_API_TOKEN");
-            if (envToken != null && !envToken.trim().isEmpty()) {
-                sepayApiToken = envToken.trim();
-            }
-        }
+        VietQRConfigHelper.napCauHinh();
+        bankId = VietQRConfigHelper.getBankId();
+        bankName = VietQRConfigHelper.getBankName();
+        accountNo = VietQRConfigHelper.getAccountNo();
+        accountName = VietQRConfigHelper.getAccountName();
+        template = VietQRConfigHelper.getTemplate();
+        sepayApiToken = VietQRConfigHelper.getSepayApiToken();
+        sepayApiUrl = VietQRConfigHelper.getSepayApiUrl();
+        sepayPollIntervalSeconds = VietQRConfigHelper.getSepayPollIntervalSeconds();
     }
 
     @Override
@@ -640,7 +618,7 @@ public class VietQRDialog extends JDialog {
         }, interval, interval, TimeUnit.SECONDS);
     }
 
-    private void dungTuDongKiemTraSePay() {
+    private synchronized void dungTuDongKiemTraSePay() {
         if (sepayScheduler != null) {
             sepayScheduler.shutdownNow();
             sepayScheduler = null;
@@ -746,7 +724,7 @@ public class VietQRDialog extends JDialog {
                     if (amountIn >= expectedAmount && amountIn > 0
                             && chuanHoaSoSanh(content).contains(targetCode)) {
                         LocalDateTime txTime = parseThoiGianSePay(txDateStr);
-                        if (minTime == null || txTime == null || !txTime.isBefore(minTime)) {
+                        if (minTime == null || (txTime != null && !txTime.isBefore(minTime))) {
                             return new SePayCheckResult(true, amountIn, txId, false, null);
                         }
                     }
@@ -978,18 +956,23 @@ public class VietQRDialog extends JDialog {
             drawFinder(base, isFunc, 0, 0);
             drawFinder(base, isFunc, size - 7, 0);
             drawFinder(base, isFunc, 0, size - 7);
+
+            int[] ap = ALIGN_POS[ver];
+            for (int r : ap) {
+                for (int c : ap) {
+                    boolean overlapsFinder = (r <= 8 && c <= 8)
+                            || (r <= 8 && c >= size - 9)
+                            || (r >= size - 9 && c <= 8);
+                    if (!overlapsFinder) {
+                        drawAlignment(base, isFunc, r, c);
+                    }
+                }
+            }
             for (int i = 8; i < size - 8; i++) {
                 setFunc(base, isFunc, 6, i, (i & 1) == 0);
                 setFunc(base, isFunc, i, 6, (i & 1) == 0);
             }
             setFunc(base, isFunc, size - 8, 8, true); // Dark module
-
-            int[] ap = ALIGN_POS[ver];
-            for (int r : ap) {
-                for (int c : ap) {
-                    if (!isFunc[r][c]) drawAlignment(base, isFunc, r, c);
-                }
-            }
             // Dự trữ vùng Format Info
             for (int i = 0; i <= 8; i++) {
                 if (i != 6) {
@@ -1122,11 +1105,11 @@ public class VietQRDialog extends JDialog {
             int rem = data;
             for (int i = 0; i < 10; i++) rem = (rem << 1) ^ (((rem >>> 9) & 1) * 0x537);
             int bits = ((data << 10) | rem) ^ 0x5412;
-            for (int i = 0; i <= 5; i++) m[8][i] = ((bits >>> i) & 1) != 0;
-            m[8][7] = ((bits >>> 6) & 1) != 0;
+            for (int i = 0; i <= 5; i++) m[i][8] = ((bits >>> i) & 1) != 0;
+            m[7][8] = ((bits >>> 6) & 1) != 0;
             m[8][8] = ((bits >>> 7) & 1) != 0;
-            m[7][8] = ((bits >>> 8) & 1) != 0;
-            for (int i = 9; i < 15; i++) m[14 - i][8] = ((bits >>> i) & 1) != 0;
+            m[8][7] = ((bits >>> 8) & 1) != 0;
+            for (int i = 9; i < 15; i++) m[8][14 - i] = ((bits >>> i) & 1) != 0;
             for (int i = 0; i < 8; i++) m[8][size - 1 - i] = ((bits >>> i) & 1) != 0;
             for (int i = 8; i < 15; i++) m[size - 15 + i][8] = ((bits >>> i) & 1) != 0;
         }

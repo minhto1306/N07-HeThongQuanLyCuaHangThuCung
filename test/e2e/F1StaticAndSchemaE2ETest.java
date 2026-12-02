@@ -251,15 +251,16 @@ public final class F1StaticAndSchemaE2ETest {
                             + "               FROM ChiTietHoaDon_SanPham WHERE maHoaDon = hd.maHoaDon) sp "
                             + "  OUTER APPLY (SELECT SUM(soLuong * donGiaLucBan) AS tongDv "
                             + "               FROM ChiTietHoaDon_DichVu WHERE maHoaDon = hd.maHoaDon) dv "
-                            + "  WHERE hd.phuongThucThanhToan = N'Tiền mặt' "
-                            + "    AND hd.trangThaiHoaDon <> N'Đã hủy' "
-                            + "    AND hd.ngayLap >= ? AND hd.ngayLap < ?"
+                            + "  WHERE hd.phuongThucThanhToan LIKE N'%Tiền mặt%' "
+                            + "    AND hd.trangThaiHoaDon = N'Đã thanh toán' "
+                            + "    AND hd.thoiGianThanhToan >= ? AND hd.thoiGianThanhToan < ?"
                             + ") t",
                     tsStart, tsEnd);
 
             BigDecimal extraCashFromExchange = TestDbHarness.queryBigDecimal(
                     "SELECT ISNULL(SUM(tienKhachTraThem), 0) FROM PhieuDoiTra "
-                            + "WHERE ngayDoiTra >= ? AND ngayDoiTra < ?",
+                            + "WHERE maHoaDonDoi IS NULL AND tienKhachTraThem > 0 "
+                            + "  AND ngayDoiTra >= ? AND ngayDoiTra < ?",
                     tsStart, tsEnd);
 
             BigDecimal expectedThuMat = cashSales.add(extraCashFromExchange);
@@ -280,7 +281,7 @@ public final class F1StaticAndSchemaE2ETest {
         long gc024Cash = bus.tinhDoanhThuTrongCa(
                 LocalDateTime.of(2026, 11, 7, 15, 30, 0),
                 LocalDateTime.of(2026, 11, 7, 19, 30, 0),
-                null,
+                "NV004",
                 true);
         assertEquals(30000L, gc024Cash,
                 "DEMO-01: GiaoCaBus.tinhDoanhThuTrongCa for GC024 window must include DT002 extra cash = 30000");

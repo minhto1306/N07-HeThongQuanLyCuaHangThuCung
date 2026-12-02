@@ -15,6 +15,11 @@ public class SpaPassBus {
 
     private static final List<TheSpaPass> DANH_SACH_THE = new ArrayList<>();
     private static final TheSpaPassDAO dao = new TheSpaPassDAO();
+    private static volatile String lastError = "";
+
+    public static String getLastError() {
+        return lastError;
+    }
 
     static {
         dongBoDuLieuTuDatabase();
@@ -87,30 +92,40 @@ public class SpaPassBus {
     }
 
     /**
-     * Kích hoạt Thẻ Spa Pass mới khi khách hàng mua gói tại quầy POS.
+     * Từ chối phát hành thẻ không gắn hóa đơn đã thanh toán (PASS-01 fail-closed).
      */
     public static synchronized TheSpaPass kichHoatTheMoi(String sdt, String tenKhach, String tenGoi, int soBuoi, long donGia) {
+        lastError = "Từ chối kích hoạt Thẻ Spa Pass không gắn mã hóa đơn đã thanh toán (maHoaDonKichHoat)!";
+        System.err.println("[SpaPassBus] " + lastError);
+        return null;
+    }
+
+    /**
+     * Kích hoạt Thẻ Spa Pass mới khi khách hàng đã thanh toán gói tại quầy POS (có maHoaDonKichHoat hợp lệ).
+     */
+    public static synchronized TheSpaPass kichHoatTheMoi(String sdt, String tenKhach, String tenGoi, int soBuoi, long donGia, String maHoaDonKichHoat) {
+        lastError = "";
         if (sdt == null || !sdt.trim().matches("^0\\d{9}$")) {
-            System.err.println("[SpaPassBus] Số điện thoại không hợp lệ: " + sdt);
+            lastError = "Số điện thoại không hợp lệ (cần 10 chữ số bắt đầu bằng 0)!";
+            System.err.println("[SpaPassBus] " + lastError);
             return null;
         }
         if (soBuoi <= 0 || donGia <= 0) {
-            System.err.println("[SpaPassBus] Số buổi hoặc đơn giá không hợp lệ");
+            lastError = "Số buổi hoặc đơn giá gói không hợp lệ!";
+            System.err.println("[SpaPassBus] " + lastError);
+            return null;
+        }
+        if (maHoaDonKichHoat == null || maHoaDonKichHoat.trim().isEmpty()) {
+            lastError = "Bắt buộc phải nhập mã hóa đơn đã thanh toán để kích hoạt Thẻ Spa Pass!";
+            System.err.println("[SpaPassBus] " + lastError);
             return null;
         }
         String cleanSdt = sdt.trim();
-        int seq = 1;
-        for (TheSpaPass t : DANH_SACH_THE) {
-            if (cleanSdt.equals(t.getSdtKhachHang())) {
-                seq++;
-            }
-        }
-        String maThe = String.format("PASS-%s-%02d", cleanSdt, seq);
-        // Kiểm tra tránh trùng khóa trong DB
+        String maHD = maHoaDonKichHoat.trim();
+        String maThe = utils.MaTuSinhHelper.sinhMaTheSpaPass(cleanSdt);
         try {
             while (dao.findByMaThe(maThe) != null) {
-                seq++;
-                maThe = String.format("PASS-%s-%02d", cleanSdt, seq);
+                maThe = utils.MaTuSinhHelper.sinhMaTheSpaPass(cleanSdt);
             }
         } catch (Exception ignored) {}
 
@@ -127,13 +142,16 @@ public class SpaPassBus {
         );
         the.setSoBuoiDaDung(0);
         the.setTrangThai("ĐANG HOẠT ĐỘNG");
+        the.setMaHoaDonKichHoat(maHD);
         try {
             boolean ok = dao.insertTheSpaPass(the);
             if (ok) {
-                DANH_SACH_THE.add(0, the);
+                dongBoDuLieuTuDatabase();
                 return the;
             }
+            lastError = "Không thể lưu Thẻ Spa Pass xuống CSDL!";
         } catch (Exception e) {
+            lastError = e.getMessage();
             System.err.println("[SpaPassBus] Lỗi lưu TheSpaPass xuống CSDL: " + e.getMessage());
         }
         return null;
@@ -201,7 +219,7 @@ public class SpaPassBus {
     public static void capNhatTrangThai(TheSpaPass the) {
         if (the == null) return;
         if (tinhSoBuoiConLai(the) <= 0) {
-            the.setTrangThai("ĐÃ HẾT BUỔI");
+            the.setTrangThai("ĐÃ HẾT LƯỢT");
         } else if (the.getNgayHetHan() != null && java.time.LocalDate.now().isAfter(the.getNgayHetHan())) {
             the.setTrangThai("HẾT HẠN SỬ DỤNG");
         } else {

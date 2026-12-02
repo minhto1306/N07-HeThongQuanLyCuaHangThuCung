@@ -37,8 +37,8 @@ public class DonutChartPanel extends JPanel {
     }
 
     private SliceData[] slices;
-    private int completedServices = 24;
-    private int totalServices = 30;
+    private int completedServices = 0;
+    private int totalServices = 0;
     private JLabel[] lblSliceValues;
     private JLabel lblGiaTriTong;
 
@@ -84,9 +84,9 @@ public class DonutChartPanel extends JPanel {
 
     private void initDefaultData() {
         slices = new SliceData[]{
-                new SliceData("Spa & Grooming", 45.0, 11_250_000L, ThemeColors.PRIMARY), // Emerald #059669
-                new SliceData("Thức ăn thú cưng", 35.0, 8_750_000L, new Color(0x02, 0x84, 0xC7)), // Ocean Sky #0284C7
-                new SliceData("Pet Hotel & Khác", 20.0, 5_000_000L, new Color(0xF5, 0x9E, 0x0B))  // Amber Honey #F59E0B
+                new SliceData("Spa & Grooming", 0.0, 0L, ThemeColors.PRIMARY), // Emerald #059669
+                new SliceData("Thức ăn thú cưng", 0.0, 0L, new Color(0x02, 0x84, 0xC7)), // Ocean Sky #0284C7
+                new SliceData("Pet Hotel & Khác", 0.0, 0L, new Color(0xF5, 0x9E, 0x0B))  // Amber Honey #F59E0B
         };
     }
 
@@ -107,9 +107,9 @@ public class DonutChartPanel extends JPanel {
             pctHangHoa = Math.round((double) dtHangHoa * 100.0 / total);
             pctKhac = Math.max(0.0, 100.0 - pctSpa - pctHangHoa);
         } else {
-            pctSpa = 45.0;
-            pctHangHoa = 35.0;
-            pctKhac = 20.0;
+            pctSpa = 0.0;
+            pctHangHoa = 0.0;
+            pctKhac = 0.0;
         }
 
         slices[0].percentage = pctSpa;
@@ -122,7 +122,7 @@ public class DonutChartPanel extends JPanel {
         slices[2].revenue = Math.max(0L, dtKhac);
 
         this.completedServices = Math.max(0, dichVuXong);
-        this.totalServices = Math.max(1, tongDichVu);
+        this.totalServices = Math.max(0, tongDichVu);
 
         if (lblSliceValues != null) {
             for (int i = 0; i < slices.length && i < lblSliceValues.length; i++) {
@@ -253,19 +253,29 @@ public class DonutChartPanel extends JPanel {
             int y = (height - size) / 2;
 
             // 1. Vẽ các lát cắt hình tròn (Pie Slices)
-            double startAngle = 90.0; // Bắt đầu từ góc 12 giờ
+            double totalPct = 0.0;
             for (SliceData s : slices) {
-                double extent = -s.percentage * 3.6; // Đổi % sang độ góc
-                Arc2D.Double arc = new Arc2D.Double(x, y, size, size, startAngle, extent, Arc2D.PIE);
-                g2.setColor(s.color);
-                g2.fill(arc);
+                totalPct += Math.max(0.0, s.percentage);
+            }
+            if (totalPct <= 0.0) {
+                Arc2D.Double emptyRing = new Arc2D.Double(x, y, size, size, 0, 360, Arc2D.PIE);
+                g2.setColor(ThemeColors.BORDER_LIGHT);
+                g2.fill(emptyRing);
+            } else {
+                double startAngle = 90.0; // Bắt đầu từ góc 12 giờ
+                for (SliceData s : slices) {
+                    double extent = -s.percentage * 3.6; // Đổi % sang độ góc
+                    Arc2D.Double arc = new Arc2D.Double(x, y, size, size, startAngle, extent, Arc2D.PIE);
+                    g2.setColor(s.color);
+                    g2.fill(arc);
 
-                // Viền trắng phân cách giữa các lát
-                g2.setColor(Color.WHITE);
-                g2.setStroke(new BasicStroke(2.0f));
-                g2.draw(arc);
+                    // Viền trắng phân cách giữa các lát
+                    g2.setColor(Color.WHITE);
+                    g2.setStroke(new BasicStroke(2.0f));
+                    g2.draw(arc);
 
-                startAngle += extent;
+                    startAngle += extent;
+                }
             }
 
             // 2. Vẽ hình tròn rỗng ở tâm để tạo hình Donut
@@ -292,7 +302,7 @@ public class DonutChartPanel extends JPanel {
 
             g2.setFont(new Font("Segoe UI", Font.BOLD, 10));
             g2.setColor(ThemeColors.SUCCESS);
-            int pct = (int) Math.round((double) completedServices / totalServices * 100);
+            int pct = totalServices > 0 ? (int) Math.round((double) completedServices / totalServices * 100) : 0;
             String line2 = "Đã xong (" + pct + "%)";
             FontMetrics fm2 = g2.getFontMetrics();
             int l2X = holeX + (holeSize - fm2.stringWidth(line2)) / 2;

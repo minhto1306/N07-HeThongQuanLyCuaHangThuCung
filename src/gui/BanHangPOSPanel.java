@@ -453,6 +453,8 @@ public class BanHangPOSPanel extends JPanel {
 		String iconName;
 		String moTaNgan;
 		String maVach;
+		int tyLe = 1; // R3: tỷ lệ quy đổi về đơn vị cơ sở
+		int tonCoSo = -1; // R3: tồn kho theo đơn vị cơ sở (-1 = không rõ, dùng tonKho)
 
 		CatalogItem(String ma, String ten, String loai, String dvt, String soLoHoacKtv, int tonKho, long donGia,
 				String iconName, String moTaNgan, String maVach) {
@@ -655,9 +657,12 @@ public class BanHangPOSPanel extends JPanel {
 			java.util.List<bus.BanHangBus.CatalogItem> busItems = busPos.layDanhSachMatHangCatalog();
 			for (bus.BanHangBus.CatalogItem bi : busItems) {
 				if (!bi.laDichVu) {
-					allItems.add(new CatalogItem(bi.ma, bi.tenHienThi, "Hàng hóa", bi.dvt, "Kho chính",
+					CatalogItem ci = new CatalogItem(bi.ma, bi.tenHienThi, "Hàng hóa", bi.dvt, "Kho chính",
 							bi.tonTheoQuyCach, bi.gia, IconHelper.BOXES,
-							(bi.moTa != null && !bi.moTa.isEmpty()) ? bi.moTa : "Sản phẩm chính hãng", bi.maVach));
+							(bi.moTa != null && !bi.moTa.isEmpty()) ? bi.moTa : "Sản phẩm chính hãng", bi.maVach);
+					ci.tyLe = Math.max(1, bi.tyLe);
+					ci.tonCoSo = Math.max(0, bi.tonCoSo);
+					allItems.add(ci);
 				} else {
 					String nhom = "Grooming cơ bản";
 					String icon = IconHelper.SCISSORS;
@@ -1079,6 +1084,14 @@ public class BanHangPOSPanel extends JPanel {
 			found = timTrongCatalogTheoBarcode(code);
 		}
 		if (found != null) {
+			found = chonDonViNeuNhieuDonVi(found, code);
+			if (found == null) { // thu ngân bấm Hủy ở popup chọn ĐVT
+				if (txtQuetBarcode != null) {
+					txtQuetBarcode.selectAll();
+					txtQuetBarcode.requestFocusInWindow();
+				}
+				return;
+			}
 			themSanPhamVaoGio(found);
 			try {
 				Toolkit.getDefaultToolkit().beep();
@@ -1106,6 +1119,64 @@ public class BanHangPOSPanel extends JPanel {
 			}
 		}
 		return null;
+	}
+
+	// R3: 1 mã vạch/SP; nếu SP có >= 2 ĐVT quy đổi thì hỏi thu ngân bán theo ĐVT nào.
+	private CatalogItem chonDonViNeuNhieuDonVi(CatalogItem found, String code) {
+		java.util.List<CatalogItem> cungSP = new java.util.ArrayList<>();
+		for (CatalogItem it : allItems) {
+			if ("Hàng hóa".equalsIgnoreCase(it.loai) && it.ma.equalsIgnoreCase(found.ma)) {
+				cungSP.add(it);
+			}
+		}
+		if (cungSP.size() < 2) {
+			return found;
+		}
+		cungSP.sort(java.util.Comparator.comparingInt(c -> c.tyLe));
+		java.util.List<ChonDonViTinhDialog.DonViOption> opts = new java.util.ArrayList<>();
+		for (CatalogItem it : cungSP) {
+			opts.add(new ChonDonViTinhDialog.DonViOption(it.dvt, it.dvt, it.tyLe, it.donGia, tonCoSoCua(it),
+					it.tyLe == 1));
+		}
+		ChonDonViTinhDialog.DonViOption chon = ChonDonViTinhDialog.chonDonVi(this, found.ma, found.ten, code, opts,
+				laySoCoSoTrongGio(found.ma));
+		if (chon == null) {
+			return null;
+		}
+		for (CatalogItem it : cungSP) {
+			if (it.dvt.equalsIgnoreCase(chon.maQuyDoi)) {
+				return it;
+			}
+		}
+		return null;
+	}
+
+	private int tonCoSoCua(CatalogItem it) {
+		return it.tonCoSo >= 0 ? it.tonCoSo : it.tonKho * Math.max(1, it.tyLe);
+	}
+
+	private int tyLeTheoMaVaDvt(String ma, String dvt) {
+		for (CatalogItem it : allItems) {
+			if ("Hàng hóa".equalsIgnoreCase(it.loai) && it.ma.equalsIgnoreCase(ma) && it.dvt.equalsIgnoreCase(dvt)) {
+				return Math.max(1, it.tyLe);
+			}
+		}
+		return 1;
+	}
+
+	// R3: tổng số lượng quy về đơn vị cơ sở của mọi dòng giỏ có cùng mã SP (mọi ĐVT).
+	private int laySoCoSoTrongGio(String maSP) {
+		int tong = 0;
+		for (int i = 0; i < modelGioHang.getRowCount(); i++) {
+			String maRow = (String) modelGioHang.getValueAt(i, 1);
+			if (maRow == null || !maRow.equalsIgnoreCase(maSP)) continue;
+			String dvtRow = modelGioHang.getValueAt(i, 3) != null ? modelGioHang.getValueAt(i, 3).toString() : "";
+			try {
+				int sl = Integer.parseInt(modelGioHang.getValueAt(i, 4).toString().replaceAll("\\D+", ""));
+				tong += sl * tyLeTheoMaVaDvt(maSP, dvtRow);
+			} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
+		}
+		return tong;
 	}
 
 	private void themHangHoaTheoMaVaoGio(String ma) {
@@ -1403,14 +1474,15 @@ public class BanHangPOSPanel extends JPanel {
 			return;
 		}
 
-		// --- BỔ SUNG: Kiểm tra tồn kho trước khi cho phép thêm vào giỏ hàng ---
+		// R3: kiểm tồn theo tổng đơn vị cơ sở của cùng mã SP (gộp mọi ĐVT trong giỏ)
 		if ("Hàng hóa".equalsIgnoreCase(item.loai)) {
-			int soLuongDangTrongGio = laySoLuongDaCoTrongGio(item.ma, item.dvt);
-			if (soLuongDangTrongGio + 1 > item.tonKho) {
+			int coSoDangTrongGio = laySoCoSoTrongGio(item.ma);
+			int tonCoSo = tonCoSoCua(item);
+			if (coSoDangTrongGio + Math.max(1, item.tyLe) > tonCoSo) {
 				JOptionPane.showMessageDialog(this,
-						"Không thể thêm sản phẩm [" + item.ten + "]!\n" + "Số lượng trong giỏ ("
-								+ (soLuongDangTrongGio + 1) + ") đã vượt quá số lượng tồn kho hiện có (" + item.tonKho
-								+ " " + item.dvt + ").",
+						"Không thể thêm sản phẩm [" + item.ten + "]!\n" + "Giỏ hàng cần "
+								+ (coSoDangTrongGio + Math.max(1, item.tyLe))
+								+ " đơn vị cơ sở, vượt quá tồn kho khả dụng (" + tonCoSo + " đơn vị cơ sở).",
 						"Cảnh báo vượt tồn kho", JOptionPane.WARNING_MESSAGE);
 				return; // Chặn lại, không cho phép thêm vào giỏ
 			}
@@ -1422,13 +1494,6 @@ public class BanHangPOSPanel extends JPanel {
 			if (ma != null && ma.equalsIgnoreCase(item.ma) && dvtRow.equalsIgnoreCase(item.dvt)) {
 				int sl = (int) modelGioHang.getValueAt(i, 4);
 				int slMoi = sl + 1;
-
-				// Kiểm tra tiếp nếu tăng số lượng trực tiếp trong giỏ hàng
-				if ("Hàng hóa".equalsIgnoreCase(item.loai) && slMoi > item.tonKho) {
-					JOptionPane.showMessageDialog(this, "Số lượng sản phẩm trong giỏ không được vượt quá số tồn kho ("
-							+ item.tonKho + " " + item.dvt + ")!", "Cảnh báo tồn kho", JOptionPane.WARNING_MESSAGE);
-					return;
-				}
 
 				modelGioHang.setValueAt(slMoi, i, 4);
 				modelGioHang.setValueAt(df.format(slMoi * item.donGia), i, 6);
@@ -2167,13 +2232,25 @@ public class BanHangPOSPanel extends JPanel {
 			if (maMon != null && maMon.startsWith("SP")) {
 				for (CatalogItem item : allItems) {
 					if (maMon.equalsIgnoreCase(item.ma) && (dvtMon.isEmpty() || dvtMon.equalsIgnoreCase(item.dvt))) {
-						if (slMoi > item.tonKho) {
+						// R3: tồn còn lại cho dòng này = tồn cơ sở - cơ sở của các dòng khác cùng mã SP
+						int tyLeDong = Math.max(1, item.tyLe);
+						int coSoDongKhac = 0;
+						for (int r = 0; r < modelGioHang.getRowCount(); r++) {
+							if (r == row || !maMon.equalsIgnoreCase((String) modelGioHang.getValueAt(r, 1))) continue;
+							String dvtR = modelGioHang.getValueAt(r, 3) != null ? modelGioHang.getValueAt(r, 3).toString() : "";
+							try {
+								coSoDongKhac += Integer.parseInt(modelGioHang.getValueAt(r, 4).toString().replaceAll("\\D+", ""))
+										* tyLeTheoMaVaDvt(maMon, dvtR);
+							} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
+						}
+						int slToiDa = Math.max(0, (tonCoSoCua(item) - coSoDongKhac) / tyLeDong);
+						if (slMoi > slToiDa) {
 							JOptionPane.showMessageDialog(this,
-									"Số lượng nhập (" + slMoi + ") vượt quá tồn kho hiện tại của sản phẩm [" + item.ten
-											+ "] (" + item.tonKho + " " + item.dvt + ")!\n"
+									"Số lượng nhập (" + slMoi + ") vượt quá tồn kho khả dụng của sản phẩm [" + item.ten
+											+ "] (tối đa " + slToiDa + " " + item.dvt + " sau khi trừ các dòng cùng mã trong giỏ)!\n"
 											+ "Hệ thống đã tự động điều chỉnh về mức tồn kho tối đa cho phép.",
 									"Cảnh báo tồn kho", JOptionPane.WARNING_MESSAGE);
-							slMoi = item.tonKho; // Giới hạn tối đa bằng số lượng tồn kho
+							slMoi = Math.max(1, slToiDa);
 						}
 						break;
 					}
@@ -3279,7 +3356,7 @@ public class BanHangPOSPanel extends JPanel {
 								pdt, new entity.SanPham(mon.getMaSP(), null, "", ""), mon.getSoLuong(),
 								java.math.BigDecimal.valueOf(mon.getThanhTien()));
 						ctDoiTra.setSoLo(mon.getSoLo());
-						ctDoiTra.setSoLuongCoSoHoan(mon.getSoLuongCoSoHoan());
+						ctDoiTra.setSoLuongCoSoHoan(mon.isNguyenTem() ? mon.getSoLuongCoSoHoan() : 0); // RET-03
 						pdt.getDsChiTietDoiTra().add(ctDoiTra);
 					}
 				}

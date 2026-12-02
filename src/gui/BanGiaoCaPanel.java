@@ -71,6 +71,7 @@ public class BanGiaoCaPanel extends JPanel {
     private long tienHeThongGhiNhan = 0L;
     private long tienChuyenKhoanGhiNhan = 0L;
     private long tienHoanTraKhach = 0L;
+    private LocalDateTime mocBatDauCaHienTai;
     private boolean dangCapNhatTuDong = false;
 
     public BanGiaoCaPanel() {
@@ -499,6 +500,10 @@ public class BanGiaoCaPanel extends JPanel {
                     mocBatDauCa = layMocBatDauCaDangChon();
                 }
                 LocalDateTime now = LocalDateTime.now();
+                if (mocBatDauCa.isAfter(now)) {
+                    mocBatDauCa = now;
+                }
+                mocBatDauCaHienTai = mocBatDauCa;
                 String maNV = UserSession.getUserId();
                 tienHeThongGhiNhan = giaoCaBus.tinhDoanhThuTrongCa(mocBatDauCa, now, maNV, true);
                 tienChuyenKhoanGhiNhan = giaoCaBus.tinhDoanhThuTrongCa(mocBatDauCa, now, maNV, false);
@@ -510,6 +515,7 @@ public class BanGiaoCaPanel extends JPanel {
                 tienHeThongGhiNhan = 0L;
                 tienChuyenKhoanGhiNhan = 0L;
                 tienHoanTraKhach = 0L;
+                mocBatDauCaHienTai = layMocBatDauCaDangChon();
                 System.err.println("[BanGiaoCaPanel] Không lấy được tiền bàn giao ca gần nhất: " + e.getMessage());
             }
             long tongLyThuyet = tinhTongLyThuyetHienTai();
@@ -835,16 +841,14 @@ public class BanGiaoCaPanel extends JPanel {
             BangGiaoCa bgc = new BangGiaoCa(
                     maGC, nv, ca,
                     BigDecimal.valueOf(dauCa),
-                    BigDecimal.valueOf(lyThuyet),
                     BigDecimal.valueOf(thucTe),
-                    BigDecimal.valueOf(chenhLech),
                     ghiChu, nowDt
             );
             bgc.setTienThuTienMat(BigDecimal.valueOf(tienHeThongGhiNhan));
             bgc.setTienChuyenKhoan(BigDecimal.valueOf(tienChuyenKhoanGhiNhan));
             bgc.setTienHoanTra(BigDecimal.valueOf(tienHoanTraKhach));
             bgc.setTrangThai("CHO_DUYET");
-            bgc.setGioBatDauCa(layMocBatDauCaDangChon());
+            bgc.setGioBatDauCa(mocBatDauCaHienTai != null ? mocBatDauCaHienTai : layMocBatDauCaDangChon());
             if (!giaoCaBus.luuBangGiaoCa(bgc)) {
                 throw new IllegalStateException("Không có bản ghi bàn giao ca nào được lưu.");
             }

@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Hộp thoại tích hợp Cổng thanh toán VNPay Sandbox v2.1.0 dành cho Quầy Thu Ngân POS (Nhóm 07).
@@ -44,7 +45,11 @@ public class VNPayDialog extends JDialog {
 
     private boolean xacNhanThanhCong = false;
     private String paymentUrl;
+    private String configOrServerError;
     private HttpServer localServer;
+    private final AtomicBoolean daNhanCallback = new AtomicBoolean(false);
+    private SwingWorker<BufferedImage, Void> qrWorker;
+    private Timer autoCloseTimer;
 
     private JLabel lblQRCode;
     private JLabel lblTrangThai;
@@ -53,17 +58,36 @@ public class VNPayDialog extends JDialog {
     private JButton btnHuy;
 
     public VNPayDialog(Frame parent, String maHoaDon, long tongThanhToan, String tenKhach) {
-        super(parent, "CỔNG THANH TOÁN VNPAY SANDBOX - ĐƠN HÀNG " + maHoaDon, true);
-        this.maHoaDon = maHoaDon != null ? maHoaDon : "HD000000";
+        super(parent, "CỔNG THANH TOÁN VNPAY SANDBOX - ĐƠN HÀNG " + (maHoaDon != null ? maHoaDon : ""), true);
+        this.maHoaDon = (maHoaDon != null && !maHoaDon.isBlank()) ? maHoaDon.trim() : "HD000000";
         this.tongThanhToan = Math.max(0, tongThanhToan);
-        this.tenKhach = (tenKhach != null && !tenKhach.trim().isEmpty()) ? tenKhach : "Khách vãng lai";
+        this.tenKhach = (tenKhach != null && !tenKhach.trim().isEmpty()) ? tenKhach.trim() : "Khách vãng lai";
 
         khoiTaoServerLangNghe();
         khoiTaoGiaoDien();
         taiMaQRBatDongBo();
     }
 
+    public static boolean isVNPayConfigured() {
+        VNPayHelper.napCauHinh();
+        String tmn = VNPayHelper.getTmnCode();
+        String secret = VNPayHelper.getHashSecret();
+        return tmn != null && !tmn.isBlank() && secret != null && !secret.isBlank();
+    }
+
     public static boolean xacNhanThanhToanVNPay(Component parentComp, String maHD, long tongTien, String tenKhach) {
+        if (!isVNPayConfigured()) {
+            JOptionPane.showMessageDialog(parentComp,
+                    "Cổng thanh toán VNPay chưa được cấu hình (thiếu vnpay.tmnCode / vnpay.hashSecret trong config/vnpay.local.properties hoặc biến môi trường VNPAY_TMN_CODE / VNPAY_HASH_SECRET).",
+                    "VNPay chưa cấu hình", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (tongTien <= 0) {
+            JOptionPane.showMessageDialog(parentComp,
+                    "Số tiền thanh toán VNPay phải lớn hơn 0 đ.",
+                    "Số tiền không hợp lệ", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
         Window window = SwingUtilities.getWindowAncestor(parentComp);
         Frame parentFrame = (window instanceof Frame) ? (Frame) window : null;
         VNPayDialog dlg = new VNPayDialog(parentFrame, maHD, tongTien, tenKhach);
@@ -75,26 +99,53 @@ public class VNPayDialog extends JDialog {
         return xacNhanThanhCong;
     }
 
+    @Override
+    public void dispose() {
+        if (autoCloseTimer != null) {
+            autoCloseTimer.stop();
+            autoCloseTimer = null;
+        }
+        if (qrWorker != null && !qrWorker.isDone()) {
+            qrWorker.cancel(true);
+        }
+        dungServer();
+        super.dispose();
+    }
+
     /**
      * Khởi động Mini Server cục bộ để nhận kết quả chuyển hướng tự động từ VNPay
      */
     private void khoiTaoServerLangNghe() {
+        if (!isVNPayConfigured()) {
+            this.paymentUrl = null;
+            this.configOrServerError = "Chưa cấu hình VNPay (thiếu vnpay.tmnCode / vnpay.hashSecret).";
+            return;
+        }
+        if (this.tongThanhToan <= 0) {
+            this.paymentUrl = null;
+            this.configOrServerError = "Số tiền thanh toán VNPay không hợp lệ (<= 0 đ).";
+            return;
+        }
+
+        int port = VNPayHelper.getReturnPort();
         try {
-            int port = VNPayHelper.getReturnPort();
-            String path = VNPayHelper.getReturnPath();
+            String rawPath = VNPayHelper.getReturnPath();
+            String path = (rawPath != null && !rawPath.isBlank())
+                    ? (rawPath.startsWith("/") ? rawPath : "/" + rawPath)
+                    : "/vnpay_return";
             String returnUrl = "http://localhost:" + port + path;
 
-            // Tạo URL thanh toán VNPay
+            localServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
             this.paymentUrl = VNPayHelper.taoUrlThanhToan(maHoaDon, tongThanhToan, returnUrl);
 
-            localServer = HttpServer.create(new InetSocketAddress(port), 0);
             localServer.createContext(path, new HttpHandler() {
                 @Override
                 public void handle(HttpExchange exchange) throws IOException {
-                    String query = exchange.getRequestURI().getQuery();
+                    String query = exchange.getRequestURI().getRawQuery();
                     Map<String, String> params = phanTichQuery(query);
 
                     String responseCode = params.get("vnp_ResponseCode");
+                    String txnStatus = params.get("vnp_TransactionStatus");
                     String txnRef = params.get("vnp_TxnRef");
                     boolean hopLe = VNPayHelper.xacThucChuKy(params);
                     boolean dungMaHoaDon = txnRef != null && txnRef.startsWith(maHoaDon + "_");
@@ -105,7 +156,8 @@ public class VNPayDialog extends JDialog {
                     } catch (NumberFormatException | ArithmeticException ignored) {
                         dungSoTien = false;
                     }
-                    boolean thanhCong = hopLe && dungMaHoaDon && dungSoTien && "00".equals(responseCode);
+                    boolean dungTrangThaiGd = (txnStatus == null || "00".equals(txnStatus));
+                    boolean thanhCong = hopLe && dungMaHoaDon && dungSoTien && "00".equals(responseCode) && dungTrangThaiGd;
 
                     // Phản hồi HTML cho Trình duyệt
                     String html;
@@ -114,16 +166,17 @@ public class VNPayDialog extends JDialog {
                                 + "<body style='font-family:Segoe UI,sans-serif;text-align:center;padding:50px;background:#F8FAFC;'>"
                                 + "<div style='display:inline-block;background:white;padding:40px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);'>"
                                 + "<h1 style='color:#10B981;font-size:32px;margin-bottom:10px;'>✓ THANH TOÁN THÀNH CÔNG!</h1>"
-                                + "<p style='font-size:18px;color:#334155;'>Đơn hàng <b>" + maHoaDon + "</b> đã được Cổng VNPay xác nhận.</p>"
-                                + "<p style='font-size:22px;color:#0284C7;font-weight:bold;margin:16px 0;'>" + df.format(tongThanhToan) + "</p>"
+                                + "<p style='font-size:18px;color:#334155;'>Đơn hàng <b>" + escapeHtml(maHoaDon) + "</b> đã được Cổng VNPay xác nhận.</p>"
+                                + "<p style='font-size:22px;color:#0284C7;font-weight:bold;margin:16px 0;'>" + escapeHtml(df.format(tongThanhToan)) + "</p>"
                                 + "<p style='color:#64748B;'>Bạn có thể đóng tab này và quay lại ứng dụng Pet Shop POS.</p>"
                                 + "</div></body></html>";
                     } else {
+                        String safeCode = escapeHtml(responseCode != null ? responseCode : "N/A");
                         html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Giao dịch thất bại</title></head>"
                                 + "<body style='font-family:Segoe UI,sans-serif;text-align:center;padding:50px;background:#F8FAFC;'>"
                                 + "<div style='display:inline-block;background:white;padding:40px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);'>"
                                 + "<h1 style='color:#EF4444;font-size:32px;margin-bottom:10px;'>✕ GIAO DỊCH KHÔNG THÀNH CÔNG</h1>"
-                                + "<p style='font-size:16px;color:#64748B;'>Mã phản hồi VNPay: <b>" + responseCode + "</b></p>"
+                                + "<p style='font-size:16px;color:#64748B;'>Mã phản hồi VNPay: <b>" + safeCode + "</b></p>"
                                 + "</div></body></html>";
                     }
 
@@ -134,26 +187,34 @@ public class VNPayDialog extends JDialog {
                         os.write(bytes);
                     }
 
-                    // Đóng server sau khi phản hồi
-                    new Thread(() -> {
-                        try { Thread.sleep(1200); } catch (InterruptedException ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
-                        dungServer();
-                    }).start();
+                    if (thanhCong) {
+                        Thread shutdownThread = new Thread(() -> {
+                            try { Thread.sleep(1200); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                            dungServer();
+                        }, "VNPay-Server-Shutdown");
+                        shutdownThread.setDaemon(true);
+                        shutdownThread.start();
+                    }
 
                     // Cập nhật giao diện Swing
                     SwingUtilities.invokeLater(() -> {
                         if (thanhCong) {
-                            xacNhanThanhCong = true;
-                            if (lblTrangThai != null) {
-                                lblTrangThai.setText("✓ Cổng VNPay đã xác nhận thanh toán thành công!");
-                                lblTrangThai.setForeground(new Color(0x15, 0x80, 0x3D));
+                            if (daNhanCallback.compareAndSet(false, true)) {
+                                xacNhanThanhCong = true;
+                                if (btnHuy != null) btnHuy.setEnabled(false);
+                                if (lblTrangThai != null) {
+                                    lblTrangThai.setText("✓ Cổng VNPay đã xác nhận thanh toán thành công!");
+                                    lblTrangThai.setForeground(new Color(0x15, 0x80, 0x3D));
+                                }
+                                if (autoCloseTimer != null) autoCloseTimer.stop();
+                                autoCloseTimer = new Timer(800, evt -> dispose());
+                                autoCloseTimer.setRepeats(false);
+                                autoCloseTimer.start();
                             }
-                            Timer t = new Timer(800, evt -> dispose());
-                            t.setRepeats(false);
-                            t.start();
-                        } else {
+                        } else if (!daNhanCallback.get()) {
                             if (lblTrangThai != null) {
-                                lblTrangThai.setText("✕ Giao dịch VNPay thất bại hoặc bị hủy (Mã: " + responseCode + ")");
+                                String codeLabel = responseCode != null ? responseCode : "N/A";
+                                lblTrangThai.setText("✕ Giao dịch VNPay thất bại hoặc bị hủy (Mã: " + codeLabel + ")");
                                 lblTrangThai.setForeground(Color.RED);
                             }
                         }
@@ -164,16 +225,22 @@ public class VNPayDialog extends JDialog {
             localServer.setExecutor(null);
             localServer.start();
         } catch (Exception ex) {
-            System.err.println("[VNPayDialog] Không thể khởi động Local Server: " + ex.getMessage());
+            dungServer();
+            this.paymentUrl = null;
+            this.configOrServerError = "Không thể khởi động cổng callback VNPay (127.0.0.1:" + port + "): " + ex.getMessage();
+            System.err.println("[VNPayDialog] " + this.configOrServerError);
         }
     }
 
-    private void dungServer() {
+    private synchronized void dungServer() {
         if (localServer != null) {
             try {
                 localServer.stop(0);
+            } catch (Exception ignored) {
+                System.err.println("[VNPayDialog] " + ignored.getMessage());
+            } finally {
                 localServer = null;
-            } catch (Exception ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
+            }
         }
     }
 
@@ -192,8 +259,9 @@ public class VNPayDialog extends JDialog {
         });
 
         getRootPane().registerKeyboardAction(e -> {
-            xacNhanThanhCong = false;
-            dungServer();
+            if (!daNhanCallback.get()) {
+                xacNhanThanhCong = false;
+            }
             dispose();
         }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
 
@@ -263,6 +331,15 @@ public class VNPayDialog extends JDialog {
         lblTrangThai.setForeground(new Color(0x02, 0x84, 0xC7));
         lblTrangThai.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+        if (configOrServerError != null || paymentUrl == null) {
+            String errText = configOrServerError != null ? configOrServerError : "Không thể tạo liên kết thanh toán VNPay.";
+            btnMoWeb.setEnabled(false);
+            lblTrangThai.setText("✕ " + errText);
+            lblTrangThai.setForeground(new Color(0xDC, 0x26, 0x26));
+            lblQRCode.setText("<html><center><b style='color:#DC2626;'>Không thể khởi tạo VNPay</b><br><small>"
+                    + escapeHtml(errText) + "</small></center></html>");
+        }
+
         // Bảng tóm tắt thông tin thanh toán chuẩn hóa thương mại
         JPanel pnlCardTest = new JPanel(new GridBagLayout());
         pnlCardTest.setBackground(Color.WHITE);
@@ -309,8 +386,9 @@ public class VNPayDialog extends JDialog {
         btnHuy.setFocusPainted(false);
         btnHuy.setBorder(new LineBorder(new Color(0xCB, 0xD5, 0xE1), 1, true));
         btnHuy.addActionListener(e -> {
-            xacNhanThanhCong = false;
-            dungServer();
+            if (!daNhanCallback.get()) {
+                xacNhanThanhCong = false;
+            }
             dispose();
         });
 
@@ -396,16 +474,21 @@ public class VNPayDialog extends JDialog {
      * Tải mã QR dẫn thẳng tới liên kết thanh toán VNPay
      */
     private void taiMaQRBatDongBo() {
-        SwingWorker<BufferedImage, Void> worker = new SwingWorker<>() {
+        if (configOrServerError != null || paymentUrl == null || paymentUrl.isBlank()) {
+            return;
+        }
+        qrWorker = new SwingWorker<>() {
             @Override
             protected BufferedImage doInBackground() {
+                if (isCancelled()) return null;
+                HttpURLConnection conn = null;
                 try {
                     // Tạo mã QR dẫn đến paymentUrl bằng API sinh QR nhanh
                     String qrApiUrl = "https://api.qrserver.com/v1/create-qr-code/?size=260x260&data="
                             + URLEncoder.encode(paymentUrl, StandardCharsets.UTF_8);
 
                     URL url = new URL(qrApiUrl);
-                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn = (HttpURLConnection) url.openConnection();
                     conn.setConnectTimeout(4000);
                     conn.setReadTimeout(5000);
                     conn.setRequestProperty("User-Agent", "Mozilla/5.0");
@@ -415,7 +498,11 @@ public class VNPayDialog extends JDialog {
                             return ImageIO.read(in);
                         }
                     }
-                } catch (Exception ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
+                } catch (Exception ignored) {
+                    System.err.println("[VNPayDialog] " + ignored.getMessage());
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
 
                 // Fallback nếu mất mạng: Tự vẽ một khung icon VNPay
                 return taoHinhAnhFallback(260, 260);
@@ -423,9 +510,10 @@ public class VNPayDialog extends JDialog {
 
             @Override
             protected void done() {
+                if (isCancelled()) return;
                 try {
                     BufferedImage img = get();
-                    if (img != null) {
+                    if (img != null && lblQRCode != null) {
                         Image scaled = img.getScaledInstance(260, 260, Image.SCALE_SMOOTH);
                         lblQRCode.setText(null);
                         lblQRCode.setIcon(new ImageIcon(scaled));
@@ -434,7 +522,7 @@ public class VNPayDialog extends JDialog {
             }
         };
 
-        worker.execute();
+        qrWorker.execute();
     }
 
     private BufferedImage taoHinhAnhFallback(int w, int h) {
@@ -461,16 +549,27 @@ public class VNPayDialog extends JDialog {
         return bi;
     }
 
+    private static String escapeHtml(String raw) {
+        if (raw == null) return "";
+        return raw.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
     private static Map<String, String> phanTichQuery(String query) {
         Map<String, String> result = new HashMap<>();
         if (query == null || query.isEmpty()) return result;
         String[] pairs = query.split("&");
         for (String pair : pairs) {
             int idx = pair.indexOf("=");
-            if (idx > 0 && idx < pair.length() - 1) {
+            if (idx > 0) {
                 try {
                     String key = URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8.name());
-                    String value = URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8.name());
+                    String value = idx < pair.length() - 1
+                            ? URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8.name())
+                            : "";
                     result.put(key, value);
                 } catch (Exception ignored) { System.err.println("[VNPayDialog] " + ignored.getMessage()); }
             }

@@ -9,19 +9,21 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Data Access Object cho Nhân viên (NhanVien) và Tài khoản (TaiKhoan).
  * Quản lý liên kết 1-1 giữa NhanVien.maTaiKhoan và TaiKhoan.maTaiKhoan.
- * Đăng nhập bằng số điện thoại, mật khẩu băm SHA-256.
+ * Đăng nhập bằng số điện thoại, hỗ trợ băm mật khẩu PBKDF2/SHA-256.
  */
 public class NhanVienDAO {
 
     private static final String SELECT_BASE =
             "SELECT nv.maNhanVien, nv.hoTen, nv.chucVu, nv.soDienThoai, nv.email AS nvEmail, nv.maTaiKhoan, " +
-            "       tk.soDienThoai AS tkSdt, tk.email AS tkEmail, tk.matKhau, tk.vaiTro, tk.trangThaiHoatDong " +
+            "       tk.soDienThoai AS tkSdt, tk.email AS tkEmail, tk.matKhau, tk.vaiTro, tk.trangThaiHoatDong, " +
+            "       tk.soLanDangNhapSai, tk.thoiGianKhoaTam " +
             "FROM NhanVien nv " +
             "LEFT JOIN TaiKhoan tk ON nv.maTaiKhoan = tk.maTaiKhoan ";
 
@@ -248,10 +250,10 @@ public class NhanVienDAO {
     }
 
     /**
-     * Đặt lại mật khẩu tài khoản nhân viên (nhận mã hash SHA-256).
+     * Đặt lại mật khẩu tài khoản nhân viên và xóa bộ đếm khóa tạm.
      */
     public boolean resetMatKhau(String maNVHoacSdt, String matKhauMoiHash) throws SQLException {
-        String sql = "UPDATE TaiKhoan SET matKhau = ? WHERE maTaiKhoan = ? OR soDienThoai = ?";
+        String sql = "UPDATE TaiKhoan SET matKhau = ?, soLanDangNhapSai = 0, thoiGianKhoaTam = NULL WHERE maTaiKhoan = ? OR soDienThoai = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, matKhauMoiHash);
@@ -262,10 +264,12 @@ public class NhanVienDAO {
     }
 
     /**
-     * Bật/tắt trạng thái hoạt động của tài khoản (Khóa/Mở khóa).
+     * Bật/tắt trạng thái hoạt động của tài khoản (Khóa/Mở khóa). Khi mở khóa sẽ reset khóa tạm.
      */
     public boolean toggleTrangThai(String maNVHoacSdt, boolean trangThaiMoi) throws SQLException {
-        String sql = "UPDATE TaiKhoan SET trangThaiHoatDong = ? WHERE maTaiKhoan = ? OR soDienThoai = ?";
+        String sql = trangThaiMoi
+                ? "UPDATE TaiKhoan SET trangThaiHoatDong = ?, soLanDangNhapSai = 0, thoiGianKhoaTam = NULL WHERE maTaiKhoan = ? OR soDienThoai = ?"
+                : "UPDATE TaiKhoan SET trangThaiHoatDong = ? WHERE maTaiKhoan = ? OR soDienThoai = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setBoolean(1, trangThaiMoi);
@@ -291,6 +295,9 @@ public class NhanVienDAO {
                     rs.getString("vaiTro"),
                     rs.getBoolean("trangThaiHoatDong")
             );
+            tk.setSoLanDangNhapSai(rs.getInt("soLanDangNhapSai"));
+            Timestamp lockTs = rs.getTimestamp("thoiGianKhoaTam");
+            tk.setThoiGianKhoaTam(lockTs != null ? lockTs.toLocalDateTime() : null);
         }
         return new NhanVien(
                 rs.getString("maNhanVien"),

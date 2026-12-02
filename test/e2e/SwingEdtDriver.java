@@ -7,7 +7,9 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
+import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
@@ -19,6 +21,7 @@ import javax.swing.text.JTextComponent;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dialog;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
@@ -26,6 +29,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -226,32 +230,171 @@ public final class SwingEdtDriver {
     }
 
     public static JTextField findTextFieldByPlaceholderOrLabel(Container root, String hint) {
-        String needle = hint == null ? "" : hint.toLowerCase();
+        if (root == null) {
+            return null;
+        }
+        String needle = hint == null ? "" : hint.trim().toLowerCase(Locale.ROOT);
         List<JTextField> fields = findComponentsByType(root, JTextField.class);
+
+        // Priority 1: field's own placeholderText, toolTipText, or name
         for (JTextField tf : fields) {
             Object ph = tf.getClientProperty("JTextField.placeholderText");
-            if (ph != null && ph.toString().toLowerCase().contains(needle)) {
+            if (ph != null && ph.toString().toLowerCase(Locale.ROOT).contains(needle)) {
                 return tf;
             }
             String tip = tf.getToolTipText();
-            if (tip != null && tip.toLowerCase().contains(needle)) {
+            if (tip != null && tip.toLowerCase(Locale.ROOT).contains(needle)) {
                 return tf;
             }
             String name = tf.getName();
-            if (name != null && name.toLowerCase().contains(needle)) {
+            if (name != null && name.toLowerCase(Locale.ROOT).contains(needle)) {
                 return tf;
             }
-            Container parent = tf.getParent();
-            if (parent != null) {
-                for (Component sibling : parent.getComponents()) {
-                    if (sibling instanceof JLabel lbl && lbl.getText() != null
-                            && lbl.getText().toLowerCase().contains(needle)) {
-                        return tf;
-                    }
+        }
+
+        // Priority 2: explicit JLabel.getLabelFor() == tf in subtree
+        for (JLabel lbl : findComponentsByType(root, JLabel.class)) {
+            if (labelMatches(lbl, needle) && lbl.getLabelFor() instanceof JTextField tf) {
+                if (tf == root || SwingUtilities.isDescendingFrom(tf, root)) {
+                    return tf;
                 }
             }
         }
+
+        // Priority 3: paired sibling JLabel in tf.getParent() (spatial when laid out, component-order otherwise)
+        for (JTextField tf : fields) {
+            Container parent = tf.getParent();
+            if (parent != null && isPairedSiblingLabelMatch(parent, tf, needle)) {
+                return tf;
+            }
+        }
         return null;
+    }
+
+    private static boolean labelMatches(JLabel lbl, String needle) {
+        String txt = lbl.getText();
+        return txt != null && txt.toLowerCase(Locale.ROOT).contains(needle);
+    }
+
+    private static boolean isPairedSiblingLabelMatch(Container parent, JTextField tf, String needle) {
+        Component[] comps = parent.getComponents();
+        if (hasLayoutBounds(comps, tf)) {
+            for (Component c : comps) {
+                if (c instanceof JLabel lbl && labelMatches(lbl, needle)) {
+                    Component target = lbl.getLabelFor();
+                    if (target != null && target != tf) {
+                        continue;
+                    }
+                    JTextComponent paired = findSpatiallyPairedField(comps, lbl);
+                    if (paired == tf) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        int tfIdx = -1;
+        int textCount = 0;
+        int labelCount = 0;
+        JLabel soleLabel = null;
+        for (int i = 0; i < comps.length; i++) {
+            Component c = comps[i];
+            if (c == tf) {
+                tfIdx = i;
+            }
+            if (c instanceof JTextComponent) {
+                textCount++;
+            } else if (c instanceof JLabel lbl) {
+                labelCount++;
+                soleLabel = lbl;
+            }
+        }
+
+        if (tfIdx > 0) {
+            for (int j = tfIdx - 1; j >= 0; j--) {
+                Component prev = comps[j];
+                if (prev instanceof JLabel lbl) {
+                    if (lbl.getLabelFor() != null && lbl.getLabelFor() != tf) {
+                        return false;
+                    }
+                    return labelMatches(lbl, needle);
+                }
+                if (isControlBoundary(prev)) {
+                    break;
+                }
+            }
+        }
+
+        // Single-field + single-label parent fallback (e.g. BorderLayout with CENTER added before WEST/NORTH)
+        if (textCount == 1 && labelCount == 1 && soleLabel != null) {
+            Component target = soleLabel.getLabelFor();
+            if ((target == null || target == tf) && labelMatches(soleLabel, needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isControlBoundary(Component c) {
+        return c instanceof JTextComponent
+                || c instanceof JComboBox<?>
+                || c instanceof JSpinner
+                || c instanceof AbstractButton
+                || c instanceof JTable
+                || c instanceof JList<?>;
+    }
+
+    private static boolean hasLayoutBounds(Component[] comps, JTextField tf) {
+        if (tf.getWidth() <= 0 || tf.getHeight() <= 0) {
+            return false;
+        }
+        for (Component c : comps) {
+            if (c instanceof JLabel && c.getWidth() > 0 && c.getHeight() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static JTextComponent findSpatiallyPairedField(Component[] comps, JLabel lbl) {
+        Rectangle lb = lbl.getBounds();
+        int lblRight = lb.x + lb.width;
+        int lblBottom = lb.y + lb.height;
+        int lblCenterY = lb.y + lb.height / 2;
+
+        JTextComponent bestField = null;
+        long bestScore = Long.MAX_VALUE;
+        for (Component c : comps) {
+            if (!(c instanceof JTextComponent tc) || tc.getWidth() <= 0 || tc.getHeight() <= 0) {
+                continue;
+            }
+            Rectangle fb = tc.getBounds();
+            int fbRight = fb.x + fb.width;
+            int fbBottom = fb.y + fb.height;
+            int fbCenterY = fb.y + fb.height / 2;
+
+            boolean vertOverlap = Math.min(lblBottom, fbBottom) > Math.max(lb.y, fb.y)
+                    || Math.abs(lblCenterY - fbCenterY) <= Math.max(lb.height, fb.height) / 2;
+            boolean leftOf = lblRight <= fb.x + 4 && vertOverlap;
+            boolean horizOverlap = Math.min(lblRight, fbRight) > Math.max(lb.x, fb.x);
+            boolean above = lblBottom <= fb.y + 4 && horizOverlap;
+
+            if (leftOf) {
+                long score = (long) Math.max(0, fb.x - lblRight) + 2L * Math.abs(lblCenterY - fbCenterY);
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestField = tc;
+                }
+            } else if (above) {
+                long score = (long) Math.max(0, fb.y - lblBottom) + 2L * Math.abs(lb.x - fb.x);
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestField = tc;
+                }
+            }
+        }
+        return bestField;
     }
 
     public static JTable findTable(Container root) {
@@ -264,12 +407,18 @@ public final class SwingEdtDriver {
     }
 
     public static JComboBox<?> findComboBox(Container root) {
-        List<JComboBox> combos = findComponentsByType(root, JComboBox.class);
+        List<JComboBox<?>> combos = findComboBoxes(root);
         return combos.isEmpty() ? null : combos.get(0);
     }
 
-    public static List<JComboBox> findComboBoxes(Container root) {
-        return findComponentsByType(root, JComboBox.class);
+    public static List<JComboBox<?>> findComboBoxes(Container root) {
+        List<JComboBox<?>> out = new ArrayList<>();
+        for (Component c : findComponentsByType(root, Component.class)) {
+            if (c instanceof JComboBox<?> cb) {
+                out.add(cb);
+            }
+        }
+        return out;
     }
 
     public static JTabbedPane findTabbedPane(Container root) {

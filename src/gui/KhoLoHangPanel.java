@@ -46,6 +46,7 @@ public class KhoLoHangPanel extends JPanel {
         public String nhaCungCap;
         public String ngaySX;
         public String hanSD;
+        public String ngayNhap = "";
         public String giaNhap;
         public int soLuongNhap;
         public int soLuongTon;
@@ -53,12 +54,17 @@ public class KhoLoHangPanel extends JPanel {
         public String trangThaiFEFO;
 
         public LoHangRecord(String soLo, String maSP, String tenSP, String nhaCungCap, String ngaySX, String hanSD, String giaNhap, int soLuongNhap, int soLuongTon, String donVi, String trangThaiFEFO) {
+            this(soLo, maSP, tenSP, nhaCungCap, ngaySX, hanSD, "", giaNhap, soLuongNhap, soLuongTon, donVi, trangThaiFEFO);
+        }
+
+        public LoHangRecord(String soLo, String maSP, String tenSP, String nhaCungCap, String ngaySX, String hanSD, String ngayNhap, String giaNhap, int soLuongNhap, int soLuongTon, String donVi, String trangThaiFEFO) {
             this.soLo = soLo;
             this.maSP = maSP;
             this.tenSP = tenSP;
             this.nhaCungCap = nhaCungCap;
             this.ngaySX = ngaySX;
             this.hanSD = hanSD;
+            this.ngayNhap = ngayNhap != null ? ngayNhap : "";
             this.giaNhap = giaNhap;
             this.soLuongNhap = soLuongNhap;
             this.soLuongTon = soLuongTon;
@@ -70,22 +76,29 @@ public class KhoLoHangPanel extends JPanel {
     private static final List<LoHangRecord> DANH_SACH_LO_HANG = new ArrayList<>();
     private static final List<KhoLoHangPanel> INSTANCES = new ArrayList<>();
 
+    private static String xacDinhTrangThaiFEFO(java.time.LocalDate hanSuDung, int soLuongTon) {
+        if (soLuongTon <= 0) return "ĐÃ HẾT TỒN LÔ";
+        long days = hanSuDung != null ? java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), hanSuDung) : 999;
+        if (days < 0) return "ĐÃ HẾT HẠN SỬ DỤNG";
+        if (days == 0) return "CẬN DATE NGUY CẤP (0 ngày - Hôm nay) - CẦN THANH LÝ";
+        if (days <= 30) return "CẬN DATE NGUY CẤP (" + days + " ngày) - CẦN THANH LÝ";
+        if (days <= 60) return "CẬN DATE (" + days + " ngày) - ƯU TIÊN XUẤT SỚM";
+        return "HẠN DÙNG AN TOÀN (> 60 ngày)";
+    }
+
     private static void khoiTaoLoHangMacDinhNeuCan() {
         if (DANH_SACH_LO_HANG.isEmpty()) {
             try {
                 bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
                 List<entity.LoHang> dbList = khoBus.layDanhSachLoHang();
+                DateTimeFormatter dtfNgay = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                DateTimeFormatter dtfNgayGio = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
                 if (dbList != null && !dbList.isEmpty()) {
                     for (entity.LoHang lh : dbList) {
-                        String nsxStr = lh.getNgaySanXuat() != null ? lh.getNgaySanXuat().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "";
-                        String hsdStr = lh.getHanSuDung() != null ? lh.getHanSuDung().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "";
-                        long days = lh.getHanSuDung() != null ? java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), lh.getHanSuDung()) : 999;
-                        String fefo;
-                        if (lh.getSoLuongTon() <= 0) fefo = "ĐÃ HẾT TỒN LÔ";
-                        else if (days <= 0) fefo = "ĐÃ HẾT HẠN SỬ DỤNG";
-                        else if (days <= 30) fefo = "CẬN DATE NGUY CẤP (" + days + " ngày) - CẦN THANH LÝ";
-                        else if (days <= 60) fefo = "CẬN DATE (" + days + " ngày) - ƯU TIÊN XUẤT SỚM";
-                        else fefo = "HẠN DÙNG AN TOÀN (> 60 ngày)";
+                        String nsxStr = lh.getNgaySanXuat() != null ? lh.getNgaySanXuat().format(dtfNgay) : "";
+                        String hsdStr = lh.getHanSuDung() != null ? lh.getHanSuDung().format(dtfNgay) : "";
+                        String ngayNhapStr = lh.getNgayNhap() != null ? lh.getNgayNhap().format(dtfNgayGio) : "";
+                        String fefo = xacDinhTrangThaiFEFO(lh.getHanSuDung(), lh.getSoLuongTon());
 
                         String dvtCoSo = (lh.getSanPham() != null && lh.getSanPham().getDonViCoSo() != null && !lh.getSanPham().getDonViCoSo().isEmpty())
                                 ? lh.getSanPham().getDonViCoSo() : "Đơn vị";
@@ -96,6 +109,7 @@ public class KhoLoHangPanel extends JPanel {
                                 lh.getNhaCungCap() != null ? lh.getNhaCungCap().getTenNhaCungCap() : "",
                                 nsxStr,
                                 hsdStr,
+                                ngayNhapStr,
                                 String.format("%,d đ", lh.getDonGiaNhapCoSo() != null ? lh.getDonGiaNhapCoSo().longValue() : 0L),
                                 lh.getSoLuongNhap(),
                                 lh.getSoLuongTon(),
@@ -134,20 +148,34 @@ public class KhoLoHangPanel extends JPanel {
         khoiTaoLoHangMacDinhNeuCan();
         int canTru = soLuongMua;
         bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        DateTimeFormatter dtfNgay = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         for (LoHangRecord lo : DANH_SACH_LO_HANG) {
             boolean match = lo.maSP.equalsIgnoreCase(maSP) || lo.tenSP.equalsIgnoreCase(maSP);
-            if (match && lo.soLuongTon > 0 && canTru > 0) {
-                int tru = Math.min(lo.soLuongTon, canTru);
-                lo.soLuongTon -= tru;
-                canTru -= tru;
-                try { khoBus.truTonKho(lo.soLo, tru); } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
-                if (lo.soLuongTon == 0) {
-                    lo.trangThaiFEFO = "ĐÃ HẾT TỒN LÔ";
-                } else if (lo.soLuongTon <= 10 && !lo.trangThaiFEFO.toUpperCase().contains("CẬN DATE")
-                        && !lo.trangThaiFEFO.toUpperCase().contains("NGUY CẤP")
-                        && !lo.trangThaiFEFO.toUpperCase().contains("HẾT HẠN")) {
-                    lo.trangThaiFEFO = "SẮP HẾT TỒN (" + lo.soLuongTon + " " + lo.donVi + ") - ƯU TIÊN";
-                }
+            if (!match || lo.soLuongTon <= 0 || canTru <= 0) {
+                continue;
+            }
+            if (lo.trangThaiFEFO != null && lo.trangThaiFEFO.toUpperCase().contains("ĐÃ HẾT HẠN")) {
+                continue;
+            }
+            if (lo.hanSD != null && !lo.hanSD.isBlank()) {
+                try {
+                    java.time.LocalDate hsd = java.time.LocalDate.parse(lo.hanSD.trim(), dtfNgay);
+                    if (hsd.isBefore(today)) {
+                        continue;
+                    }
+                } catch (Exception ignored) {}
+            }
+            int tru = Math.min(lo.soLuongTon, canTru);
+            lo.soLuongTon -= tru;
+            canTru -= tru;
+            try { khoBus.truTonKho(lo.soLo, tru); } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
+            if (lo.soLuongTon == 0) {
+                lo.trangThaiFEFO = "ĐÃ HẾT TỒN LÔ";
+            } else if (lo.soLuongTon <= 10 && !lo.trangThaiFEFO.toUpperCase().contains("CẬN DATE")
+                    && !lo.trangThaiFEFO.toUpperCase().contains("NGUY CẤP")
+                    && !lo.trangThaiFEFO.toUpperCase().contains("HẾT HẠN")) {
+                lo.trangThaiFEFO = "SẮP HẾT TỒN (" + lo.soLuongTon + " " + lo.donVi + ") - ƯU TIÊN";
             }
         }
         for (KhoLoHangPanel inst : INSTANCES) {
@@ -317,18 +345,21 @@ public class KhoLoHangPanel extends JPanel {
         cboLocHSD.setPreferredSize(new Dimension(260, 36));
 
         JButton btnKiemKe = ThemeColors.createSecondaryButton("Kiểm kê tồn kho", IconHelper.getIcon(IconHelper.CLIPBOARD_CHECK, 14, ThemeColors.TEXT_SECONDARY));
+        JButton btnPhieuNhap = ThemeColors.createSecondaryButton("Xuất Phiếu nhập lô (.txt)", IconHelper.getIcon(IconHelper.FILE_TEXT, 14, ThemeColors.TEXT_SECONDARY));
         btnNhapLo.setEnabled(UserSession.canAccessNhom3CapNhatNhapKho());
         btnKiemKe.setEnabled(UserSession.canAccessNhom3CapNhatNhapKho());
 
-        btnNhapLo.addActionListener(e -> moDialogNhapHang());
+        btnNhapLo.addActionListener(e -> moDialogNhapHang(true));
         btnKiemKe.addActionListener(e -> xuLyKiemKe());
+        btnPhieuNhap.addActionListener(e -> xuatPhieuNhapLoDangChon());
 
         pnlToolbar.add(btnNhapLo);
         pnlToolbar.add(new JLabel("Lọc theo HSD:"));
         pnlToolbar.add(cboLocHSD);
         pnlToolbar.add(btnKiemKe);
+        pnlToolbar.add(btnPhieuNhap);
 
-        String[] cols = {"Số lô", "Mã SP", "Tên sản phẩm", "Nhà cung cấp", "Ngày sản xuất", "Hạn sử dụng", "Giá nhập cơ sở", "Số lượng nhập", "Số lượng tồn", "Trạng thái FEFO"};
+        String[] cols = {"Số lô", "Mã SP", "Tên sản phẩm", "Nhà cung cấp", "Ngày sản xuất", "Hạn sử dụng", "Ngày nhập", "Giá nhập cơ sở", "Số lượng nhập", "Số lượng tồn", "Trạng thái FEFO"};
         modelLoHang = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int col) { return false; }
@@ -361,18 +392,18 @@ public class KhoLoHangPanel extends JPanel {
                 return c;
             }
         };
-        tblLoHang.getColumnModel().getColumn(9).setCellRenderer(fefoRenderer);
+        tblLoHang.getColumnModel().getColumn(10).setCellRenderer(fefoRenderer);
 
         cboLocHSD.addActionListener(e -> {
             int idx = cboLocHSD.getSelectedIndex();
             if (idx == 0) {
                 sorterLoHang.setRowFilter(null);
             } else if (idx == 1) {
-                sorterLoHang.setRowFilter(RowFilter.regexFilter("(?iu)Cận date|Nguy cấp|Hết hạn", 9));
+                sorterLoHang.setRowFilter(RowFilter.regexFilter("(?iu)Cận date|Nguy cấp|Hết hạn", 10));
             } else if (idx == 2) {
-                sorterLoHang.setRowFilter(RowFilter.regexFilter("(?iu)Nguy cấp", 9));
+                sorterLoHang.setRowFilter(RowFilter.regexFilter("(?iu)Nguy cấp", 10));
             } else if (idx == 3) {
-                sorterLoHang.setRowFilter(RowFilter.regexFilter("(?iu)Hết hạn|Quá hạn", 9));
+                sorterLoHang.setRowFilter(RowFilter.regexFilter("(?iu)ĐÃ HẾT HẠN|Quá hạn", 10));
             }
         });
 
@@ -400,11 +431,8 @@ public class KhoLoHangPanel extends JPanel {
                             r[7] != null ? r[7].toString() : ""
                     });
                 }
-                return;
             }
         } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
-        modelSanPham.addRow(new Object[]{"SP001", "Hạt Royal Canin Kitten 2kg", "Thức ăn thú cưng", "Gói", "1", "Có", "380,000 đ", "Dành cho mèo con dưới 12 tháng"});
-        modelSanPham.addRow(new Object[]{"SP002", "Pate Whiskas Vị Cá Thu 85g", "Thức ăn thú cưng", "Lon", "1", "Có", "20,000 đ", "Pate dinh dưỡng mèo"});
     }
 
     public void lamMoiBangLoHang() {
@@ -413,6 +441,7 @@ public class KhoLoHangPanel extends JPanel {
         for (LoHangRecord lo : DANH_SACH_LO_HANG) {
             modelLoHang.addRow(new Object[]{
                     lo.soLo, lo.maSP, lo.tenSP, lo.nhaCungCap, lo.ngaySX, lo.hanSD,
+                    lo.ngayNhap != null ? lo.ngayNhap : "",
                     lo.giaNhap, lo.soLuongNhap, lo.soLuongTon, lo.trangThaiFEFO
             });
         }
@@ -444,33 +473,53 @@ public class KhoLoHangPanel extends JPanel {
     }
 
     public void moDialogNhapHang() {
+        moDialogNhapHang(false);
+    }
+
+    public void moDialogNhapHang(boolean nhapLoSpCoSan) {
         Frame topFrame = (Frame) SwingUtilities.getWindowAncestor(this);
         final NhapSanPhamVaLoHangDialog[] dlgRef = new NhapSanPhamVaLoHangDialog[1];
-        NhapSanPhamVaLoHangDialog dialog = new NhapSanPhamVaLoHangDialog(topFrame, (maSP, tenSP, danhMuc, dvtCoSo, soLo, ncc, nsx, hsd, giaNhap, giaBan, slNhap, fefo) -> {
+        NhapSanPhamVaLoHangDialog dialog = new NhapSanPhamVaLoHangDialog(topFrame, nhapLoSpCoSan, (maSP, tenSP, danhMuc, dvtCoSo, soLo, ncc, nsx, hsd, giaNhap, giaBan, slNhap, fefo) -> {
             // 1. Ghi nhận trực tiếp vào CSDL qua KhoLoHangBus trước khi đồng bộ giao diện
             try {
                 bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
-                entity.DanhMucHang dm = khoBus.layDanhSachDanhMuc().stream()
-                        .filter(x -> danhMuc.equals(x.getTenDanhMuc())).findFirst().orElse(null);
-                entity.DonViTinh dvt = khoBus.layDanhSachDonViTinh().stream()
-                        .filter(x -> dvtCoSo.equals(x.getTenDonVi())).findFirst().orElse(null);
                 entity.NhaCungCap nccRef = khoBus.layDanhSachNhaCungCap().stream()
                         .filter(x -> ncc.equals(x.getTenNhaCungCap())).findFirst().orElse(null);
-                if (dm == null || dvt == null || nccRef == null) {
-                    throw new IllegalStateException("Danh mục, đơn vị tính hoặc nhà cung cấp không tồn tại trong CSDL");
+                if (nccRef == null) {
+                    throw new IllegalArgumentException("Nhà cung cấp [" + ncc + "] không tồn tại trong CSDL!");
                 }
-                String maVach = (dlgRef[0] != null) ? dlgRef[0].getMaVach() : "";
-                entity.SanPham spMoi = new entity.SanPham(maSP, dm, tenSP, maVach, dvtCoSo, java.math.BigDecimal.valueOf(giaBan), "Nhập kho mới");
-                entity.QuyDoiDonVi qd = new entity.QuyDoiDonVi(utils.MaTuSinhHelper.sinhMaQuyDoi(), spMoi, dvt, 1, true, java.math.BigDecimal.valueOf(giaBan));
                 java.time.format.DateTimeFormatter dtfParse = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
                 java.time.LocalDate dNgaySX = java.time.LocalDate.parse(nsx, dtfParse);
                 java.time.LocalDate dHanSD = java.time.LocalDate.parse(hsd, dtfParse);
-                entity.LoHang lhMoi = new entity.LoHang(soLo, spMoi, nccRef, dNgaySX, dHanSD, java.math.BigDecimal.valueOf(giaNhap), slNhap, slNhap);
-                if (!khoBus.nhapSanPhamVaLoHang(spMoi, qd, lhMoi)) {
-                    throw new IllegalStateException("Transaction sản phẩm/quy đổi/lô hàng đã rollback");
+
+                entity.SanPham spExisting = khoBus.laySanPhamById(maSP);
+                entity.SanPham spTruyen;
+                entity.QuyDoiDonVi qdTruyen = null;
+                if (spExisting != null) {
+                    spTruyen = spExisting;
+                } else {
+                    entity.DanhMucHang dm = khoBus.layDanhSachDanhMuc().stream()
+                            .filter(x -> danhMuc.equals(x.getTenDanhMuc())).findFirst().orElse(null);
+                    entity.DonViTinh dvt = khoBus.layDanhSachDonViTinh().stream()
+                            .filter(x -> dvtCoSo.equals(x.getTenDonVi())).findFirst().orElse(null);
+                    if (dm == null || dvt == null) {
+                        throw new IllegalArgumentException("Danh mục hoặc đơn vị tính cơ sở không tồn tại trong CSDL!");
+                    }
+                    String maVach = (dlgRef[0] != null) ? dlgRef[0].getMaVach() : "";
+                    spTruyen = new entity.SanPham(maSP, dm, tenSP, maVach, dvtCoSo, java.math.BigDecimal.valueOf(giaBan), "Nhập kho mới");
+                    qdTruyen = new entity.QuyDoiDonVi(utils.MaTuSinhHelper.sinhMaQuyDoi(), spTruyen, dvt, 1, true, java.math.BigDecimal.valueOf(giaBan));
+                }
+
+                entity.LoHang lhMoi = new entity.LoHang(soLo, spTruyen, nccRef, dNgaySX, dHanSD, java.math.BigDecimal.valueOf(giaNhap), slNhap, slNhap);
+                lhMoi.setNgayNhap(LocalDateTime.now());
+                if (!khoBus.nhapSanPhamVaLoHang(spTruyen, qdTruyen, lhMoi)) {
+                    throw new IllegalStateException("Không thể ghi nhận giao dịch nhập kho vào CSDL (transaction đã rollback).");
                 }
             } catch (Exception ex) {
                 System.err.println("[KhoLoHangPanel] Lỗi lưu CSDL SQL Server: " + ex.getMessage());
+                if (dlgRef[0] != null) {
+                    dlgRef[0].setLastErrorMessage(ex.getMessage());
+                }
                 return false;
             }
 
@@ -483,6 +532,64 @@ public class KhoLoHangPanel extends JPanel {
         });
         dlgRef[0] = dialog;
         dialog.setVisible(true);
+    }
+
+    private void xuatPhieuNhapLoDangChon() {
+        int viewRow = (tblLoHang != null) ? tblLoHang.getSelectedRow() : -1;
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một lô hàng trong bảng để xuất Phiếu nhập lô!",
+                    "Chưa chọn lô hàng", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        int modelRow = tblLoHang.convertRowIndexToModel(viewRow);
+        String soLo = String.valueOf(modelLoHang.getValueAt(modelRow, 0));
+        LoHangRecord target = null;
+        for (LoHangRecord r : DANH_SACH_LO_HANG) {
+            if (soLo.equalsIgnoreCase(r.soLo)) {
+                target = r;
+                break;
+            }
+        }
+        if (target == null) {
+            JOptionPane.showMessageDialog(this, "Không tìm thấy thông tin lô [" + soLo + "]!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        try {
+            File dir = new File("export");
+            if (!dir.exists()) dir.mkdirs();
+            String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+            File outFile = new File(dir, "PhieuNhapLo_" + target.soLo.replaceAll("[^A-Za-z0-9_-]", "_") + "_" + ts + ".txt");
+            long donGiaNum = 0L;
+            try {
+                donGiaNum = Long.parseLong(target.giaNhap.replaceAll("[^0-9]", ""));
+            } catch (Exception ignored) {}
+            String nguoiXuat = UserSession.getFullName() != null ? UserSession.getFullName() : "N/A";
+            try (PrintWriter pw = new PrintWriter(new OutputStreamWriter(new FileOutputStream(outFile), StandardCharsets.UTF_8))) {
+                pw.println("======================================================================");
+                pw.println("                     PHIẾU NHẬP LÔ HÀNG VÀO KHO                       ");
+                pw.println("                   CỬA HÀNG THÚ CƯNG MIO PET SHOP                     ");
+                pw.println("======================================================================");
+                pw.println("Số lô hàng     : " + target.soLo);
+                pw.println("Ngày giờ nhập  : " + (target.ngayNhap != null && !target.ngayNhap.isBlank() ? target.ngayNhap : "N/A"));
+                pw.println("Người xuất     : " + nguoiXuat);
+                pw.println("Nhà cung cấp   : " + target.nhaCungCap);
+                pw.println("----------------------------------------------------------------------");
+                pw.println("Mã sản phẩm    : " + target.maSP);
+                pw.println("Tên sản phẩm   : " + target.tenSP);
+                pw.println("Ngày sản xuất  : " + target.ngaySX + "    |    Hạn sử dụng: " + target.hanSD);
+                pw.println("Trạng thái FEFO: " + target.trangThaiFEFO);
+                pw.println("Số lượng nhập  : " + target.soLuongNhap + " " + target.donVi);
+                pw.println("Số lượng tồn   : " + target.soLuongTon + " " + target.donVi);
+                pw.println("Đơn giá nhập   : " + target.giaNhap);
+                pw.println("Thành tiền nhập: " + df.format(donGiaNum * target.soLuongNhap));
+                pw.println("======================================================================");
+            }
+            JOptionPane.showMessageDialog(this,
+                    "Đã xuất Phiếu nhập lô hàng thành công!\n• Đường dẫn: " + outFile.getAbsolutePath(),
+                    "Xuất phiếu nhập thành công", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Không thể xuất phiếu nhập lô: " + ex.getMessage(), "Lỗi xuất file", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     public void nhapKhoHangHoa() {
@@ -508,7 +615,7 @@ public class KhoLoHangPanel extends JPanel {
             java.util.List<java.util.List<String>> rows = new ArrayList<>();
             rows.add(java.util.Arrays.asList(
                     "Số lô", "Mã sản phẩm", "Tên sản phẩm", "Nhà cung cấp",
-                    "Ngày sản xuất", "Hạn sử dụng", "Giá nhập", "Số lượng nhập", "Số lượng tồn", "Đơn vị tính", "Trạng thái FEFO"
+                    "Ngày sản xuất", "Hạn sử dụng", "Ngày nhập", "Giá nhập", "Số lượng nhập", "Số lượng tồn", "Đơn vị tính", "Trạng thái FEFO"
             ));
 
             for (LoHangRecord lo : DANH_SACH_LO_HANG) {
@@ -519,6 +626,7 @@ public class KhoLoHangPanel extends JPanel {
                         lo.nhaCungCap != null ? lo.nhaCungCap : "",
                         lo.ngaySX != null ? lo.ngaySX : "",
                         lo.hanSD != null ? lo.hanSD : "",
+                        lo.ngayNhap != null ? lo.ngayNhap : "",
                         lo.giaNhap != null ? lo.giaNhap : "",
                         String.valueOf(lo.soLuongNhap),
                         String.valueOf(lo.soLuongTon),
@@ -545,66 +653,68 @@ public class KhoLoHangPanel extends JPanel {
     private void moDialogQuyDoi() {
         Frame topFrame = (Frame) SwingUtilities.getWindowAncestor(this);
         ThietLapQuyDoiDialog dialog = new ThietLapQuyDoiDialog(topFrame, (maSP, tenSP, donViMoi, tyLe, giaBan) -> {
-            //  Thêm dòng quy đổi mới vào bảng hiển thị của Tab Kho
-            modelSanPham.addRow(new Object[]{
-                    maSP, tenSP, "Thức ăn thú cưng", donViMoi, String.valueOf(tyLe), "Không", df.format(giaBan), "Quy cách đóng gói mới"
-            });
-
-            //  Đẩy thẳng món quy cách này sang bộ nhớ của quầy POS
+            lamMoiBangSanPhamTuDatabase();
             BanHangPOSPanel.dongBoToanBoCatalogVaGiaoDien();
         });
         dialog.setVisible(true);
     }
 
     private void xuLyKiemKe() {
-        int row = tblLoHang.getSelectedRow();
-        if (row < 0) {
+        int viewRow = tblLoHang.getSelectedRow();
+        if (viewRow < 0) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn lô hàng cần kiểm kê tồn kho!", "Nhắc nhở", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
 
-        String soLo = (String) tblLoHang.getValueAt(row, 0);
-        String tenSP = (String) tblLoHang.getValueAt(row, 2);
-        int tonHienTai = (int) tblLoHang.getValueAt(row, 8);
+        int modelRow = tblLoHang.convertRowIndexToModel(viewRow);
+        String soLo = (String) modelLoHang.getValueAt(modelRow, 0);
+        String tenSP = (String) modelLoHang.getValueAt(modelRow, 2);
+        int tonHienTai = (int) modelLoHang.getValueAt(modelRow, 9);
 
         String input = JOptionPane.showInputDialog(this,
                 "Lô hàng: " + soLo + " - " + tenSP + "\n" +
                 "Số lượng tồn trên hệ thống: " + tonHienTai + "\n\n" +
-                "Nhập số lượng kiểm kê thực tế tại kho:",
+                "Nhập số lượng kiểm kê thực tế tại kho (>= 0):",
                 tonHienTai);
 
-        if (input != null && !input.trim().isEmpty()) {
-            try {
-                int tonThucTe = Integer.parseInt(input.trim());
-                bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
-                for (LoHangRecord lo : DANH_SACH_LO_HANG) {
-                    if (lo.soLo.equalsIgnoreCase(soLo)) {
-                        boolean ok = khoBus.capNhatSoLuongTon(soLo, Math.max(0, tonThucTe));
-                        if (!ok) {
-                            JOptionPane.showMessageDialog(this, "Không thể cập nhật số lượng tồn vào CSDL!", "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
-                            return;
-                        }
-                        lo.soLuongTon = Math.max(0, tonThucTe);
-                        if (lo.soLuongTon == 0) {
-                            lo.trangThaiFEFO = "ĐÃ HẾT TỒN LÔ";
-                        }
-                        break;
-                    }
-                }
-                for (KhoLoHangPanel inst : INSTANCES) {
-                    inst.lamMoiBangLoHang();
-                    inst.lamMoiBangROP();
-                }
-                TongQuanPanel.lamMoiDuLieuDashboardAll();
-                int diff = tonThucTe - tonHienTai;
-                String msg = diff == 0 ? "Số lượng tồn kho khớp chính xác!" :
-                        ("Đã điều chỉnh lệch kho: " + (diff > 0 ? "+" : "") + diff + " đơn vị.");
+        if (input == null) {
+            return;
+        }
+        if (input.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập số lượng kiểm kê hợp lệ (>= 0)!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        try {
+            int tonThucTe = Integer.parseInt(input.trim());
+            if (tonThucTe < 0) {
                 JOptionPane.showMessageDialog(this,
-                        "CẬP NHẬT BIÊN BẢN KIỂM KÊ THÀNH CÔNG!\n" + msg,
-                        "Kiểm kê hoàn tất", JOptionPane.INFORMATION_MESSAGE);
-            } catch (NumberFormatException e) {
-                JOptionPane.showMessageDialog(this, "Số lượng kiểm kê phải là số nguyên dương!", "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
+                        "Số lượng tồn kiểm kê không được âm (< 0)!\nNếu lô hàng đã hết, vui lòng nhập chính xác 0.",
+                        "Dữ liệu không hợp lệ", JOptionPane.ERROR_MESSAGE);
+                return;
             }
+
+            bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
+            boolean ok = khoBus.capNhatSoLuongTon(soLo, tonThucTe);
+            if (!ok) {
+                JOptionPane.showMessageDialog(this, "Không thể cập nhật số lượng tồn vào CSDL!", "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            dongBoLoHangTuDatabase();
+            BanHangPOSPanel.dongBoToanBoCatalogVaGiaoDien();
+            TongQuanPanel.lamMoiDuLieuDashboardAll();
+
+            int diff = tonThucTe - tonHienTai;
+            String msg = diff == 0 ? "Số lượng tồn kho khớp chính xác!" :
+                    ("Đã điều chỉnh lệch kho: " + (diff > 0 ? "+" : "") + diff + " đơn vị.");
+            JOptionPane.showMessageDialog(this,
+                    "CẬP NHẬT BIÊN BẢN KIỂM KÊ THÀNH CÔNG!\n" + msg,
+                    "Kiểm kê hoàn tất", JOptionPane.INFORMATION_MESSAGE);
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Số lượng kiểm kê phải là số nguyên không âm (>= 0)!", "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException | SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
         }
     }
 

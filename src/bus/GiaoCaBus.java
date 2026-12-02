@@ -225,8 +225,6 @@ public class GiaoCaBus {
                 ca,
                 tienDauCa,
                 BigDecimal.ZERO,
-                BigDecimal.ZERO,
-                BigDecimal.ZERO,
                 "",
                 null
         );

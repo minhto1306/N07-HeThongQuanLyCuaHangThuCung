@@ -3,6 +3,7 @@ package gui;
 import bus.BanHangBus;
 import bus.SpaPassBus;
 import bus.ThuCungBus;
+import entity.GoiSpaPass;
 import entity.HoSoSucKhoe;
 import entity.HoSoThuCung;
 import entity.KhachHang;
@@ -24,7 +25,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Panel Quản lý Thú cưng, Dịch vụ & Khách hàng Thành viên.
@@ -46,7 +52,11 @@ public class ThuCungDichVuPanel extends JPanel {
 
     private final SpaPassBus SpaPassBus = new SpaPassBus();
     private DefaultTableModel modelHoSo;
+    private JTable tblHoSo;
+    private final List<HoSoThuCung> dsHoSoHienTai = new ArrayList<>();
     private DefaultTableModel modelSucKhoe;
+    private JTable tblSucKhoe;
+    private final List<HoSoSucKhoe> dsSucKhoeHienTai = new ArrayList<>();
     private DefaultTableModel modelKhachHang;
     private JTable tblKhachHang;
     private JTextField txtTimKhachHang;
@@ -162,11 +172,11 @@ public class ThuCungDichVuPanel extends JPanel {
             public boolean isCellEditable(int row, int col) { return false; }
         };
 
-        JTable tbl = taoBangChuan(modelHoSo);
+        tblHoSo = taoBangChuan(modelHoSo);
         napDuLieuHoSoThuCung("");
 
         pnl.add(pnlToolbar, BorderLayout.NORTH);
-        pnl.add(new JScrollPane(tbl), BorderLayout.CENTER);
+        pnl.add(new JScrollPane(tblHoSo), BorderLayout.CENTER);
         return pnl;
     }
 
@@ -176,9 +186,11 @@ public class ThuCungDichVuPanel extends JPanel {
 
     private void napDuLieuHoSoThuCung(String tuKhoa) {
         modelHoSo.setRowCount(0);
+        dsHoSoHienTai.clear();
         String kw = tuKhoa == null ? "" : tuKhoa.trim();
         List<HoSoThuCung> list = kw.isEmpty() ? controller.layDanhSachHoSoThuCung(10) : controller.timKiemHoSoThuCung(kw);
         for (HoSoThuCung hs : list) {
+            dsHoSoHienTai.add(hs);
             ThuCung tc = hs.getThuCung();
             String chu = hs.getKhachHang() != null ? hs.getKhachHang().getHoTen() : "Khách vãng lai";
             String sdt = hs.getKhachHang() != null ? hs.getKhachHang().getSoDienThoai() : "";
@@ -205,15 +217,18 @@ public class ThuCungDichVuPanel extends JPanel {
 
         JTextField txtTen = new JTextField();
         JTextField txtGiong = new JTextField("Mèo Anh Lông Ngắn");
+        JTextField txtNgaySinh = new JTextField();
+        txtNgaySinh.putClientProperty("JTextField.placeholderText", "dd/MM/yyyy (để trống nếu chưa rõ)");
         JComboBox<String> cboSex = new JComboBox<>(new String[]{"Đực", "Cái"});
-        JTextField txtChu = new JTextField("Nguyễn Văn An");
+        JTextField txtChu = new JTextField();
         JTextField txtSdt = new JTextField();
         JTextField txtChip = new JTextField("MC-982" + maTC.replace("TC", "") + "-VN");
 
         Object[] msg = {
                 "Mã thú cưng (Hệ thống tự sinh):", txtMaTC,
-                "Tên thú cưng:", txtTen,
+                "Tên thú cưng (*):", txtTen,
                 "Giống loài:", txtGiong,
+                "Ngày sinh (dd/MM/yyyy, để trống nếu chưa rõ):", txtNgaySinh,
                 "Giới tính:", cboSex,
                 "Chủ sở hữu:", txtChu,
                 "Số điện thoại chủ:", txtSdt,
@@ -221,9 +236,38 @@ public class ThuCungDichVuPanel extends JPanel {
         };
 
         int opt = JOptionPane.showConfirmDialog(this, msg, "ĐĂNG KÝ HỒ SƠ THÚ CƯNG MỚI", JOptionPane.OK_CANCEL_OPTION);
-        if (opt == JOptionPane.OK_OPTION && !txtTen.getText().trim().isEmpty()) {
-            ThuCung tc = new ThuCung(maTC, txtTen.getText().trim(),
-                    txtGiong.getText().trim(), LocalDate.now().minusMonths(6), (String) cboSex.getSelectedItem());
+        if (opt == JOptionPane.OK_OPTION) {
+            String tenTC = txtTen.getText().trim();
+            if (tenTC.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Vui lòng nhập Tên thú cưng!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            LocalDate ngaySinh = null;
+            String rawDob = txtNgaySinh.getText().trim();
+            if (!rawDob.isEmpty()) {
+                try {
+                    DateTimeFormatter strictDf = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+                    ngaySinh = LocalDate.parse(rawDob, strictDf);
+                } catch (DateTimeParseException ex) {
+                    JOptionPane.showMessageDialog(this,
+                            "Ngày sinh không hợp lệ! Vui lòng nhập đúng định dạng dd/MM/yyyy (ví dụ: 15/08/2023) hoặc để trống.",
+                            "Lỗi định dạng ngày sinh", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                if (ngaySinh.isAfter(LocalDate.now())) {
+                    JOptionPane.showMessageDialog(this, "Ngày sinh thú cưng không được lớn hơn ngày hiện tại!",
+                            "Ngày sinh không hợp lệ", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                if (ngaySinh.isBefore(LocalDate.now().minusYears(50))) {
+                    JOptionPane.showMessageDialog(this, "Ngày sinh thú cưng không hợp lệ (quá 50 năm)!",
+                            "Ngày sinh không hợp lệ", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+            }
+
+            ThuCung tc = new ThuCung(maTC, tenTC,
+                    txtGiong.getText().trim(), ngaySinh, (String) cboSex.getSelectedItem());
             boolean ok = controller.themThuCungTheoSdtChu(tc, txtChu.getText().trim(), txtSdt.getText().trim(), txtChip.getText().trim());
             if (ok) {
                 napDuLieuHoSoThuCung();
@@ -264,18 +308,20 @@ public class ThuCungDichVuPanel extends JPanel {
             public boolean isCellEditable(int row, int col) { return false; }
         };
 
-        JTable tbl = taoBangChuan(modelSucKhoe);
+        tblSucKhoe = taoBangChuan(modelSucKhoe);
         napDuLieuSucKhoe();
 
         pnl.add(pnlToolbar, BorderLayout.NORTH);
-        pnl.add(new JScrollPane(tbl), BorderLayout.CENTER);
+        pnl.add(new JScrollPane(tblSucKhoe), BorderLayout.CENTER);
         return pnl;
     }
 
     private void napDuLieuSucKhoe() {
         modelSucKhoe.setRowCount(0);
+        dsSucKhoeHienTai.clear();
         List<HoSoSucKhoe> list = controller.layDanhSachHoSoSucKhoe();
         for (HoSoSucKhoe sk : list) {
+            dsSucKhoeHienTai.add(sk);
             modelSucKhoe.addRow(new Object[]{
                     sk.getMaSucKhoe(),
                     sk.getThuCung() != null ? sk.getThuCung().getTenThuCung() : "Thú cưng",
@@ -507,6 +553,7 @@ public class ThuCungDichVuPanel extends JPanel {
     }
 
     private void moDialogThemKhachHang() {
+        boolean isManager = utils.UserSession.isQuanLy();
         JTextField txtMa = new JTextField(BanHangBus.sinhMaKhachHangMoi());
         txtMa.setEditable(false);
         txtMa.setFocusable(false);
@@ -514,6 +561,12 @@ public class ThuCungDichVuPanel extends JPanel {
         JTextField txtHoTen = new JTextField();
         JTextField txtSdt = new JTextField();
         JTextField txtDiem = new JTextField("0");
+        txtDiem.setEditable(isManager);
+        if (!isManager) {
+            txtDiem.setFocusable(false);
+            txtDiem.setBackground(new Color(0xF1, 0xF5, 0xF9));
+            txtDiem.setToolTipText("Chỉ Quản lý mới có quyền điều chỉnh điểm thủ công");
+        }
         JTextField txtEmail = new JTextField(); // thêm ô nhập email để gửi thông báo lịch hẹn
         JTextField txtDiaChi = new JTextField();
 
@@ -523,7 +576,7 @@ public class ThuCungDichVuPanel extends JPanel {
                 "Số điện thoại (10 số) (*):", txtSdt,
                 "Email nhận thông báo lịch & tiêm phòng:", txtEmail,
                 "Địa chỉ liên hệ nhà khách:", txtDiaChi,
-                "Điểm tích lũy khởi tạo:", txtDiem
+                "Điểm tích lũy khởi tạo" + (isManager ? ":" : " (Chỉ xem - Quyền Quản lý mới được sửa):"), txtDiem
         };
 
         int opt = JOptionPane.showConfirmDialog(this, msg, "THÊM KHÁCH HÀNG THÀNH VIÊN MỚI", JOptionPane.OK_CANCEL_OPTION);
@@ -535,16 +588,42 @@ public class ThuCungDichVuPanel extends JPanel {
                         "Cảnh báo", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            int diem = 0;
-            try {
-                diem = Math.max(0, Integer.parseInt(txtDiem.getText().trim()));
-            } catch (NumberFormatException ignored) { System.err.println("[ThuCungDichVuPanel] " + ignored.getMessage()); }
             String email = txtEmail.getText().trim();
+            if (!email.isEmpty() && (email.length() > 100 || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+                JOptionPane.showMessageDialog(this, "Địa chỉ Email không hợp lệ hoặc vượt quá 100 ký tự!",
+                        "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             String diaChi = txtDiaChi.getText().trim();
-            BanHangBus.luuHoacCapNhatKhachHang(sdt, ten, diem, email, diaChi);
-            napDuLieuKhachHang();
-            JOptionPane.showMessageDialog(this, "Đã lưu hồ sơ khách hàng [" + ten + " - " + sdt + "] thành công!",
-                    "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            if (diaChi.length() > 255) {
+                JOptionPane.showMessageDialog(this, "Địa chỉ không được vượt quá 255 ký tự!",
+                        "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int diem = 0;
+            if (isManager) {
+                try {
+                    diem = Integer.parseInt(txtDiem.getText().trim());
+                    if (diem < 0) {
+                        JOptionPane.showMessageDialog(this, "Điểm tích lũy phải là số nguyên không âm!",
+                                "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+                } catch (NumberFormatException ex) {
+                    JOptionPane.showMessageDialog(this, "Điểm tích lũy phải là số nguyên hợp lệ!",
+                            "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+            }
+            KhachHang khSaved = BanHangBus.luuHoacCapNhatKhachHang(sdt, ten, diem, email, diaChi);
+            if (khSaved != null) {
+                napDuLieuKhachHang();
+                JOptionPane.showMessageDialog(this, "Đã lưu hồ sơ khách hàng [" + ten + " - " + sdt + "] thành công!",
+                        "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Không thể lưu hồ sơ khách hàng vào CSDL! Vui lòng kiểm tra lại SĐT hoặc kết nối.",
+                        "Lỗi lưu trữ", JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 
@@ -555,26 +634,34 @@ public class ThuCungDichVuPanel extends JPanel {
                     "Chưa chọn khách hàng", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        boolean isManager = utils.UserSession.isQuanLy();
         String maKH = modelKhachHang.getValueAt(row, 0).toString();
         String tenCu = modelKhachHang.getValueAt(row, 1).toString();
         String sdtCu = modelKhachHang.getValueAt(row, 2).toString();
         String emailCu = modelKhachHang.getValueAt(row, 3).toString().replace("(chưa có)", "");
         String diaChiCu = modelKhachHang.getValueAt(row, 4).toString().replace("(chưa có)", "");
         String diemCuStr = modelKhachHang.getValueAt(row, 5).toString().replaceAll("\\D+", "");
+        int diemCu = diemCuStr.isEmpty() ? 0 : Integer.parseInt(diemCuStr);
 
         JTextField txtHoTen = new JTextField(tenCu);
         JTextField txtSdt = new JTextField(sdtCu);
         JTextField txtEmail = new JTextField(emailCu);
         JTextField txtDiaChi = new JTextField(diaChiCu);
-        JTextField txtDiem = new JTextField(diemCuStr.isEmpty() ? "0" : diemCuStr);
+        JTextField txtDiem = new JTextField(String.valueOf(diemCu));
+        txtDiem.setEditable(isManager);
+        if (!isManager) {
+            txtDiem.setFocusable(false);
+            txtDiem.setBackground(new Color(0xF1, 0xF5, 0xF9));
+            txtDiem.setToolTipText("Chỉ Quản lý mới có quyền điều chỉnh điểm thủ công");
+        }
 
         Object[] msg = {
                 "Mã khách hàng: " + maKH,
                 "Họ và tên khách hàng (*):", txtHoTen,
                 "Số điện thoại (10 số) (*):", txtSdt,
-                "Email nhận thông báo (*):", txtEmail,
+                "Email nhận thông báo:", txtEmail,
                 "Địa chỉ nhà khách:", txtDiaChi,
-                "Điểm tích lũy hiện có:", txtDiem
+                "Điểm tích lũy hiện có" + (isManager ? ":" : " (Chỉ xem - Quyền Quản lý mới được sửa):"), txtDiem
         };
 
         int opt = JOptionPane.showConfirmDialog(this, msg, "CẬP NHẬT THÔNG TIN KHÁCH HÀNG " + maKH, JOptionPane.OK_CANCEL_OPTION);
@@ -586,16 +673,40 @@ public class ThuCungDichVuPanel extends JPanel {
                         "Lỗi định dạng", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            int diemMoi = 0;
-            try {
-                diemMoi = Math.max(0, Integer.parseInt(txtDiem.getText().trim()));
-            } catch (NumberFormatException ignored) { System.err.println("[ThuCungDichVuPanel] " + ignored.getMessage()); }
             String emailMoi = txtEmail.getText().trim();
+            if (!emailMoi.isEmpty() && (emailMoi.length() > 100 || !emailMoi.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+                JOptionPane.showMessageDialog(this, "Địa chỉ Email không hợp lệ hoặc vượt quá 100 ký tự!",
+                        "Lỗi định dạng", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             String diaChiMoi = txtDiaChi.getText().trim();
+            if (diaChiMoi.length() > 255) {
+                JOptionPane.showMessageDialog(this, "Địa chỉ không được vượt quá 255 ký tự!",
+                        "Lỗi định dạng", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int diemMoi = diemCu;
+            if (isManager) {
+                try {
+                    diemMoi = Integer.parseInt(txtDiem.getText().trim());
+                    if (diemMoi < 0) {
+                        JOptionPane.showMessageDialog(this, "Điểm tích lũy phải là số nguyên không âm!",
+                                "Lỗi định dạng", JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+                } catch (NumberFormatException ex) {
+                    JOptionPane.showMessageDialog(this, "Điểm tích lũy phải là số nguyên hợp lệ!",
+                            "Lỗi định dạng", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+            }
             if (BanHangBus.capNhatThongTinKhachHang(maKH, tenMoi, sdtMoi, diemMoi, emailMoi, diaChiMoi)) {
                 napDuLieuKhachHang();
                 JOptionPane.showMessageDialog(this, "Đã cập nhật thông tin khách hàng " + maKH + " thành công!",
                         "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Không thể cập nhật khách hàng " + maKH + " (SĐT có thể đã tồn tại hoặc lỗi CSDL)!",
+                        "Lỗi cập nhật", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
@@ -617,6 +728,9 @@ public class ThuCungDichVuPanel extends JPanel {
                 napDuLieuKhachHang();
                 JOptionPane.showMessageDialog(this, "Đã xóa khách hàng [" + maKH + "] khỏi hệ thống.",
                         "Đã xóa", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Không thể xóa khách hàng [" + maKH + "] (đang có hóa đơn/lịch hẹn liên kết hoặc lỗi CSDL)!",
+                        "Không thể xóa", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
@@ -636,15 +750,17 @@ public class ThuCungDichVuPanel extends JPanel {
         txtTimTheHoiVien.putClientProperty("JTextField.leadingIcon", IconHelper.getIcon(IconHelper.SEARCH, 15, ThemeColors.TEXT_MUTED));
         txtTimTheHoiVien.setBorder(ThemeColors.createInputBorder());
 
-        cboLocTrangThaiThe = new JComboBox<>(new String[]{"Tất cả trạng thái", "Đang hoạt động", "Đã hết buổi", "Hết hạn sử dụng"});
+        cboLocTrangThaiThe = new JComboBox<>(new String[]{"Tất cả trạng thái", "Đang hoạt động", "Đã hết lượt", "Hết hạn sử dụng"});
         cboLocTrangThaiThe.setPreferredSize(new Dimension(170, 36));
         cboLocTrangThaiThe.setBackground(ThemeColors.SURFACE);
 
         JButton btnPhatHanhThe = ThemeColors.createPrimaryButton("Phát hành Thẻ mới", IconHelper.getIcon(IconHelper.PLUS, 14, Color.WHITE));
         JButton btnNapBuoi = ThemeColors.createSecondaryButton("Nạp thêm / Gia hạn buổi", IconHelper.getIcon(IconHelper.EDIT, 14, ThemeColors.TEXT_SECONDARY));
         JButton btnLamMoiThe = ThemeColors.createSecondaryButton("Làm mới", IconHelper.getIcon(IconHelper.REFRESH, 14, ThemeColors.TEXT_SECONDARY));
-        btnPhatHanhThe.setToolTipText("Phát hành thẻ Spa Pass mới cho khách hàng");
-        btnNapBuoi.setToolTipText("Nạp thêm buổi hoặc gia hạn hạn dùng cho thẻ");
+        btnPhatHanhThe.setToolTipText("Kích hoạt thẻ Spa Pass gắn với hóa đơn đã thanh toán tại POS");
+        btnNapBuoi.setToolTipText("Nạp thêm buổi hoặc gia hạn hạn dùng cho thẻ (Chỉ Quản lý)");
+        btnPhatHanhThe.setEnabled(utils.UserSession.isQuanLy() || utils.UserSession.isBanHang() || utils.UserSession.isThuNgan());
+        btnNapBuoi.setEnabled(utils.UserSession.isQuanLy());
 
         txtTimTheHoiVien.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e) { napDuLieuTheHoiVien(); }
@@ -694,7 +810,7 @@ public class ThuCungDichVuPanel extends JPanel {
                 String st = value != null ? value.toString() : "";
                 if ("ĐANG HOẠT ĐỘNG".equalsIgnoreCase(st)) {
                     lbl.setForeground(new Color(5, 150, 105)); // Emerald
-                } else if ("ĐÃ HẾT BUỔI".equalsIgnoreCase(st)) {
+                } else if ("ĐÃ HẾT LƯỢT".equalsIgnoreCase(st) || "ĐÃ HẾT BUỔI".equalsIgnoreCase(st)) {
                     lbl.setForeground(new Color(220, 38, 38)); // Red
                 } else {
                     lbl.setForeground(new Color(217, 119, 6)); // Amber
@@ -722,7 +838,7 @@ public class ThuCungDichVuPanel extends JPanel {
             String st = the.getTrangThai();
 
             if (filterIdx == 1 && !"ĐANG HOẠT ĐỘNG".equalsIgnoreCase(st)) continue;
-            if (filterIdx == 2 && !"ĐÃ HẾT BUỔI".equalsIgnoreCase(st)) continue;
+            if (filterIdx == 2 && !"ĐÃ HẾT LƯỢT".equalsIgnoreCase(st) && !"ĐÃ HẾT BUỔI".equalsIgnoreCase(st)) continue;
             if (filterIdx == 3 && !"HẾT HẠN SỬ DỤNG".equalsIgnoreCase(st)) continue;
 
             if (!kw.isEmpty()) {
@@ -750,12 +866,36 @@ public class ThuCungDichVuPanel extends JPanel {
     }
 
     private void moDialogPhatHanhTheMoi() {
+        List<GoiSpaPass> dsGoi;
+        try {
+            dsGoi = new dao.GoiSpaPassDAO().getAllGoiSpaPass();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Không thể tải danh sách gói Spa Pass từ CSDL: " + ex.getMessage(),
+                    "Lỗi dữ liệu", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (dsGoi == null || dsGoi.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Hiện chưa có gói Spa Pass nào đang hoạt động trong CSDL!",
+                    "Thông báo", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JTextField txtMaHoaDon = new JTextField();
+        txtMaHoaDon.putClientProperty("JTextField.placeholderText", "Nhập mã hóa đơn đã thanh toán tại POS (vd: HD...)");
         JTextField txtSdt = new JTextField();
         JTextField txtHoTen = new JTextField();
-        JComboBox<String> cboGoi = new JComboBox<>(new String[]{
-                "Gói Spa Pass 5 Buổi (900.000 đ - Tiết kiệm 20%)",
-                "Gói Spa Pass 10 Buổi (1.600.000 đ - Tặng 2 buổi tắm)",
-                "Gói Chăm Sóc Định Kỳ 3 Buổi (580.000 đ)"
+        JComboBox<GoiSpaPass> cboGoi = new JComboBox<>(dsGoi.toArray(new GoiSpaPass[0]));
+        cboGoi.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof GoiSpaPass) {
+                    GoiSpaPass g = (GoiSpaPass) value;
+                    long gia = g.getDonGiaGoi() != null ? g.getDonGiaGoi().longValue() : 0L;
+                    setText(String.format("%s (%d buổi - %,d đ - %d ngày)", g.getTenGoi(), g.getSoBuoi(), gia, g.getThoiHanNgay()));
+                }
+                return this;
+            }
         });
 
         txtSdt.getDocument().addDocumentListener(new DocumentListener() {
@@ -777,6 +917,8 @@ public class ThuCungDichVuPanel extends JPanel {
         });
 
         Object[] msg = {
+                "Lưu ý: Chỉ kích hoạt khi khách đã thanh toán gói tại POS (hóa đơn 'Đã thanh toán').\nĐể bán gói mới, vui lòng thực hiện tại quầy Bán hàng POS.",
+                "Mã hóa đơn đã thanh toán (*):", txtMaHoaDon,
                 "Số điện thoại khách hàng (10 số) (*):", txtSdt,
                 "Họ và tên khách hàng (*):", txtHoTen,
                 "Loại gói Spa Pass phát hành (*):", cboGoi
@@ -784,29 +926,37 @@ public class ThuCungDichVuPanel extends JPanel {
 
         int opt = JOptionPane.showConfirmDialog(this, msg, "PHÁT HÀNH THẺ HỘI VIÊN / SPA PASS MỚI", JOptionPane.OK_CANCEL_OPTION);
         if (opt == JOptionPane.OK_OPTION) {
+            String maHoaDon = txtMaHoaDon.getText().trim();
             String sdt = txtSdt.getText().trim();
             String ten = txtHoTen.getText().trim();
-            if (ten.isEmpty() || !sdt.matches("^0\\d{9}$")) {
-                JOptionPane.showMessageDialog(this, "Vui lòng nhập Họ tên và Số điện thoại 10 chữ số hợp lệ!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+            GoiSpaPass goiChon = (GoiSpaPass) cboGoi.getSelectedItem();
+            if (maHoaDon.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Bắt buộc nhập Mã hóa đơn đã thanh toán tại POS! Không cho phép phát hành thẻ miễn phí.",
+                        "Thiếu hóa đơn thanh toán", JOptionPane.ERROR_MESSAGE);
                 return;
             }
-            int goiIdx = cboGoi.getSelectedIndex();
-            int soBuoi = goiIdx == 1 ? 10 : (goiIdx == 2 ? 3 : 5);
-            long donGia = goiIdx == 1 ? 1600000L : (goiIdx == 2 ? 580000L : 900000L);
-            String tenGoi = goiIdx == 1 ? "Gói Spa Pass 10 Buổi (Gia Đình)" : (goiIdx == 2 ? "Gói Chăm Sóc Định Kỳ 3 Buổi" : "Gói Spa Pass 5 Buổi (Punch Card)");
-
-            TheSpaPass theMoi = SpaPassBus.kichHoatTheMoi(sdt, ten, tenGoi, soBuoi, donGia);
+            if (ten.isEmpty() || !sdt.matches("^0\\d{9}$") || goiChon == null) {
+                JOptionPane.showMessageDialog(this, "Vui lòng nhập Họ tên, Số điện thoại 10 chữ số hợp lệ và chọn Gói Spa Pass!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            long donGia = goiChon.getDonGiaGoi() != null ? goiChon.getDonGiaGoi().longValue() : 0L;
+            TheSpaPass theMoi = SpaPassBus.kichHoatTheMoi(sdt, ten, goiChon.getTenGoi(), goiChon.getSoBuoi(), donGia, maHoaDon);
             napDuLieuTheHoiVien();
             if (theMoi != null) {
                 JOptionPane.showMessageDialog(this,
                         "Phát hành Thẻ Spa Pass thành công!\n"
                                 + "- Mã thẻ: " + theMoi.getMaThe() + "\n"
+                                + "- Hóa đơn kích hoạt: " + theMoi.getMaHoaDonKichHoat() + "\n"
                                 + "- Khách hàng: " + theMoi.getTenKhachHang() + " (" + theMoi.getSdtKhachHang() + ")\n"
                                 + "- Gói dịch vụ: " + theMoi.getTenGoi() + " (" + theMoi.getTongSoBuoi() + " buổi)\n"
                                 + "- Hạn sử dụng: Đến ngày " + theMoi.getNgayHetHanStr(),
                         "Phát hành thành công", JOptionPane.INFORMATION_MESSAGE);
             } else {
-                JOptionPane.showMessageDialog(this, "Không thể phát hành thẻ. Vui lòng kiểm tra lại kết nối CSDL!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                String err = SpaPassBus.getLastError();
+                JOptionPane.showMessageDialog(this,
+                        (err != null && !err.isBlank()) ? err : "Không thể phát hành thẻ. Vui lòng kiểm tra lại hóa đơn và kết nối CSDL!",
+                        "Lỗi phát hành thẻ", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
@@ -864,24 +1014,70 @@ public class ThuCungDichVuPanel extends JPanel {
 
     // hàm gửi email nhắc lịch tiêm phòng dại hoặc tái chủng 7 bệnh cho chủ thú cưng
     private void guiEmailNhacTiemPhongThuCung() {
-        List<HoSoThuCung> ds = controller.layDanhSachHoSoThuCung();
-        if (ds == null || ds.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Chưa có hồ sơ thú cưng nào trong hệ thống!", "Thông báo", JOptionPane.WARNING_MESSAGE);
+        int row = tblSucKhoe != null ? tblSucKhoe.getSelectedRow() : -1;
+        if (row < 0 || row >= dsSucKhoeHienTai.size()) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng chọn 1 hồ sơ sức khỏe trên bảng để gửi email nhắc tiêm phòng!",
+                    "Chưa chọn hồ sơ", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        HoSoThuCung hsChon = ds.get(0);
+        HoSoSucKhoe sk = dsSucKhoeHienTai.get(row);
+        if (sk.getNgayKiemTra() == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Hồ sơ sức khỏe [" + sk.getMaSucKhoe() + "] chưa có ngày kiểm tra để tính lịch tái chủng!",
+                    "Thiếu dữ liệu ngày khám", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String maThuCung = sk.getThuCung() != null ? sk.getThuCung().getMaThuCung() : null;
+        HoSoThuCung hsChon = controller.layHoSoTheoMaThuCung(maThuCung);
+        if (hsChon == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Không tìm thấy hồ sơ chủ nuôi cho thú cưng [" + maThuCung + "]!",
+                    "Không tìm thấy hồ sơ", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         String tenBe = hsChon.getThuCung() != null ? hsChon.getThuCung().getTenThuCung() : "Bé cưng";
         String tenChu = hsChon.getKhachHang() != null ? hsChon.getKhachHang().getHoTen() : "Quý khách";
-        String emailChu = (hsChon.getKhachHang() != null && hsChon.getKhachHang().getEmail() != null && !hsChon.getKhachHang().getEmail().isEmpty())
-                ? hsChon.getKhachHang().getEmail() : "khachhang.an@gmail.com";
+        String emailChu = (hsChon.getKhachHang() != null && hsChon.getKhachHang().getEmail() != null)
+                ? hsChon.getKhachHang().getEmail().trim() : "";
 
-        String hanTaiChung = LocalDate.now().plusDays(7).format(df);
+        if (emailChu.isEmpty() || !emailChu.contains("@")) {
+            JOptionPane.showMessageDialog(this,
+                    "Khách hàng [" + tenChu + "] chưa có địa chỉ Email hợp lệ! Vui lòng cập nhật Email ở tab 'Khách hàng Thành viên' trước khi gửi.",
+                    "Thiếu Email khách hàng", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        LocalDate hanTaiChungDate = deriveNgayTaiChung(sk);
+        String hanTaiChung = hanTaiChungDate.format(df);
+        String tenMuiTiem = sk.isTiemPhongDai()
+                ? "Vaccine Phòng Dại & Mũi 7 Bệnh Tổng Hợp (Tái chủng định kỳ)"
+                : "Vaccine Phòng Dại (Chưa tiêm / Cần tiêm bổ sung)";
         String tieuDe = "[Mio Pet Clinic] Nhắc Lịch Tái Chủng Vaccine Định Kỳ Cho Bé " + tenBe;
         String html = utils.EmailThongBaoHelper.taoEmailNhacTiemPhong(
-                tenChu, tenBe, "Vaccine Phòng Dại & Mũi 7 Bệnh Tổng Hợp", hanTaiChung, "MIOHEALTH10");
+                tenChu, tenBe, tenMuiTiem, hanTaiChung, "MIOHEALTH10");
 
         utils.EmailThongBaoHelper.moHopThoaiGuiEmail(SwingUtilities.getWindowAncestor(this), emailChu, tieuDe, html);
+    }
+
+    private LocalDate deriveNgayTaiChung(HoSoSucKhoe sk) {
+        if (sk.isTiemPhongDai()) {
+            return sk.getNgayKiemTra().toLocalDate().plusYears(1);
+        }
+        String ghiChu = sk.getGhiChuTheTrang();
+        if (ghiChu != null && !ghiChu.isBlank()) {
+            Matcher m = Pattern.compile("\\b(\\d{2}/\\d{2}/\\d{4})\\b").matcher(ghiChu);
+            DateTimeFormatter strictDf = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+            while (m.find()) {
+                try {
+                    return LocalDate.parse(m.group(1), strictDf);
+                } catch (DateTimeParseException ignored) {}
+            }
+        }
+        return sk.getNgayKiemTra().toLocalDate().plusDays(14);
     }
 
 

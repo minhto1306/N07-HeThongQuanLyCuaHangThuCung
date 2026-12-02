@@ -33,7 +33,7 @@ public class ThuCungDAO {
         String topClause = safeLimit > 0 ? "TOP (" + safeLimit + ") " : "";
         String sql = "SELECT " + topClause + "hs.maHoSo, hs.soMicrochip, hs.ngayDangKy, hs.trangThaiNuoi, " +
                 "tc.maThuCung, tc.tenThuCung, tc.giongLoai, tc.ngaySinh, tc.gioiTinh, " +
-                "kh.maKhachHang, kh.hoTen AS tenKhachHang, kh.soDienThoai, kh.diemTichLuy " +
+                "kh.maKhachHang, kh.hoTen AS tenKhachHang, kh.soDienThoai, kh.diemTichLuy, kh.email, kh.diaChi " +
                 "FROM HoSoThuCung hs " +
                 "JOIN ThuCung tc ON hs.maThuCung = tc.maThuCung " +
                 "JOIN KhachHang kh ON hs.maKhachHang = kh.maKhachHang " +
@@ -43,35 +43,7 @@ public class ThuCungDAO {
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                KhachHang kh = new KhachHang(
-                        rs.getString("maKhachHang"),
-                        rs.getString("tenKhachHang"),
-                        rs.getString("soDienThoai"),
-                        rs.getInt("diemTichLuy")
-                );
-
-                Date ns = rs.getDate("ngaySinh");
-                LocalDate ngaySinh = (ns != null) ? ns.toLocalDate() : null;
-                ThuCung tc = new ThuCung(
-                        rs.getString("maThuCung"),
-                        rs.getString("tenThuCung"),
-                        rs.getString("giongLoai"),
-                        ngaySinh,
-                        rs.getString("gioiTinh")
-                );
-
-                Date ndk = rs.getDate("ngayDangKy");
-                LocalDate ngayDangKy = (ndk != null) ? ndk.toLocalDate() : LocalDate.now();
-
-                HoSoThuCung hs = new HoSoThuCung(
-                        rs.getString("maHoSo"),
-                        kh,
-                        tc,
-                        rs.getString("soMicrochip"),
-                        ngayDangKy,
-                        rs.getString("trangThaiNuoi")
-                );
-                list.add(hs);
+                list.add(mapHoSoThuCungRow(rs));
             }
         }
         return list;
@@ -83,7 +55,7 @@ public class ThuCungDAO {
         String topClause = safeLimit > 0 ? "TOP (" + safeLimit + ") " : "";
         String sql = "SELECT " + topClause + "hs.maHoSo, hs.soMicrochip, hs.ngayDangKy, hs.trangThaiNuoi, " +
                 "tc.maThuCung, tc.tenThuCung, tc.giongLoai, tc.ngaySinh, tc.gioiTinh, " +
-                "kh.maKhachHang, kh.hoTen AS tenKhachHang, kh.soDienThoai, kh.diemTichLuy " +
+                "kh.maKhachHang, kh.hoTen AS tenKhachHang, kh.soDienThoai, kh.diemTichLuy, kh.email, kh.diaChi " +
                 "FROM HoSoThuCung hs " +
                 "JOIN ThuCung tc ON hs.maThuCung = tc.maThuCung " +
                 "JOIN KhachHang kh ON hs.maKhachHang = kh.maKhachHang " +
@@ -99,38 +71,70 @@ public class ThuCungDAO {
             ps.setString(4, kw);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    KhachHang kh = new KhachHang(
-                            rs.getString("maKhachHang"),
-                            rs.getString("tenKhachHang"),
-                            rs.getString("soDienThoai"),
-                            rs.getInt("diemTichLuy")
-                    );
-
-                    Date ns = rs.getDate("ngaySinh");
-                    LocalDate ngaySinh = (ns != null) ? ns.toLocalDate() : null;
-                    ThuCung tc = new ThuCung(
-                            rs.getString("maThuCung"),
-                            rs.getString("tenThuCung"),
-                            rs.getString("giongLoai"),
-                            ngaySinh,
-                            rs.getString("gioiTinh")
-                    );
-
-                    Date ndk = rs.getDate("ngayDangKy");
-                    LocalDate ngayDangKy = (ndk != null) ? ndk.toLocalDate() : LocalDate.now();
-
-                    list.add(new HoSoThuCung(
-                            rs.getString("maHoSo"),
-                            kh,
-                            tc,
-                            rs.getString("soMicrochip"),
-                            ngayDangKy,
-                            rs.getString("trangThaiNuoi")
-                    ));
+                    list.add(mapHoSoThuCungRow(rs));
                 }
             }
         }
         return list;
+    }
+
+    public HoSoThuCung getHoSoThuCungByMaThuCung(String maThuCung) throws SQLException {
+        if (maThuCung == null || maThuCung.trim().isEmpty()) {
+            return null;
+        }
+        String sql = "SELECT TOP 1 hs.maHoSo, hs.soMicrochip, hs.ngayDangKy, hs.trangThaiNuoi, " +
+                "tc.maThuCung, tc.tenThuCung, tc.giongLoai, tc.ngaySinh, tc.gioiTinh, " +
+                "kh.maKhachHang, kh.hoTen AS tenKhachHang, kh.soDienThoai, kh.diemTichLuy, kh.email, kh.diaChi " +
+                "FROM HoSoThuCung hs " +
+                "JOIN ThuCung tc ON hs.maThuCung = tc.maThuCung " +
+                "JOIN KhachHang kh ON hs.maKhachHang = kh.maKhachHang " +
+                "WHERE tc.maThuCung = ? " +
+                "ORDER BY hs.ngayDangKy DESC";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maThuCung.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapHoSoThuCungRow(rs);
+                }
+            }
+        }
+        return null;
+    }
+
+    private HoSoThuCung mapHoSoThuCungRow(ResultSet rs) throws SQLException {
+        String email = rs.getString("email");
+        String diaChi = rs.getString("diaChi");
+        KhachHang kh = new KhachHang(
+                rs.getString("maKhachHang"),
+                rs.getString("tenKhachHang"),
+                rs.getString("soDienThoai"),
+                rs.getInt("diemTichLuy"),
+                email != null ? email : "",
+                diaChi != null ? diaChi : ""
+        );
+
+        Date ns = rs.getDate("ngaySinh");
+        LocalDate ngaySinh = (ns != null) ? ns.toLocalDate() : null;
+        ThuCung tc = new ThuCung(
+                rs.getString("maThuCung"),
+                rs.getString("tenThuCung"),
+                rs.getString("giongLoai"),
+                ngaySinh,
+                rs.getString("gioiTinh")
+        );
+
+        Date ndk = rs.getDate("ngayDangKy");
+        LocalDate ngayDangKy = (ndk != null) ? ndk.toLocalDate() : LocalDate.now();
+
+        return new HoSoThuCung(
+                rs.getString("maHoSo"),
+                kh,
+                tc,
+                rs.getString("soMicrochip"),
+                ngayDangKy,
+                rs.getString("trangThaiNuoi")
+        );
     }
 
     /**

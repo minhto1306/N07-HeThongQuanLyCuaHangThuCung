@@ -39,6 +39,21 @@ public class DoiTraBus {
         }
         if (pdt == null) return false;
 
+        // RET-01/RBAC-01: quá 7 ngày kể từ ngày mua chỉ Quản lý được duyệt ngoại lệ (chặn ở BUS, không chỉ GUI)
+        if (!utils.UserSession.isQuanLy() && pdt.getHoaDonGoc() != null && pdt.getHoaDonGoc().getMaHoaDon() != null) {
+            try {
+                entity.HoaDon goc = hoaDonDAO.findById(pdt.getHoaDonGoc().getMaHoaDon());
+                java.time.LocalDateTime ngayMua = goc == null ? null
+                        : (goc.getThoiGianThanhToan() != null ? goc.getThoiGianThanhToan() : goc.getNgayLap());
+                if (ngayMua != null && java.time.temporal.ChronoUnit.DAYS.between(ngayMua.toLocalDate(),
+                        java.time.LocalDate.now()) > 7) {
+                    throw new SecurityException("Hóa đơn đã quá hạn đổi trả 07 ngày, cần Quản lý (NVQL) duyệt!");
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException("Không kiểm tra được hạn đổi trả: " + e.getMessage(), e);
+            }
+        }
+
         if (pdt.getDsChiTietDoiTra() == null || pdt.getDsChiTietDoiTra().isEmpty()) {
             throw new IllegalArgumentException("Phiếu đổi trả phải có ít nhất một mặt hàng");
         }

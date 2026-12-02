@@ -14,6 +14,29 @@ import java.util.List;
  */
 public class TheSpaPassDAO {
 
+    private TheSpaPass mapRow(ResultSet rs) throws SQLException {
+        Date dKh = rs.getDate("ngayKichHoat");
+        Date dHh = rs.getDate("ngayHetHan");
+        TheSpaPass the = new TheSpaPass(
+                rs.getString("maThe"),
+                rs.getString("sdtKhachHang"),
+                rs.getString("tenKhachHang"),
+                rs.getString("tenGoi"),
+                rs.getInt("tongSoBuoi"),
+                rs.getInt("soBuoiDaDung"),
+                rs.getBigDecimal("donGiaGoi").longValue(),
+                dKh != null ? dKh.toLocalDate() : LocalDate.now(),
+                dHh != null ? dHh.toLocalDate() : LocalDate.now().plusDays(90)
+        );
+        String st = rs.getString("trangThai");
+        if ("ĐÃ HẾT BUỔI".equalsIgnoreCase(st)) {
+            st = "ĐÃ HẾT LƯỢT";
+        }
+        the.setTrangThai(st);
+        the.setMaHoaDonKichHoat(rs.getString("maHoaDonKichHoat"));
+        return the;
+    }
+
     public List<TheSpaPass> getAllTheSpaPass() throws SQLException {
         List<TheSpaPass> list = new ArrayList<>();
         String sql = "SELECT * FROM TheSpaPass ORDER BY ngayKichHoat DESC";
@@ -21,21 +44,7 @@ public class TheSpaPassDAO {
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                Date dKh = rs.getDate("ngayKichHoat");
-                Date dHh = rs.getDate("ngayHetHan");
-                TheSpaPass the = new TheSpaPass(
-                        rs.getString("maThe"),
-                        rs.getString("sdtKhachHang"),
-                        rs.getString("tenKhachHang"),
-                        rs.getString("tenGoi"),
-                        rs.getInt("tongSoBuoi"),
-                        rs.getInt("soBuoiDaDung"),
-                        rs.getBigDecimal("donGiaGoi").longValue(),
-                        dKh != null ? dKh.toLocalDate() : LocalDate.now(),
-                        dHh != null ? dHh.toLocalDate() : LocalDate.now().plusDays(90)
-                );
-                the.setTrangThai(rs.getString("trangThai"));
-                list.add(the);
+                list.add(mapRow(rs));
             }
         }
         return list;
@@ -43,27 +52,15 @@ public class TheSpaPassDAO {
 
     public TheSpaPass getTheSpaPassBySdt(String sdt) throws SQLException {
         if (sdt == null || sdt.trim().isEmpty()) return null;
-        String sql = "SELECT TOP 1 * FROM TheSpaPass WHERE sdtKhachHang = ? AND soBuoiDaDung < tongSoBuoi AND ngayHetHan >= CAST(GETDATE() AS DATE) ORDER BY ngayKichHoat DESC";
+        String sql = "SELECT TOP 1 * FROM TheSpaPass WHERE sdtKhachHang = ? " +
+                "AND trangThai = N'ĐANG HOẠT ĐỘNG' AND soBuoiDaDung < tongSoBuoi " +
+                "AND ngayHetHan >= CAST(GETDATE() AS DATE) ORDER BY ngayKichHoat DESC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, sdt.trim());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    Date dKh = rs.getDate("ngayKichHoat");
-                    Date dHh = rs.getDate("ngayHetHan");
-                    TheSpaPass the = new TheSpaPass(
-                            rs.getString("maThe"),
-                            rs.getString("sdtKhachHang"),
-                            rs.getString("tenKhachHang"),
-                            rs.getString("tenGoi"),
-                            rs.getInt("tongSoBuoi"),
-                            rs.getInt("soBuoiDaDung"),
-                            rs.getBigDecimal("donGiaGoi").longValue(),
-                            dKh != null ? dKh.toLocalDate() : LocalDate.now(),
-                            dHh != null ? dHh.toLocalDate() : LocalDate.now().plusDays(90)
-                    );
-                    the.setTrangThai(rs.getString("trangThai"));
-                    return the;
+                    return mapRow(rs);
                 }
             }
         }
@@ -78,21 +75,7 @@ public class TheSpaPassDAO {
             ps.setString(1, maThe.trim());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    Date dKh = rs.getDate("ngayKichHoat");
-                    Date dHh = rs.getDate("ngayHetHan");
-                    TheSpaPass the = new TheSpaPass(
-                            rs.getString("maThe"),
-                            rs.getString("sdtKhachHang"),
-                            rs.getString("tenKhachHang"),
-                            rs.getString("tenGoi"),
-                            rs.getInt("tongSoBuoi"),
-                            rs.getInt("soBuoiDaDung"),
-                            rs.getBigDecimal("donGiaGoi").longValue(),
-                            dKh != null ? dKh.toLocalDate() : LocalDate.now(),
-                            dHh != null ? dHh.toLocalDate() : LocalDate.now().plusDays(90)
-                    );
-                    the.setTrangThai(rs.getString("trangThai"));
-                    return the;
+                    return mapRow(rs);
                 }
             }
         }
@@ -100,21 +83,69 @@ public class TheSpaPassDAO {
     }
 
     public boolean insertTheSpaPass(TheSpaPass the) throws SQLException {
-        String sql = "INSERT INTO TheSpaPass (maThe, sdtKhachHang, tenKhachHang, tenGoi, tongSoBuoi, soBuoiDaDung, donGiaGoi, ngayKichHoat, ngayHetHan, trangThai) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, the.getMaThe());
-            ps.setString(2, the.getSdtKhachHang());
-            ps.setString(3, the.getTenKhachHang());
-            ps.setString(4, the.getTenGoi());
-            ps.setInt(5, the.getTongSoBuoi());
-            ps.setInt(6, the.getSoBuoiDaDung());
-            ps.setBigDecimal(7, BigDecimal.valueOf(the.getDonGiaGoi()));
-            ps.setDate(8, Date.valueOf(the.getNgayKichHoat() != null ? the.getNgayKichHoat() : LocalDate.now()));
-            ps.setDate(9, Date.valueOf(the.getNgayHetHan() != null ? the.getNgayHetHan() : LocalDate.now().plusDays(90)));
-            ps.setString(10, the.getTrangThai() != null ? the.getTrangThai() : "ĐANG HOẠT ĐỘNG");
-            return ps.executeUpdate() > 0;
+        if (the == null || the.getMaHoaDonKichHoat() == null || the.getMaHoaDonKichHoat().trim().isEmpty()) {
+            throw new SQLException("Phát hành Thẻ Spa Pass yêu cầu mã hóa đơn đã thanh toán (maHoaDonKichHoat)!");
+        }
+        String maHD = the.getMaHoaDonKichHoat().trim();
+        String sqlCheckHd = "SELECT trangThaiHoaDon FROM HoaDon WITH (UPDLOCK, HOLDLOCK) WHERE maHoaDon = ?";
+        String sqlCheckDup = "SELECT 1 FROM TheSpaPass WITH (UPDLOCK, HOLDLOCK) WHERE maHoaDonKichHoat = ?";
+        String sqlInsert = "INSERT INTO TheSpaPass (maThe, sdtKhachHang, tenKhachHang, tenGoi, tongSoBuoi, soBuoiDaDung, donGiaGoi, ngayKichHoat, ngayHetHan, trangThai, maHoaDonKichHoat) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        Connection conn = null;
+        try {
+            conn = DBConnection.getConnection();
+            conn.setAutoCommit(false);
+
+            try (PreparedStatement psHd = conn.prepareStatement(sqlCheckHd)) {
+                psHd.setString(1, maHD);
+                try (ResultSet rs = psHd.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new SQLException("Không tìm thấy hóa đơn [" + maHD + "] trong CSDL!");
+                    }
+                    String ttHd = rs.getString("trangThaiHoaDon");
+                    if (ttHd == null || !"Đã thanh toán".equalsIgnoreCase(ttHd.trim())) {
+                        throw new SQLException("Hóa đơn [" + maHD + "] chưa ở trạng thái 'Đã thanh toán' (hiện tại: " + ttHd + ")!");
+                    }
+                }
+            }
+
+            try (PreparedStatement psDup = conn.prepareStatement(sqlCheckDup)) {
+                psDup.setString(1, maHD);
+                try (ResultSet rs = psDup.executeQuery()) {
+                    if (rs.next()) {
+                        throw new SQLException("Hóa đơn [" + maHD + "] đã được sử dụng để kích hoạt Thẻ Spa Pass khác!");
+                    }
+                }
+            }
+
+            try (PreparedStatement ps = conn.prepareStatement(sqlInsert)) {
+                ps.setString(1, the.getMaThe());
+                ps.setString(2, the.getSdtKhachHang());
+                ps.setString(3, the.getTenKhachHang());
+                ps.setString(4, the.getTenGoi());
+                ps.setInt(5, the.getTongSoBuoi());
+                ps.setInt(6, the.getSoBuoiDaDung());
+                ps.setBigDecimal(7, BigDecimal.valueOf(the.getDonGiaGoi()));
+                ps.setDate(8, Date.valueOf(the.getNgayKichHoat() != null ? the.getNgayKichHoat() : LocalDate.now()));
+                ps.setDate(9, Date.valueOf(the.getNgayHetHan() != null ? the.getNgayHetHan() : LocalDate.now().plusDays(90)));
+                String st = (the.getTrangThai() != null && !the.getTrangThai().isBlank()) ? the.getTrangThai() : "ĐANG HOẠT ĐỘNG";
+                if ("ĐÃ HẾT BUỔI".equalsIgnoreCase(st)) st = "ĐÃ HẾT LƯỢT";
+                ps.setString(10, st);
+                ps.setString(11, maHD);
+                boolean inserted = ps.executeUpdate() > 0;
+                conn.commit();
+                return inserted;
+            }
+        } catch (SQLException e) {
+            if (conn != null) {
+                try { conn.rollback(); } catch (SQLException ignored) {}
+            }
+            throw e;
+        } finally {
+            if (conn != null) {
+                try { conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) {}
+            }
         }
     }
 

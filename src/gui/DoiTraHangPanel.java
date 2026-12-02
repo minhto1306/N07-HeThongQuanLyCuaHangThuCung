@@ -912,8 +912,8 @@ public class DoiTraHangPanel extends JPanel {
                         pdt, new entity.SanPham(ma, null, "", ""), sl,
                         java.math.BigDecimal.valueOf(thanhTien)
                 );
+                chiTiet.setSoLo((String) mon[8]); // lô gốc luôn cần cho PK kép ChiTietDoiTra
                 if ((Boolean) mon[7]) {
-                    chiTiet.setSoLo((String) mon[8]);
                     chiTiet.setSoLuongCoSoHoan((Integer) mon[9]);
                 }
                 pdt.getDsChiTietDoiTra().add(chiTiet);
