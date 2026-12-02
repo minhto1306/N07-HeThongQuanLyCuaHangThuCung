@@ -92,10 +92,11 @@ BEGIN
             N'QuyDoiDonVi', N'NhaCungCap', N'LoHang', N'HoaDon', N'ChiTietHoaDon_SanPham',
             N'ChiTietXuatLo', N'ChiTietHoaDon_DichVu', N'PhieuDoiTra', N'ChiTietDoiTra',
             N'PhongLuuTru', N'TheSpaPass', N'LichSuSuDungSpaPass', N'LichSuLuuTru',
-            N'GoiSpaPass', N'BangCapSo'
-        )) <> 30
+            N'GoiSpaPass', N'BangCapSo',
+            N'GiaoDichThanhToan', N'DonTam', N'ChiTietDonTam_SanPham', N'ChiTietDonTam_DichVu'
+        )) <> 34
     BEGIN
-        RAISERROR(N'DEMO_DATA yêu cầu schema chuẩn đủ 30 bảng; hãy chạy SCHEMA_ONLY trên database mới trước.', 16, 1);
+        RAISERROR(N'DEMO_DATA yêu cầu schema chuẩn đủ 34 bảng; hãy chạy SCHEMA_ONLY trên database mới trước.', 16, 1);
         SET NOEXEC ON;
     END
 END
@@ -110,10 +111,10 @@ PRINT N'========================================================================
 GO
 
 -- ======================================================================================
--- PHẦN I: KHỞI TẠO CẤU TRÚC 30 BẢNG VÀ RÀNG BUỘC (SCHEMA DEFINITION)
+-- PHẦN I: KHỞI TẠO CẤU TRÚC 34 BẢNG VÀ RÀNG BUỘC (SCHEMA DEFINITION)
 -- ======================================================================================
 
--- 1. Bảng Tài khoản người dùng (TC02: Mở rộng matKhau lên 256 ký tự cho chuẩn hash PBKDF2-SHA256)
+-- 1. Bảng Tài khoản người dùng (TC02: Mở rộng matKhau lên 256 ký tự cho chuẩn hash PBKDF2-SHA256; ACC-01: khóa tạm sau 5 lần sai)
 IF OBJECT_ID(N'dbo.TaiKhoan', N'U') IS NULL
 BEGIN
     CREATE TABLE TaiKhoan (
@@ -122,8 +123,18 @@ BEGIN
         email NVARCHAR(100) NOT NULL UNIQUE,
         matKhau NVARCHAR(256) NOT NULL,
         vaiTro NVARCHAR(20) NOT NULL CHECK (vaiTro IN ('NVQL', 'NVTN', 'NVBH', 'NVCS')),
-        trangThaiHoatDong BIT NOT NULL DEFAULT 1
+        trangThaiHoatDong BIT NOT NULL DEFAULT 1,
+        soLanDangNhapSai INT NOT NULL DEFAULT 0 CHECK (soLanDangNhapSai >= 0),
+        thoiGianKhoaTam DATETIME2 NULL
     );
+END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.TaiKhoan', N'soLanDangNhapSai') IS NULL
+        ALTER TABLE dbo.TaiKhoan ADD soLanDangNhapSai INT NOT NULL CONSTRAINT DF_TaiKhoan_SoLanSai DEFAULT 0 WITH VALUES,
+            CONSTRAINT CK_TaiKhoan_SoLanSai CHECK (soLanDangNhapSai >= 0);
+    IF COL_LENGTH(N'dbo.TaiKhoan', N'thoiGianKhoaTam') IS NULL
+        ALTER TABLE dbo.TaiKhoan ADD thoiGianKhoaTam DATETIME2 NULL;
 END
 GO
 
@@ -289,7 +300,7 @@ BEGIN
 END
 GO
 
--- 11. Bảng Lịch hẹn dịch vụ
+-- 11. Bảng Lịch hẹn dịch vụ (SPA-03: bổ sung maHoaDon liên kết chống thanh toán trùng)
 IF OBJECT_ID(N'dbo.LichHen', N'U') IS NULL
 BEGIN
     CREATE TABLE LichHen (
@@ -299,9 +310,15 @@ BEGIN
         ngayHen DATETIME2 NOT NULL,
         trangThaiLichHen NVARCHAR(50) DEFAULT N'Đã đặt',
         ghiChu NVARCHAR(255),
+        maHoaDon NVARCHAR(20) NULL,
         CONSTRAINT FK_LichHen_KhachHang FOREIGN KEY (maKhachHang) REFERENCES KhachHang(maKhachHang),
         CONSTRAINT FK_LichHen_NhanVien FOREIGN KEY (maNhanVienTiepNhan) REFERENCES NhanVien(maNhanVien)
     );
+END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.LichHen', N'maHoaDon') IS NULL
+        ALTER TABLE dbo.LichHen ADD maHoaDon NVARCHAR(20) NULL;
 END
 GO
 
@@ -462,39 +479,105 @@ BEGIN
 END
 GO
 
--- 20. Bảng Chi tiết hóa đơn - Sản phẩm (Khóa chính ghép 100% FK: maHoaDon + maSanPham)
+IF OBJECT_ID(N'dbo.FK_LichHen_HoaDon', N'F') IS NULL
+BEGIN
+    ALTER TABLE dbo.LichHen
+    ADD CONSTRAINT FK_LichHen_HoaDon FOREIGN KEY (maHoaDon) REFERENCES dbo.HoaDon(maHoaDon);
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.LichHen') AND name = N'UX_LichHen_MaHoaDon')
+BEGIN
+    CREATE UNIQUE INDEX UX_LichHen_MaHoaDon
+    ON dbo.LichHen(maHoaDon)
+    WHERE maHoaDon IS NOT NULL;
+END
+GO
+
+-- 20. Bảng Chi tiết hóa đơn - Sản phẩm (R2 Khóa chính ghép 100% FK: maHoaDon + maSanPham + maQuyDoi)
 IF OBJECT_ID(N'dbo.ChiTietHoaDon_SanPham', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietHoaDon_SanPham (
         maHoaDon NVARCHAR(20) NOT NULL,
         maSanPham NVARCHAR(20) NOT NULL,
+        maQuyDoi NVARCHAR(20) NOT NULL,
         soLuong INT NOT NULL CHECK (soLuong > 0),
         donGiaLucBan DECIMAL(18,2) NOT NULL CHECK (donGiaLucBan >= 0),
-        CONSTRAINT PK_CTHD_SanPham PRIMARY KEY (maHoaDon, maSanPham),
+        CONSTRAINT PK_CTHD_SanPham PRIMARY KEY (maHoaDon, maSanPham, maQuyDoi),
         CONSTRAINT FK_CTHD_SP_HoaDon FOREIGN KEY (maHoaDon) REFERENCES HoaDon(maHoaDon) ON DELETE CASCADE,
-        CONSTRAINT FK_CTHD_SP_SanPham FOREIGN KEY (maSanPham) REFERENCES SanPham(maSanPham)
+        CONSTRAINT FK_CTHD_SP_SanPham FOREIGN KEY (maSanPham) REFERENCES SanPham(maSanPham),
+        CONSTRAINT FK_CTHD_SP_QuyDoi FOREIGN KEY (maQuyDoi) REFERENCES QuyDoiDonVi(maQuyDoi)
     );
+END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.ChiTietHoaDon_SanPham', N'maQuyDoi') IS NULL
+    BEGIN
+        IF OBJECT_ID(N'dbo.FK_CTXuatLo_CTHD_SP', N'F') IS NOT NULL
+            ALTER TABLE dbo.ChiTietXuatLo DROP CONSTRAINT FK_CTXuatLo_CTHD_SP;
+        ALTER TABLE dbo.ChiTietHoaDon_SanPham ADD maQuyDoi NVARCHAR(20) NULL;
+        EXEC(N'
+            UPDATE sp
+            SET sp.maQuyDoi = COALESCE(
+                (SELECT TOP (1) xl.maQuyDoi FROM dbo.ChiTietXuatLo xl WHERE xl.maHoaDon = sp.maHoaDon AND xl.maSanPham = sp.maSanPham AND xl.maQuyDoi IS NOT NULL),
+                (SELECT TOP (1) q.maQuyDoi FROM dbo.QuyDoiDonVi q WHERE q.maSanPham = sp.maSanPham AND q.giaBan = sp.donGiaLucBan ORDER BY q.tyLeQuyDoi ASC),
+                (SELECT TOP (1) q.maQuyDoi FROM dbo.QuyDoiDonVi q WHERE q.maSanPham = sp.maSanPham ORDER BY q.laDonViCoSo DESC, q.tyLeQuyDoi ASC)
+            )
+            FROM dbo.ChiTietHoaDon_SanPham sp
+            WHERE sp.maQuyDoi IS NULL;
+            ALTER TABLE dbo.ChiTietHoaDon_SanPham ALTER COLUMN maQuyDoi NVARCHAR(20) NOT NULL;
+            IF OBJECT_ID(N''dbo.PK_CTHD_SanPham'', N''PK'') IS NOT NULL
+                ALTER TABLE dbo.ChiTietHoaDon_SanPham DROP CONSTRAINT PK_CTHD_SanPham;
+            ALTER TABLE dbo.ChiTietHoaDon_SanPham ADD CONSTRAINT PK_CTHD_SanPham PRIMARY KEY (maHoaDon, maSanPham, maQuyDoi);
+            IF OBJECT_ID(N''dbo.FK_CTHD_SP_QuyDoi'', N''F'') IS NULL
+                ALTER TABLE dbo.ChiTietHoaDon_SanPham ADD CONSTRAINT FK_CTHD_SP_QuyDoi FOREIGN KEY (maQuyDoi) REFERENCES dbo.QuyDoiDonVi(maQuyDoi);
+        ');
+    END
 END
 GO
 
--- 21. Bảng Chi tiết xuất kho theo lô hàng (FEFO Tracking, khóa chính ghép 100% FK)
+-- 21. Bảng Chi tiết xuất kho theo lô hàng (FEFO Tracking, R2 khóa chính ghép 100% FK: maHoaDon + maSanPham + maQuyDoi + soLo)
 IF OBJECT_ID(N'dbo.ChiTietXuatLo', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietXuatLo (
         maHoaDon NVARCHAR(20) NOT NULL,
         maSanPham NVARCHAR(20) NOT NULL,
+        maQuyDoi NVARCHAR(20) NOT NULL,
         soLo NVARCHAR(50) NOT NULL,
-        maQuyDoi NVARCHAR(20) NULL,
         soLuongXuatCoSo INT NOT NULL CHECK (soLuongXuatCoSo > 0),
-        CONSTRAINT PK_ChiTietXuatLo PRIMARY KEY (maHoaDon, maSanPham, soLo),
-        CONSTRAINT FK_CTXuatLo_CTHD_SP FOREIGN KEY (maHoaDon, maSanPham) REFERENCES ChiTietHoaDon_SanPham(maHoaDon, maSanPham) ON DELETE CASCADE,
+        CONSTRAINT PK_ChiTietXuatLo PRIMARY KEY (maHoaDon, maSanPham, maQuyDoi, soLo),
+        CONSTRAINT FK_CTXuatLo_CTHD_SP FOREIGN KEY (maHoaDon, maSanPham, maQuyDoi) REFERENCES ChiTietHoaDon_SanPham(maHoaDon, maSanPham, maQuyDoi) ON DELETE CASCADE,
         CONSTRAINT FK_CTXuatLo_LoHang FOREIGN KEY (soLo) REFERENCES LoHang(soLo),
         CONSTRAINT FK_CTXuatLo_QuyDoi FOREIGN KEY (maQuyDoi) REFERENCES QuyDoiDonVi(maQuyDoi)
     );
 END
+ELSE
+BEGIN
+    IF (SELECT COUNT(*) FROM sys.key_constraints kc
+        JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id
+        WHERE kc.parent_object_id = OBJECT_ID(N'dbo.ChiTietXuatLo') AND kc.type = 'PK') < 4
+    BEGIN
+        IF OBJECT_ID(N'dbo.FK_CTXuatLo_CTHD_SP', N'F') IS NOT NULL
+            ALTER TABLE dbo.ChiTietXuatLo DROP CONSTRAINT FK_CTXuatLo_CTHD_SP;
+        EXEC(N'
+            UPDATE xl
+            SET xl.maQuyDoi = COALESCE(
+                xl.maQuyDoi,
+                (SELECT TOP (1) sp.maQuyDoi FROM dbo.ChiTietHoaDon_SanPham sp WHERE sp.maHoaDon = xl.maHoaDon AND sp.maSanPham = xl.maSanPham)
+            )
+            FROM dbo.ChiTietXuatLo xl
+            WHERE xl.maQuyDoi IS NULL;
+            ALTER TABLE dbo.ChiTietXuatLo ALTER COLUMN maQuyDoi NVARCHAR(20) NOT NULL;
+            IF OBJECT_ID(N''dbo.PK_ChiTietXuatLo'', N''PK'') IS NOT NULL
+                ALTER TABLE dbo.ChiTietXuatLo DROP CONSTRAINT PK_ChiTietXuatLo;
+            ALTER TABLE dbo.ChiTietXuatLo ADD CONSTRAINT PK_ChiTietXuatLo PRIMARY KEY (maHoaDon, maSanPham, maQuyDoi, soLo);
+            ALTER TABLE dbo.ChiTietXuatLo ADD CONSTRAINT FK_CTXuatLo_CTHD_SP FOREIGN KEY (maHoaDon, maSanPham, maQuyDoi) REFERENCES dbo.ChiTietHoaDon_SanPham(maHoaDon, maSanPham, maQuyDoi) ON DELETE CASCADE;
+        ');
+    END
+END
 GO
 
--- 22. Bảng Chi tiết hóa đơn - Dịch vụ & Hoa hồng KTV (Khóa chính ghép 100% FK: maHoaDon + maDichVu)
+-- 22. Bảng Chi tiết hóa đơn - Dịch vụ & Hoa hồng KTV (R2 Khóa chính ghép 100% FK: maHoaDon + maDichVu + maThuCung)
 IF OBJECT_ID(N'dbo.ChiTietHoaDon_DichVu', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietHoaDon_DichVu (
@@ -502,19 +585,41 @@ BEGIN
         maDichVu NVARCHAR(20) NOT NULL,
         soLuong INT NOT NULL CHECK (soLuong > 0),
         donGiaLucBan DECIMAL(18,2) NOT NULL CHECK (donGiaLucBan >= 0),
-        maThuCung NVARCHAR(20) NULL,
+        maThuCung NVARCHAR(20) NOT NULL,
         maKtvThucHien NVARCHAR(20) NULL,
         tienHoaHong DECIMAL(18,2) DEFAULT 0 CHECK (tienHoaHong >= 0),
-        CONSTRAINT PK_CTHD_DichVu PRIMARY KEY (maHoaDon, maDichVu),
+        CONSTRAINT PK_CTHD_DichVu PRIMARY KEY (maHoaDon, maDichVu, maThuCung),
         CONSTRAINT FK_CTHD_DV_HoaDon FOREIGN KEY (maHoaDon) REFERENCES HoaDon(maHoaDon) ON DELETE CASCADE,
         CONSTRAINT FK_CTHD_DV_DichVu FOREIGN KEY (maDichVu) REFERENCES DichVu(maDichVu),
         CONSTRAINT FK_CTHD_DV_ThuCung FOREIGN KEY (maThuCung) REFERENCES ThuCung(maThuCung),
         CONSTRAINT FK_CTHD_DV_Ktv FOREIGN KEY (maKtvThucHien) REFERENCES NhanVien(maNhanVien)
     );
 END
+ELSE
+BEGIN
+    IF (SELECT COUNT(*) FROM sys.key_constraints kc
+        JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id
+        WHERE kc.parent_object_id = OBJECT_ID(N'dbo.ChiTietHoaDon_DichVu') AND kc.type = 'PK') < 3
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM dbo.ThuCung WHERE maThuCung = N'TC000')
+            INSERT INTO dbo.ThuCung (maThuCung, tenThuCung, giongLoai, ngaySinh, gioiTinh)
+            VALUES (N'TC000', N'Khách vãng lai / Chung', N'Hệ thống', NULL, N'Khác');
+        EXEC(N'
+            UPDATE dbo.ChiTietHoaDon_DichVu SET maThuCung = N''TC000'' WHERE maThuCung IS NULL;
+            ALTER TABLE dbo.ChiTietHoaDon_DichVu ALTER COLUMN maThuCung NVARCHAR(20) NOT NULL;
+            IF OBJECT_ID(N''dbo.PK_CTHD_DichVu'', N''PK'') IS NOT NULL
+                ALTER TABLE dbo.ChiTietHoaDon_DichVu DROP CONSTRAINT PK_CTHD_DichVu;
+            ALTER TABLE dbo.ChiTietHoaDon_DichVu ADD CONSTRAINT PK_CTHD_DichVu PRIMARY KEY (maHoaDon, maDichVu, maThuCung);
+        ');
+    END
+END
 GO
 
--- 23. Bảng Phiếu đổi trả hàng hóa (TC09, TC10: Bổ sung 5 trường hạch toán tài chính độc lập)
+-- 23. Bảng Phiếu đổi trả hàng hóa (TC09, TC10, DEMO-01: bổ sung maHoaDonDoi phân biệt đổi kèm hóa đơn mới với đổi độc lập)
+-- Công thức tiền mặt vào két cho BangGiaoCaDAO (DEMO-01 / SHIFT-02):
+--   cashSales = SUM(HOA_DON_NET) WHERE trangThaiHoaDon = N''Đã thanh toán'' AND phuongThucThanhToan LIKE N''%Tiền mặt%'' AND batDau <= thoiGianThanhToan AND thoiGianThanhToan < ketThuc
+--   standaloneExchangeCash = SUM(p.tienKhachTraThem) WHERE p.maHoaDonDoi IS NULL AND p.tienKhachTraThem > 0 AND batDau <= p.ngayDoiTra AND p.ngayDoiTra < ketThuc
+--   tienThuTienMat = cashSales + standaloneExchangeCash
 IF OBJECT_ID(N'dbo.PhieuDoiTra', N'U') IS NULL
 BEGIN
     CREATE TABLE PhieuDoiTra (
@@ -530,34 +635,73 @@ BEGIN
         tienHoanThucTe DECIMAL(18,2) NOT NULL DEFAULT 0,
         tienKhachTraThem DECIMAL(18,2) NOT NULL DEFAULT 0,
         phuongThucHoanTien NVARCHAR(50) NOT NULL DEFAULT N'CHUA_XAC_DINH',
+        maHoaDonDoi NVARCHAR(20) NULL,
         CONSTRAINT FK_DoiTra_HoaDon FOREIGN KEY (maHoaDonGoc) REFERENCES HoaDon(maHoaDon),
         CONSTRAINT FK_DoiTra_NhanVien FOREIGN KEY (maNhanVienTiepNhan) REFERENCES NhanVien(maNhanVien),
+        CONSTRAINT FK_DoiTra_HoaDonDoi FOREIGN KEY (maHoaDonDoi) REFERENCES HoaDon(maHoaDon),
         CONSTRAINT CK_PhieuDoiTra_SoTien CHECK (
             tongTienHoan >= 0 AND giaTriHangTra >= 0 AND giaTriHangDoi >= 0 
             AND tienHoanThucTe >= 0 AND tienKhachTraThem >= 0
         )
     );
 END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.PhieuDoiTra', N'maHoaDonDoi') IS NULL
+    BEGIN
+        ALTER TABLE dbo.PhieuDoiTra ADD maHoaDonDoi NVARCHAR(20) NULL;
+        EXEC(N'ALTER TABLE dbo.PhieuDoiTra ADD CONSTRAINT FK_DoiTra_HoaDonDoi FOREIGN KEY (maHoaDonDoi) REFERENCES dbo.HoaDon(maHoaDon);');
+    END
+END
 GO
 
--- 24. Bảng Chi tiết đổi trả (TC05, TC06: Kiểm soát số lượng hoàn kho cơ sở và lô hàng hoàn)
+-- 24. Bảng Chi tiết đổi trả (R2 khóa chính ghép 100% FK: maPhieuDoiTra + maSanPham + maQuyDoi + soLo)
 IF OBJECT_ID(N'dbo.ChiTietDoiTra', N'U') IS NULL
 BEGIN
     CREATE TABLE ChiTietDoiTra (
         maPhieuDoiTra NVARCHAR(20) NOT NULL,
         maSanPham NVARCHAR(20) NOT NULL,
+        maQuyDoi NVARCHAR(20) NOT NULL,
+        soLo NVARCHAR(50) NOT NULL,
         soLuongDoiTra INT NOT NULL DEFAULT 1 CHECK (soLuongDoiTra > 0),
         tienHoanLai DECIMAL(18,2) NOT NULL DEFAULT 0 CHECK (tienHoanLai >= 0),
-        soLo NVARCHAR(50) NULL,
         soLuongCoSoHoan INT NOT NULL DEFAULT 0 CHECK (soLuongCoSoHoan >= 0),
         soLuong INT NULL,
         donGiaHoan DECIMAL(18,2) NULL,
         lyDoChiTiet NVARCHAR(255),
-        CONSTRAINT PK_ChiTietDoiTra PRIMARY KEY (maPhieuDoiTra, maSanPham),
+        CONSTRAINT PK_ChiTietDoiTra PRIMARY KEY (maPhieuDoiTra, maSanPham, maQuyDoi, soLo),
         CONSTRAINT FK_CTDoiTra_Phieu FOREIGN KEY (maPhieuDoiTra) REFERENCES PhieuDoiTra(maPhieuDoiTra) ON DELETE CASCADE,
         CONSTRAINT FK_CTDoiTra_SanPham FOREIGN KEY (maSanPham) REFERENCES SanPham(maSanPham),
+        CONSTRAINT FK_CTDoiTra_QuyDoi FOREIGN KEY (maQuyDoi) REFERENCES QuyDoiDonVi(maQuyDoi),
         CONSTRAINT FK_CTDoiTra_LoHang FOREIGN KEY (soLo) REFERENCES LoHang(soLo)
     );
+END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.ChiTietDoiTra', N'maQuyDoi') IS NULL
+    BEGIN
+        ALTER TABLE dbo.ChiTietDoiTra ADD maQuyDoi NVARCHAR(20) NULL;
+        EXEC(N'
+            UPDATE dt
+            SET dt.maQuyDoi = COALESCE(
+                (SELECT TOP (1) q.maQuyDoi FROM dbo.QuyDoiDonVi q WHERE q.maSanPham = dt.maSanPham AND q.giaBan = dt.donGiaHoan ORDER BY q.tyLeQuyDoi ASC),
+                (SELECT TOP (1) q.maQuyDoi FROM dbo.QuyDoiDonVi q WHERE q.maSanPham = dt.maSanPham ORDER BY q.laDonViCoSo DESC, q.tyLeQuyDoi ASC)
+            ),
+            dt.soLo = COALESCE(
+                dt.soLo,
+                (SELECT TOP (1) xl.soLo FROM dbo.PhieuDoiTra p JOIN dbo.ChiTietXuatLo xl ON xl.maHoaDon = p.maHoaDonGoc AND xl.maSanPham = dt.maSanPham WHERE p.maPhieuDoiTra = dt.maPhieuDoiTra),
+                (SELECT TOP (1) lh.soLo FROM dbo.LoHang lh WHERE lh.maSanPham = dt.maSanPham ORDER BY lh.hanSuDung ASC)
+            )
+            FROM dbo.ChiTietDoiTra dt;
+            ALTER TABLE dbo.ChiTietDoiTra ALTER COLUMN maQuyDoi NVARCHAR(20) NOT NULL;
+            ALTER TABLE dbo.ChiTietDoiTra ALTER COLUMN soLo NVARCHAR(50) NOT NULL;
+            IF OBJECT_ID(N''dbo.PK_ChiTietDoiTra'', N''PK'') IS NOT NULL
+                ALTER TABLE dbo.ChiTietDoiTra DROP CONSTRAINT PK_ChiTietDoiTra;
+            ALTER TABLE dbo.ChiTietDoiTra ADD CONSTRAINT PK_ChiTietDoiTra PRIMARY KEY (maPhieuDoiTra, maSanPham, maQuyDoi, soLo);
+            IF OBJECT_ID(N''dbo.FK_CTDoiTra_QuyDoi'', N''F'') IS NULL
+                ALTER TABLE dbo.ChiTietDoiTra ADD CONSTRAINT FK_CTDoiTra_QuyDoi FOREIGN KEY (maQuyDoi) REFERENCES dbo.QuyDoiDonVi(maQuyDoi);
+        ');
+    END
 END
 GO
 
@@ -684,10 +828,120 @@ BEGIN
 END
 GO
 
+-- 31. Bảng Giao dịch thanh toán điện tử (PAY-02: Theo dõi ý định thanh toán & tham chiếu đối soát VietQR / VNPay)
+IF OBJECT_ID(N'dbo.GiaoDichThanhToan', N'U') IS NULL
+BEGIN
+    CREATE TABLE GiaoDichThanhToan (
+        maGiaoDich NVARCHAR(64) PRIMARY KEY,
+        maHoaDonDuKien NVARCHAR(20) NOT NULL,
+        maHoaDon NVARCHAR(20) NULL,
+        kenhThanhToan NVARCHAR(30) NOT NULL CHECK (kenhThanhToan IN (N'VIETQR', N'VNPAY')),
+        soTien DECIMAL(18,2) NOT NULL CHECK (soTien > 0),
+        maThamChieuNganHang NVARCHAR(100) NULL,
+        noiDungChuyenKhoan NVARCHAR(255) NULL,
+        trangThai NVARCHAR(30) NOT NULL DEFAULT N'KHOI_TAO'
+            CHECK (trangThai IN (N'KHOI_TAO', N'DA_XAC_NHAN', N'DA_GAN_HOA_DON', N'THAT_BAI', N'CAN_HOAN_XU_LY')),
+        thoiGianTao DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+        thoiGianXacNhan DATETIME2 NULL,
+        maNhanVien NVARCHAR(20) NOT NULL,
+        ghiChu NVARCHAR(500) NULL,
+        CONSTRAINT FK_GDTT_HoaDon FOREIGN KEY (maHoaDon) REFERENCES HoaDon(maHoaDon),
+        CONSTRAINT FK_GDTT_NhanVien FOREIGN KEY (maNhanVien) REFERENCES NhanVien(maNhanVien)
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.GiaoDichThanhToan') AND name = N'UX_GDTT_Kenh_ThamChieu')
+BEGIN
+    CREATE UNIQUE INDEX UX_GDTT_Kenh_ThamChieu
+    ON dbo.GiaoDichThanhToan(kenhThanhToan, maThamChieuNganHang)
+    WHERE maThamChieuNganHang IS NOT NULL;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.GiaoDichThanhToan') AND name = N'UX_GDTT_HoaDon')
+BEGIN
+    CREATE UNIQUE INDEX UX_GDTT_HoaDon
+    ON dbo.GiaoDichThanhToan(maHoaDon)
+    WHERE maHoaDon IS NOT NULL;
+END
+GO
+
+-- 32. Bảng Đơn tạm POS dùng chung (SPC-01 & HOT-02: Lưu trữ đơn giữ chỗ & snapshot Pet Hotel qua CSDL)
+IF OBJECT_ID(N'dbo.DonTam', N'U') IS NULL
+BEGIN
+    CREATE TABLE DonTam (
+        maDonTam NVARCHAR(30) PRIMARY KEY,
+        maKhachHang NVARCHAR(20) NULL,
+        sdtKhachHang NVARCHAR(15) NULL,
+        tenKhachHang NVARCHAR(100) NULL,
+        maNhanVienTao NVARCHAR(20) NOT NULL,
+        ngayTao DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+        hanGiuCho DATETIME2 NOT NULL,
+        giamGia DECIMAL(18,2) NOT NULL DEFAULT 0 CHECK (giamGia >= 0),
+        diemSuDung INT NOT NULL DEFAULT 0 CHECK (diemSuDung >= 0),
+        phuongThucDuKien NVARCHAR(50) NULL,
+        trangThai NVARCHAR(20) NOT NULL DEFAULT N'DANG_GIU'
+            CHECK (trangThai IN (N'DANG_GIU', N'DANG_XU_LY', N'DA_CHOT', N'DA_HUY')),
+        ghiChu NVARCHAR(500) NULL,
+        hotelSnapshotsJson NVARCHAR(MAX) NULL,
+        CONSTRAINT FK_DonTam_KhachHang FOREIGN KEY (maKhachHang) REFERENCES KhachHang(maKhachHang),
+        CONSTRAINT FK_DonTam_NhanVien FOREIGN KEY (maNhanVienTao) REFERENCES NhanVien(maNhanVien)
+    );
+END
+GO
+
+-- 33. Bảng Chi tiết đơn tạm - Sản phẩm (R2 khóa chính ghép 100% FK: maDonTam + maSanPham + maQuyDoi)
+IF OBJECT_ID(N'dbo.ChiTietDonTam_SanPham', N'U') IS NULL
+BEGIN
+    CREATE TABLE ChiTietDonTam_SanPham (
+        maDonTam NVARCHAR(30) NOT NULL,
+        maSanPham NVARCHAR(20) NOT NULL,
+        maQuyDoi NVARCHAR(20) NOT NULL,
+        soLuong INT NOT NULL CHECK (soLuong > 0),
+        donGiaLucGiu DECIMAL(18,2) NOT NULL CHECK (donGiaLucGiu >= 0),
+        soLuongCoSoGiu INT NOT NULL CHECK (soLuongCoSoGiu > 0),
+        CONSTRAINT PK_ChiTietDonTam_SP PRIMARY KEY (maDonTam, maSanPham, maQuyDoi),
+        CONSTRAINT FK_CTDT_SP_DonTam FOREIGN KEY (maDonTam) REFERENCES DonTam(maDonTam) ON DELETE CASCADE,
+        CONSTRAINT FK_CTDT_SP_SanPham FOREIGN KEY (maSanPham) REFERENCES SanPham(maSanPham),
+        CONSTRAINT FK_CTDT_SP_QuyDoi FOREIGN KEY (maQuyDoi) REFERENCES QuyDoiDonVi(maQuyDoi)
+    );
+END
+GO
+
+-- 34. Bảng Chi tiết đơn tạm - Dịch vụ (R2 khóa chính ghép 100% FK: maDonTam + maDichVu + maThuCung)
+IF OBJECT_ID(N'dbo.ChiTietDonTam_DichVu', N'U') IS NULL
+BEGIN
+    CREATE TABLE ChiTietDonTam_DichVu (
+        maDonTam NVARCHAR(30) NOT NULL,
+        maDichVu NVARCHAR(20) NOT NULL,
+        maThuCung NVARCHAR(20) NOT NULL,
+        maKtvThucHien NVARCHAR(20) NULL,
+        soLuong INT NOT NULL CHECK (soLuong > 0),
+        donGiaLucGiu DECIMAL(18,2) NOT NULL CHECK (donGiaLucGiu >= 0),
+        maLichHen NVARCHAR(20) NULL,
+        maPhongHotel NVARCHAR(20) NULL,
+        CONSTRAINT PK_ChiTietDonTam_DV PRIMARY KEY (maDonTam, maDichVu, maThuCung),
+        CONSTRAINT FK_CTDT_DV_DonTam FOREIGN KEY (maDonTam) REFERENCES DonTam(maDonTam) ON DELETE CASCADE,
+        CONSTRAINT FK_CTDT_DV_DichVu FOREIGN KEY (maDichVu) REFERENCES DichVu(maDichVu),
+        CONSTRAINT FK_CTDT_DV_ThuCung FOREIGN KEY (maThuCung) REFERENCES ThuCung(maThuCung),
+        CONSTRAINT FK_CTDT_DV_Ktv FOREIGN KEY (maKtvThucHien) REFERENCES NhanVien(maNhanVien),
+        CONSTRAINT FK_CTDT_DV_LichHen FOREIGN KEY (maLichHen) REFERENCES LichHen(maLichHen),
+        CONSTRAINT FK_CTDT_DV_Phong FOREIGN KEY (maPhongHotel) REFERENCES PhongLuuTru(maPhong)
+    );
+END
+GO
+
 -- ======================================================================================
 -- PHẦN II: DỮ LIỆU CẤU HÌNH CƠ BẢN CẦN THIẾT (SYSTEM CONFIGURATION DATA)
--- (Chỉ nạp danh mục gói dịch vụ và bảng cấp số, không chứa thông tin cá nhân hay giao dịch)
+-- (Chỉ nạp danh mục gói dịch vụ, thú cưng hệ thống mặc định và bảng cấp số)
 -- ======================================================================================
+
+-- Bản ghi thú cưng hệ thống mặc định (TC000) cho dịch vụ khách vãng lai / kích hoạt Spa Pass (R2)
+IF NOT EXISTS (SELECT 1 FROM ThuCung WHERE maThuCung = N'TC000')
+    INSERT INTO ThuCung (maThuCung, tenThuCung, giongLoai, ngaySinh, gioiTinh)
+    VALUES ('TC000', N'Khách vãng lai / Chung', N'Hệ thống', NULL, N'Khác');
+GO
 
 -- Cấu hình mặc định cho GoiSpaPass
 IF NOT EXISTS (SELECT 1 FROM GoiSpaPass WHERE maGoi = 'GOI_SPA10')
@@ -718,7 +972,12 @@ USING (VALUES
     ('GC', 0, N'Mã biên bản giao ca'),
     ('PC', 0, N'Mã phân công ca trực'),
     ('HD', 0, N'Mã hóa đơn bán hàng'),
-    ('DT', 0, N'Mã phiếu đổi trả')
+    ('DT', 0, N'Mã phiếu đổi trả'),
+    ('LH', 0, N'Mã lịch hẹn dịch vụ'),
+    ('LO', 0, N'Số lô hàng nhập kho'),
+    ('PASS', 0, N'Mã thẻ Spa Pass'),
+    ('DTAM', 0, N'Mã đơn tạm POS'),
+    ('GDTT', 0, N'Mã giao dịch thanh toán')
 ) AS Source (loaiMa, soHienTai, moTa)
 ON Target.loaiMa = Source.loaiMa
 WHEN NOT MATCHED THEN
@@ -744,6 +1003,7 @@ BEGIN
         THROW 50012, N'Phải tạo NV001 an toàn bằng BootstrapAdminAccount trước khi nạp demo.', 1;
     IF EXISTS (SELECT 1 FROM HoaDon) OR EXISTS (SELECT 1 FROM SanPham) OR EXISTS (SELECT 1 FROM KhachHang)
        OR EXISTS (SELECT 1 FROM BangGiaoCa) OR EXISTS (SELECT 1 FROM TaiKhoan WHERE maTaiKhoan<>N'NV001')
+       OR EXISTS (SELECT 1 FROM ThuCung WHERE maThuCung<>N'TC000')
         THROW 50013, N'Database không còn trống; từ chối xóa hoặc ghi đè dữ liệu.', 1;
 
     PRINT N'>>> BẮT ĐẦU NẠP BỘ DỮ LIỆU MẪU ĐỒNG BỘ PETSHOP MIO VÀO DATABASE [' + DB_NAME() + N']...';
@@ -990,9 +1250,9 @@ BEGIN
     ('LH2026-022', 'SP010', 'NCC06', '2026-03-25', '2027-07-25', '2026-04-05 09:00:00', 22500, 150, 150),
     ('LH2026-023', 'SP011', 'NCC02', '2025-12-01', '2026-12-30', '2025-12-15 09:00:00', 45000, 40, 35),
     ('LH2026-024', 'SP011', 'NCC02', '2026-03-01', '2028-12-31', '2026-03-15 09:00:00', 50000, 100, 100),
-    ('LH2026-025', 'SP012', 'NCC03', '2025-12-01', '2026-12-30', '2025-12-15 09:00:00', 45000, 40, 38),
+    ('LH2026-025', 'SP012', 'NCC03', '2025-12-01', '2026-12-30', '2025-12-15 09:00:00', 45000, 40, 37),
     ('LH2026-026', 'SP012', 'NCC03', '2026-03-01', '2028-12-31', '2026-03-15 09:00:00', 50000, 100, 100),
-    ('LH2026-027', 'SP013', 'NCC04', '2025-12-01', '2026-12-30', '2025-12-15 09:00:00', 45000, 40, 39),
+    ('LH2026-027', 'SP013', 'NCC04', '2025-12-01', '2026-12-30', '2025-12-15 09:00:00', 45000, 40, 40),
     ('LH2026-028', 'SP013', 'NCC04', '2026-03-01', '2028-12-31', '2026-03-15 09:00:00', 50000, 100, 100),
     ('LH2026-029', 'SP014', 'NCC05', '2025-12-01', '2026-12-30', '2025-12-15 09:00:00', 45000, 40, 39),
     ('LH2026-030', 'SP014', 'NCC05', '2026-03-01', '2028-12-31', '2026-03-15 09:00:00', 50000, 100, 100),
@@ -1358,94 +1618,94 @@ BEGIN
     ('HD050', 'KH043', 'NV003', '2026-11-01 10:45:00', '2026-11-01 10:47:00', 250000, 0, 0, N'Spa Pass', N'Đã thanh toán');
 
     -- 17. CHI TIẾT HÓA ĐƠN (109 chi tiết: rổ hàng bán lẻ đa mặt hàng, quy đổi đơn vị, dịch vụ, spa pass, hotel)
-    INSERT INTO ChiTietHoaDon_SanPham (maHoaDon, maSanPham, soLuong, donGiaLucBan) VALUES
-    ('HD001', 'SP001', 1, 350000),
-    ('HD001', 'SP005', 2, 22000),
-    ('HD001', 'SP045', 1, 40000),
-    ('HD002', 'SP002', 1, 850000),
-    ('HD002', 'SP023', 1, 110000),
-    ('HD002', 'SP044', 2, 30000),
-    ('HD003', 'SP003', 1, 365000),
-    ('HD003', 'SP006', 2, 45000),
-    ('HD003', 'SP018', 1, 75000),
-    ('HD004', 'SP004', 2, 125000),
-    ('HD004', 'SP007', 1, 48000),
-    ('HD004', 'SP020', 1, 95000),
-    ('HD004', 'SP050', 1, 45000),
-    ('HD005', 'SP005', 1, 245000),
-    ('HD005', 'SP008', 2, 35000),
-    ('HD005', 'SP021', 1, 65000),
-    ('HD006', 'SP009', 1, 210000),
-    ('HD006', 'SP012', 2, 40000),
-    ('HD006', 'SP024', 1, 135000),
-    ('HD007', 'SP007', 1, 530000),
-    ('HD007', 'SP014', 1, 110000),
-    ('HD007', 'SP031', 2, 40000),
-    ('HD008', 'SP010', 1, 720000),
-    ('HD008', 'SP025', 1, 120000),
-    ('HD008', 'SP048', 2, 25000),
-    ('HD009', 'SP011', 1, 195000),
-    ('HD009', 'SP015', 1, 185000),
-    ('HD009', 'SP046', 2, 35000),
-    ('HD010', 'SP006', 1, 420000),
-    ('HD010', 'SP026', 1, 210000),
-    ('HD010', 'SP043', 1, 120000),
-    ('HD011', 'SP001', 1, 350000),
-    ('HD011', 'SP002', 3, 38000),
-    ('HD011', 'SP019', 1, 55000),
-    ('HD011', 'SP047', 1, 60000),
-    ('HD012', 'SP027', 1, 900000),
-    ('HD012', 'SP028', 1, 95000),
-    ('HD012', 'SP049', 1, 85000),
-    ('HD013', 'SP003', 1, 365000),
-    ('HD013', 'SP033', 1, 185000),
-    ('HD013', 'SP034', 1, 80000),
-    ('HD014', 'SP004', 1, 125000),
-    ('HD014', 'SP035', 1, 160000),
-    ('HD014', 'SP036', 1, 75000),
-    ('HD014', 'SP018', 1, 75000),
-    ('HD015', 'SP009', 1, 1180000),
-    ('HD015', 'SP037', 1, 130000),
-    ('HD015', 'SP041', 1, 220000),
-    ('HD016', 'SP016', 1, 380000),
-    ('HD016', 'SP027', 1, 160000),
-    ('HD016', 'SP022', 1, 80000),
-    ('HD017', 'SP017', 1, 290000),
-    ('HD017', 'SP005', 3, 22000),
-    ('HD017', 'SP029', 1, 45000),
-    ('HD018', 'SP038', 1, 155000),
-    ('HD018', 'SP039', 1, 140000),
-    ('HD018', 'SP042', 1, 175000),
-    ('HD018', 'SP002', 2, 38000),
-    ('HD019', 'SP004', 1, 920000),
-    ('HD019', 'SP030', 1, 60000),
-    ('HD019', 'SP032', 1, 70000),
-    ('HD020', 'SP011', 1, 730000),
-    ('HD020', 'SP040', 1, 65000),
-    ('HD020', 'SP045', 2, 40000),
-    ('HD021', 'SP024', 1, 750000),
-    ('HD021', 'SP006', 2, 45000),
-    ('HD021', 'SP012', 1, 40000),
-    ('HD022', 'SP025', 1, 1350000),
-    ('HD022', 'SP031', 2, 40000),
-    ('HD022', 'SP050', 1, 45000),
-    ('HD023', 'SP001', 1, 350000),
-    ('HD023', 'SP008', 2, 35000),
-    ('HD023', 'SP018', 1, 75000),
-    ('HD024', 'SP001', 1, 350000),
-    ('HD024', 'SP005', 2, 22000),
-    ('HD024', 'SP007', 1, 48000),
-    ('HD025', 'SP013', 1, 35000),
-    ('HD025', 'SP020', 1, 95000),
-    ('HD025', 'SP044', 1, 30000),
-    ('HD026', 'SP003', 1, 2050000),
-    ('HD026', 'SP046', 1, 390000),
-    ('HD026', 'SP028', 2, 95000),
-    ('HD045', 'SP001', 1, 350000),
-    ('HD045', 'SP015', 1, 185000),
-    ('HD046', 'SP041', 1, 220000),
-    ('HD046', 'SP014', 1, 110000),
-    ('HD046', 'SP045', 1, 40000);
+    INSERT INTO ChiTietHoaDon_SanPham (maHoaDon, maSanPham, maQuyDoi, soLuong, donGiaLucBan) VALUES
+    ('HD001', 'SP001', 'QD001', 1, 350000),
+    ('HD001', 'SP005', 'QD005', 2, 22000),
+    ('HD001', 'SP045', 'QD045', 1, 40000),
+    ('HD002', 'SP002', 'QD052', 1, 850000),
+    ('HD002', 'SP023', 'QD023', 1, 110000),
+    ('HD002', 'SP044', 'QD044', 2, 30000),
+    ('HD003', 'SP003', 'QD003', 1, 365000),
+    ('HD003', 'SP006', 'QD006', 2, 45000),
+    ('HD003', 'SP018', 'QD018', 1, 75000),
+    ('HD004', 'SP004', 'QD004', 2, 125000),
+    ('HD004', 'SP007', 'QD007', 1, 48000),
+    ('HD004', 'SP020', 'QD020', 1, 95000),
+    ('HD004', 'SP050', 'QD050', 1, 45000),
+    ('HD005', 'SP005', 'QD055', 1, 245000),
+    ('HD005', 'SP008', 'QD008', 2, 35000),
+    ('HD005', 'SP021', 'QD021', 1, 65000),
+    ('HD006', 'SP009', 'QD009', 1, 210000),
+    ('HD006', 'SP012', 'QD012', 2, 40000),
+    ('HD006', 'SP024', 'QD024', 1, 135000),
+    ('HD007', 'SP007', 'QD057', 1, 530000),
+    ('HD007', 'SP014', 'QD014', 1, 110000),
+    ('HD007', 'SP031', 'QD031', 2, 40000),
+    ('HD008', 'SP010', 'QD060', 1, 720000),
+    ('HD008', 'SP025', 'QD025', 1, 120000),
+    ('HD008', 'SP048', 'QD048', 2, 25000),
+    ('HD009', 'SP011', 'QD011', 1, 195000),
+    ('HD009', 'SP015', 'QD015', 1, 185000),
+    ('HD009', 'SP046', 'QD046', 2, 35000),
+    ('HD010', 'SP006', 'QD056', 1, 420000),
+    ('HD010', 'SP026', 'QD026', 1, 210000),
+    ('HD010', 'SP043', 'QD043', 1, 120000),
+    ('HD011', 'SP001', 'QD001', 1, 350000),
+    ('HD011', 'SP002', 'QD002', 3, 38000),
+    ('HD011', 'SP019', 'QD019', 1, 55000),
+    ('HD011', 'SP047', 'QD047', 1, 60000),
+    ('HD012', 'SP027', 'QD067', 1, 900000),
+    ('HD012', 'SP028', 'QD028', 1, 95000),
+    ('HD012', 'SP049', 'QD049', 1, 85000),
+    ('HD013', 'SP003', 'QD003', 1, 365000),
+    ('HD013', 'SP033', 'QD033', 1, 185000),
+    ('HD013', 'SP034', 'QD034', 1, 80000),
+    ('HD014', 'SP004', 'QD004', 1, 125000),
+    ('HD014', 'SP035', 'QD035', 1, 160000),
+    ('HD014', 'SP036', 'QD036', 1, 75000),
+    ('HD014', 'SP018', 'QD018', 1, 75000),
+    ('HD015', 'SP009', 'QD059', 1, 1180000),
+    ('HD015', 'SP037', 'QD037', 1, 130000),
+    ('HD015', 'SP041', 'QD041', 1, 220000),
+    ('HD016', 'SP016', 'QD016', 1, 380000),
+    ('HD016', 'SP027', 'QD027', 1, 160000),
+    ('HD016', 'SP022', 'QD022', 1, 80000),
+    ('HD017', 'SP017', 'QD017', 1, 290000),
+    ('HD017', 'SP005', 'QD005', 3, 22000),
+    ('HD017', 'SP029', 'QD029', 1, 45000),
+    ('HD018', 'SP038', 'QD038', 1, 155000),
+    ('HD018', 'SP039', 'QD039', 1, 140000),
+    ('HD018', 'SP042', 'QD042', 1, 175000),
+    ('HD018', 'SP002', 'QD002', 2, 38000),
+    ('HD019', 'SP004', 'QD054', 1, 920000),
+    ('HD019', 'SP030', 'QD030', 1, 60000),
+    ('HD019', 'SP032', 'QD032', 1, 70000),
+    ('HD020', 'SP011', 'QD061', 1, 730000),
+    ('HD020', 'SP040', 'QD040', 1, 65000),
+    ('HD020', 'SP045', 'QD045', 2, 40000),
+    ('HD021', 'SP024', 'QD064', 1, 750000),
+    ('HD021', 'SP006', 'QD006', 2, 45000),
+    ('HD021', 'SP012', 'QD012', 1, 40000),
+    ('HD022', 'SP025', 'QD065', 1, 1350000),
+    ('HD022', 'SP031', 'QD031', 2, 40000),
+    ('HD022', 'SP050', 'QD050', 1, 45000),
+    ('HD023', 'SP001', 'QD001', 1, 350000),
+    ('HD023', 'SP008', 'QD008', 2, 35000),
+    ('HD023', 'SP018', 'QD018', 1, 75000),
+    ('HD024', 'SP001', 'QD001', 1, 350000),
+    ('HD024', 'SP005', 'QD005', 2, 22000),
+    ('HD024', 'SP007', 'QD007', 1, 48000),
+    ('HD025', 'SP013', 'QD013', 1, 35000),
+    ('HD025', 'SP020', 'QD020', 1, 95000),
+    ('HD025', 'SP044', 'QD044', 1, 30000),
+    ('HD026', 'SP003', 'QD053', 1, 2050000),
+    ('HD026', 'SP046', 'QD075', 1, 390000),
+    ('HD026', 'SP028', 'QD028', 2, 95000),
+    ('HD045', 'SP001', 'QD001', 1, 350000),
+    ('HD045', 'SP015', 'QD015', 1, 185000),
+    ('HD046', 'SP041', 'QD041', 1, 220000),
+    ('HD046', 'SP014', 'QD014', 1, 110000),
+    ('HD046', 'SP045', 'QD045', 1, 40000);
 
     -- 18. CHI TIẾT XUẤT KHO THEO LÔ HÀNG (FEFO Tracking: xuất đúng lô cận hạn trước, quy đổi chính xác)
     INSERT INTO ChiTietXuatLo (maHoaDon, maSanPham, soLo, maQuyDoi, soLuongXuatCoSo) VALUES
@@ -1548,10 +1808,10 @@ BEGIN
     ('HD038', 'DV007', 3, 200000, 'TC014', 'NV010', 60000),
     ('HD039', 'DV007', 3, 150000, 'TC015', 'NV010', 45000),
     ('HD040', 'DV007', 2, 220000, 'TC016', 'NV010', 44000),
-    ('HD041', 'DV001', 10, 120000, NULL, NULL, 0),
-    ('HD042', 'DV001', 5, 130000, NULL, NULL, 0),
-    ('HD043', 'DV004', 12, 150000, NULL, NULL, 0),
-    ('HD044', 'DV001', 10, 120000, NULL, NULL, 0),
+    ('HD041', 'DV001', 10, 120000, 'TC000', NULL, 0),
+    ('HD042', 'DV001', 5, 130000, 'TC000', NULL, 0),
+    ('HD043', 'DV004', 12, 150000, 'TC000', NULL, 0),
+    ('HD044', 'DV001', 10, 120000, 'TC000', NULL, 0),
     ('HD047', 'DV001', 1, 150000, 'TC008', 'NV007', 15000),
     ('HD048', 'DV001', 1, 150000, 'TC008', 'NV008', 15000),
     ('HD049', 'DV001', 1, 150000, 'TC009', 'NV007', 15000),
@@ -1562,9 +1822,9 @@ BEGIN
     ('DT001', 'HD024', 'NV003', '2026-11-06 10:00:00', 350000, N'Bao bì hạt bị rách khi mở kiểm tra, hoàn tiền mặt', N'Hoàn thành', 350000, 0, 350000, 0, N'Tiền mặt'),
     ('DT002', 'HD025', 'NV004', '2026-11-07 16:30:00', 0, N'Khách đổi vòng cổ lấy kìm cắt móng, bù thêm tiền', N'Hoàn thành', 35000, 65000, 0, 30000, N'KHONG_HOAN_TIEN');
 
-    INSERT INTO ChiTietDoiTra (maPhieuDoiTra, maSanPham, soLuongDoiTra, tienHoanLai, soLo, soLuongCoSoHoan, soLuong, donGiaHoan, lyDoChiTiet) VALUES
-        ('DT001', 'SP001', 1, 350000, 'LH2026-003', 0, 1, 350000, N'Rách bao bì không nhập lại kho'),
-    ('DT002', 'SP013', 1, 35000, 'LH2026-025', 1, 1, 35000, N'Hàng nguyên tem mác nhập lại kho');
+    INSERT INTO ChiTietDoiTra (maPhieuDoiTra, maSanPham, maQuyDoi, soLo, soLuongDoiTra, tienHoanLai, soLuongCoSoHoan, soLuong, donGiaHoan, lyDoChiTiet) VALUES
+    ('DT001', 'SP001', 'QD001', 'LH2026-002', 1, 350000, 0, 1, 350000, N'Rách bao bì không nhập lại kho'),
+    ('DT002', 'SP013', 'QD013', 'LH2026-027', 1, 35000, 1, 1, 35000, N'Hàng nguyên tem mác nhập lại kho');
 
     -- 21. THẺ GÓI SPA PASS & LỊCH SỬ SỬ DỤNG (4 thẻ bán ra, 4 lượt sử dụng liên kết đúng hóa đơn)
     INSERT INTO TheSpaPass (maThe, sdtKhachHang, tenKhachHang, tenGoi, tongSoBuoi, soBuoiDaDung, donGiaGoi, ngayKichHoat, ngayHetHan, trangThai, maHoaDonKichHoat) VALUES
@@ -1740,6 +2000,11 @@ BEGIN
     UPDATE BangCapSo SET soHienTai = 48 WHERE loaiMa = 'PC';
     UPDATE BangCapSo SET soHienTai = 50 WHERE loaiMa = 'HD';
     UPDATE BangCapSo SET soHienTai = 2  WHERE loaiMa = 'DT';
+    UPDATE BangCapSo SET soHienTai = 50 WHERE loaiMa = 'LH';
+    UPDATE BangCapSo SET soHienTai = 72 WHERE loaiMa = 'LO';
+    UPDATE BangCapSo SET soHienTai = 4  WHERE loaiMa = 'PASS';
+    UPDATE BangCapSo SET soHienTai = 0  WHERE loaiMa = 'DTAM';
+    UPDATE BangCapSo SET soHienTai = 0  WHERE loaiMa = 'GDTT';
 
     COMMIT TRANSACTION;
     PRINT N'>>> ĐÃ NẠP THÀNH CÔNG BỘ DỮ LIỆU MẪU ĐỒNG BỘ THỰC TẾ PETSHOP MIO!';
@@ -1765,8 +2030,9 @@ IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0 AND name IN (
     N'QuyDoiDonVi', N'NhaCungCap', N'LoHang', N'HoaDon', N'ChiTietHoaDon_SanPham',
     N'ChiTietXuatLo', N'ChiTietHoaDon_DichVu', N'PhieuDoiTra', N'ChiTietDoiTra',
     N'PhongLuuTru', N'TheSpaPass', N'LichSuSuDungSpaPass', N'LichSuLuuTru',
-    N'GoiSpaPass', N'BangCapSo'
-)) <> 30
+    N'GoiSpaPass', N'BangCapSo',
+    N'GiaoDichThanhToan', N'DonTam', N'ChiTietDonTam_SanPham', N'ChiTietDonTam_DichVu'
+)) <> 34
     THROW 50014, N'Script chưa hoàn tất: thiếu bảng. Không được coi các dòng PRINT trước đó là thành công.', 1;
 
 PRINT N'======================================================================================';
