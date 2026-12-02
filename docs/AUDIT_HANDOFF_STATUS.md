@@ -1,6 +1,7 @@
 # Trạng thái xử lý lỗi & bàn giao
 
 > Tổng hợp từ `develop` tại `5a8ba67`, bổ sung kết quả ngày 02/12/2026 trên nhánh `feature/nhan-su-giao-ca-dashboard`.
+> Mốc lịch sử. Kết quả sau khi hoàn tất Round 2 và các mã còn mở được cập nhật tại [checkpoint phát hành](parallel-work/BASELINE_CHECKPOINT.md) và [backlog đã đối chiếu](parallel-work/MASTER_BACKLOG.md).
 
 ---
 

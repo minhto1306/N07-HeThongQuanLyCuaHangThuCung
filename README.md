@@ -9,6 +9,8 @@
 
 ## 👥 THÀNH VIÊN NHÓM VÀ PHÂN CÔNG NHIỆM VỤ
 
+Quyền sửa theo file, checkpoint và hướng dẫn bốn nhóm dùng chung `develop` được quản lý tại [Phân công và tích hợp](docs/parallel-work/README.md). Thành viên dùng checkout local riêng và điều phối lượt push.
+
 <table border="1" style="border-collapse: collapse; width: 100%; border: 1px solid #cbd5e1;">
   <thead>
     <tr style="background-color: #f1f5f9;">
@@ -17,7 +19,7 @@
       <th style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">Mã Sinh Viên</th>
       <th style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">Vai trò</th>
       <th style="padding: 8px; border: 1px solid #cbd5e1;">Phân hệ nghiệp vụ phụ trách</th>
-      <th style="padding: 8px; border: 1px solid #cbd5e1;">Nhánh GitHub (Branch)</th>
+      <th style="padding: 8px; border: 1px solid #cbd5e1;">Nhóm phát triển</th>
     </tr>
   </thead>
   <tbody>
@@ -27,7 +29,7 @@
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><i>(Trưởng nhóm)</i></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>Leader / Fullstack</b></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1;">Bán hàng POS, Đổi trả hàng hóa &amp; Hoàn kho, In hóa đơn K80, Email biên nhận, VietQR/SePay &amp; VNPay Sandbox</td>
-      <td style="padding: 8px; border: 1px solid #cbd5e1;"><code>feature/pos-ban-hang-doi-tra</code></td>
+      <td style="padding: 8px; border: 1px solid #cbd5e1;"><a href="docs/parallel-work/G01/TASKS.md">G01</a></td>
     </tr>
     <tr>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>2</b></td>
@@ -35,7 +37,7 @@
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><i>(Thành viên)</i></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>Developer</b></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1;">Quản lý Kho hàng, Danh mục sản phẩm, Lô hàng cận date (FEFO), Thiết lập bảng quy đổi ĐVT đa cấp, Mã vạch nội bộ EAN-8</td>
-      <td style="padding: 8px; border: 1px solid #cbd5e1;"><code>feature/kho-san-pham-lo-hang</code></td>
+      <td style="padding: 8px; border: 1px solid #cbd5e1;"><a href="docs/parallel-work/G02/TASKS.md">G02</a></td>
     </tr>
     <tr>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>3</b></td>
@@ -43,7 +45,7 @@
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><i>(Thành viên)</i></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>Developer</b></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1;">Hồ sơ thú cưng, Sổ sức khỏe &amp; tiêm phòng, Đặt lịch hẹn Spa &amp; Grooming, Spa Pass, Khách sạn lưu trú (Pet Hotel)</td>
-      <td style="padding: 8px; border: 1px solid #cbd5e1;"><code>feature/thu-cung-dich-vu-hotel</code></td>
+      <td style="padding: 8px; border: 1px solid #cbd5e1;"><a href="docs/parallel-work/G03/TASKS.md">G03</a></td>
     </tr>
     <tr>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>4</b></td>
@@ -51,7 +53,7 @@
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><i>(Thành viên)</i></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>Developer</b></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1;">Quản lý Nhân sự, Đăng nhập &amp; Bảo mật khóa tạm, Phân quyền RBAC 4 vai trò, Ma trận phân ca tuần, Bàn giao ca &amp; Két tiền, Dashboard &amp; 7 Báo biểu</td>
-      <td style="padding: 8px; border: 1px solid #cbd5e1;"><code>feature/nhan-su-giao-ca-dashboard</code></td>
+      <td style="padding: 8px; border: 1px solid #cbd5e1;"><a href="docs/parallel-work/G04/TASKS.md">G04</a></td>
     </tr>
   </tbody>
 </table>

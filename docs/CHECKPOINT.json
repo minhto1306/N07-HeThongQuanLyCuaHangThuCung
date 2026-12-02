@@ -1,23 +1,23 @@
 {
-  "generated_at": "2026-12-02T16:37:20",
+  "generated_at": "2026-12-02T19:17:17",
   "summary": {
-    "total_java_files": 100,
-    "total_loc": 38669,
-    "total_sql_tables": 34,
+    "total_java_files": 101,
+    "total_loc": 39190,
+    "total_sql_tables": 35,
     "added": 0,
     "modified": 1,
-    "unchanged": 99
+    "unchanged": 100
   },
   "files": {
     "src/bus/BanHangBus.java": {
-      "sha256": "7ee10177",
-      "loc": 964,
+      "sha256": "481304b3",
+      "loc": 958,
       "owner": "Minh To",
       "flags": [
-        "LARGE-FILE (964 LOC - read by line range only)"
+        "LARGE-FILE (958 LOC - read by line range only)"
       ],
-      "status": "verified",
-      "note": "Compile+E2E 20/20+R3 5/5 pass"
+      "status": "pending",
+      "note": "Modified since last check (ff006ce9 -> 481304b3)"
     },
     "src/bus/DangNhapBus.java": {
       "sha256": "3c41c073",
@@ -28,20 +28,20 @@
       "note": "Modified since last check (fe461599 -> 3c41c073)"
     },
     "src/bus/DoiTraBus.java": {
-      "sha256": "a1501ad2",
-      "loc": 139,
+      "sha256": "8dac86f2",
+      "loc": 160,
       "owner": "Minh To",
       "flags": [],
-      "status": "verified",
-      "note": "Compile+E2E 20/20+R3 5/5 pass"
+      "status": "pending",
+      "note": "Modified since last check (00bc4cf6 -> 8dac86f2)"
     },
     "src/bus/GiaoCaBus.java": {
-      "sha256": "b48d0056",
-      "loc": 299,
+      "sha256": "e45391ca",
+      "loc": 324,
       "owner": "Le Anh Minh",
       "flags": [],
       "status": "pending",
-      "note": "Modified since last check (599f37e8 -> b48d0056)"
+      "note": "Modified since last check (b48d0056 -> e45391ca)"
     },
     "src/bus/KhachHangBus.java": {
       "sha256": "b05ba299",
@@ -116,25 +116,33 @@
       "note": "Modified since last check (c3621316 -> c1e1c1a6)"
     },
     "src/dao/BangGiaoCaDAO.java": {
-      "sha256": "16896c93",
-      "loc": 664,
+      "sha256": "285f0505",
+      "loc": 688,
       "owner": "Le Anh Minh",
       "flags": [],
       "status": "pending",
-      "note": "Modified since last check (2f08b37b -> 16896c93)"
+      "note": "Modified since last check (16896c93 -> 285f0505)"
     },
     "src/dao/BaoCaoThongKeDAO.java": {
-      "sha256": "26f1cdb2",
-      "loc": 447,
+      "sha256": "4fc36d7b",
+      "loc": 451,
       "owner": "Le Anh Minh",
       "flags": [],
       "status": "pending",
-      "note": "Modified since last check (c37f588f -> 26f1cdb2)"
+      "note": "Modified since last check (26f1cdb2 -> 4fc36d7b)"
     },
     "src/dao/DichVuDAO.java": {
       "sha256": "247e125b",
       "loc": 103,
       "owner": "Hong Ngoc",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/dao/GiaoDichThanhToanDAO.java": {
+      "sha256": "bcdd98a0",
+      "loc": 101,
+      "owner": "Unassigned",
       "flags": [],
       "status": "pending",
       "note": ""
@@ -148,14 +156,14 @@
       "note": ""
     },
     "src/dao/HoaDonDAO.java": {
-      "sha256": "f36d1682",
-      "loc": 2031,
+      "sha256": "db77c400",
+      "loc": 2183,
       "owner": "Minh To",
       "flags": [
-        "LARGE-FILE (2031 LOC - read by line range only)"
+        "LARGE-FILE (2183 LOC - read by line range only)"
       ],
-      "status": "verified",
-      "note": "Compile+E2E 20/20+R3 5/5 pass"
+      "status": "pending",
+      "note": "Modified since last check (2cdfcaf2 -> db77c400)"
     },
     "src/dao/KhachHangDAO.java": {
       "sha256": "2dbe829e",
@@ -510,24 +518,24 @@
       "note": ""
     },
     "src/gui/BanGiaoCaPanel.java": {
-      "sha256": "97050e68",
-      "loc": 1245,
+      "sha256": "e6eadff9",
+      "loc": 1263,
       "owner": "Le Anh Minh",
       "flags": [
-        "LARGE-FILE (1245 LOC - read by line range only)"
+        "LARGE-FILE (1263 LOC - read by line range only)"
       ],
       "status": "pending",
-      "note": "Modified since last check (27eec630 -> 97050e68)"
+      "note": "Modified since last check (97050e68 -> e6eadff9)"
     },
     "src/gui/BanHangPOSPanel.java": {
-      "sha256": "bd76cd77",
-      "loc": 4527,
+      "sha256": "62af4dbb",
+      "loc": 4665,
       "owner": "Minh To",
       "flags": [
-        "LARGE-FILE (4527 LOC - read by line range only)"
+        "LARGE-FILE (4665 LOC - read by line range only)"
       ],
-      "status": "verified",
-      "note": "Compile+E2E 20/20+R3 5/5 pass"
+      "status": "pending",
+      "note": "Modified since last check (7b91b13d -> 62af4dbb)"
     },
     "src/gui/BaoCaoThongKeDialog.java": {
       "sha256": "9bdd58a3",
@@ -570,14 +578,14 @@
       "note": "Modified since last check (30ee50c2 -> 1644f5ec)"
     },
     "src/gui/DoiTraHangPanel.java": {
-      "sha256": "ee2a4cba",
-      "loc": 1066,
+      "sha256": "18d0fe72",
+      "loc": 1084,
       "owner": "Minh To",
       "flags": [
-        "LARGE-FILE (1066 LOC - read by line range only)"
+        "LARGE-FILE (1084 LOC - read by line range only)"
       ],
-      "status": "verified",
-      "note": "Compile+E2E 20/20+R3 5/5 pass"
+      "status": "pending",
+      "note": "Modified since last check (9b7dd383 -> 18d0fe72)"
     },
     "src/gui/DonutChartPanel.java": {
       "sha256": "29c38f85",
@@ -707,14 +715,14 @@
       "note": "Modified since last check (6da1d62f -> ccd773a9)"
     },
     "src/gui/VietQRDialog.java": {
-      "sha256": "3e94ce6c",
-      "loc": 1162,
+      "sha256": "ed456520",
+      "loc": 1188,
       "owner": "Minh To",
       "flags": [
-        "LARGE-FILE (1162 LOC - read by line range only)"
+        "LARGE-FILE (1188 LOC - read by line range only)"
       ],
       "status": "pending",
-      "note": "Modified since last check (39f2182e -> 3e94ce6c)"
+      "note": "Modified since last check (3e94ce6c -> ed456520)"
     },
     "src/gui/VNPayDialog.java": {
       "sha256": "6f7b9a64",

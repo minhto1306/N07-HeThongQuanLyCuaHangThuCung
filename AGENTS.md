@@ -7,23 +7,23 @@
 
 ## 1. Bản Đồ Phân Công & Ranh Giới Sở Hữu (Ownership)
 
-Mỗi thành viên sở hữu **trọn vẹn theo chiều dọc** (`bus` + `dao` + `gui`) của phân hệ mình trên nhánh `feature/*` tương ứng:
+Mỗi thành viên sở hữu **trọn vẹn theo chiều dọc** (`bus` + `dao` + `gui`) của phân hệ mình. Trước mọi lần sửa, xác nhận Group ID, SHA nền và checkout local. Khi chưa xác định Group ID, chỉ đọc repository và thu thập bằng chứng. Quyền ghi lấy từ WRITE_ALLOWLIST theo từng đường dẫn. [Bắt đầu](docs/parallel-work/README.md) · [Quyền file](docs/parallel-work/FILE_OWNERSHIP.md)
 
-| Thành viên | Nhánh Git | Các file được phép sửa (`BUS`, `DAO`, `GUI`) |
+| Group ID | Đầu mối | Phân hệ |
 | :--- | :--- | :--- |
-| **Minh Tồ** *(Tech Lead + POS)* | `feature/pos-ban-hang-doi-tra` | `BanHangBus`, `DoiTraBus`, `KhachHangBus`, `TaiChinhHoaDonBus`; `HoaDonDAO`, `KhachHangDAO`; `BanHangPOSPanel`, `DoiTraHangPanel`, `HoaDonPreviewDialog`, `EmailPreviewDialog`, `VietQRDialog`, `VNPayDialog` |
-| **TĐạt** *(Kho & Lô hàng)* | `feature/kho-san-pham-lo-hang` | `KhoLoHangBus`; `SanPhamDAO`, `LoHangDAO`, `NhapKhoDAO`; `KhoLoHangPanel`, `NhapSanPhamVaLoHangDialog`, `ThietLapQuyDoiDialog` |
-| **Hồng Ngọc** *(Thú cưng & Hotel)* | `feature/thu-cung-dich-vu-hotel` | `ThuCungBus`, `PetHotelBus`, `SpaPassBus`; `ThuCungDAO`, `DichVuDAO`, `LichHenDAO`, `PhongLuuTruDAO`, `GoiSpaPassDAO`, `TheSpaPassDAO`; `ThuCungDichVuPanel`, `QuanLyLichHenPanel`, `PetHotelPanel`, `DatLichHenDialog`, `ChonDichVuDialog` |
-| **Lê Anh Minh** *(Nhân sự & Dashboard)* | `feature/nhan-su-giao-ca-dashboard` | `DangNhapBus`, `NhanVienBus`, `PhanCaBus`, `GiaoCaBus`, `ThongKeBus`; `TaiKhoanDAO`, `NhanVienDAO`, `PhanCaDAO`, `BangGiaoCaDAO`, `BaoCaoThongKeDAO`; `LoginForm`, `QuanLyNhanVienPanel`, `LichPhanCaPanel`, `BanGiaoCaPanel`, `TongQuanPanel`, `BaoCaoThongKeDialog`, `BarChartPanel`, `DonutChartPanel` |
+| [G01](docs/parallel-work/G01/TASKS.md) | Minh Tồ | POS, hóa đơn, đổi trả, thanh toán |
+| [G02](docs/parallel-work/G02/TASKS.md) | TĐạt | Sản phẩm, lô, tồn và nhập hàng |
+| [G03](docs/parallel-work/G03/TASKS.md) | Hồng Ngọc | Khách hàng, thú cưng, Spa, Hotel và Spa Pass |
+| [G04](docs/parallel-work/G04/TASKS.md) | Lê Anh Minh | Tài khoản, nhân sự, giao ca, báo cáo và xác minh hệ thống |
 
-### Lõi Dùng Chung (Shared Kernel) — CẤM SỬA LẺ TRÊN NHÁNH `feature/*`
+### Lõi Dùng Chung (Shared Kernel)
 - `src/entity/*`
 - `src/utils/*` (`DBConnection`, `ThemeColors`, `UserSession`, `TrangThaiCuocHen`, `MaTuSinhHelper`, v.v.)
 - `src/run/Main.java`
 - `src/gui/MainDashboard.java`
 - `sql/*`, `lib/*`, `.classpath`, `.project`
 
-> **Cơ chế thay đổi Shared Kernel:** Nếu phân hệ bạn bắt buộc phải thêm field ở `entity`, thêm hàm ở `utils`, hoặc sửa menu ở `MainDashboard`, **KHÔNG tự ý sửa trực tiếp trên nhánh feature**. Hãy ghi rõ yêu cầu vào tin nhắn gửi Tech Lead để sửa tập trung trên `develop`, rồi cả nhóm `git pull --rebase origin develop`.
+> **Cơ chế thay đổi Shared Kernel:** Lập Change Request có hợp đồng, owner và test. Technical Lead hoặc người điều phối sở hữu các file dùng chung, kiểm chứng và điều phối phát hành lên `develop` để nhóm phụ thuộc đồng bộ. [Quy tắc CR](docs/parallel-work/DEVELOPMENT_RULES.md#cr-và-bằng-chứng)
 
 ---
 
@@ -40,14 +40,11 @@ Mỗi thành viên sở hữu **trọn vẹn theo chiều dọc** (`bus` + `dao`
 
 ---
 
-## 3. Quy Trình Git & Cổng Kiểm Duyệt (PR Gate)
+## 3. Quy Trình Git và Cổng Kiểm Duyệt
 
-1. **Nhánh chuẩn:** `develop` là nhánh tích hợp; `main` là nhánh ổn định để demo/nộp bài. Không push trực tiếp lên `develop` hay `main` (trừ Tech Lead khi đóng băng nền/merge PR).
-2. **Trước khi code mỗi ngày:** `git pull --rebase origin develop` để nhận bản cập nhật mới nhất.
-3. **Trước khi mở Pull Request (`feature/*` → `develop`):**
-   - Chạy `powershell -ExecutionPolicy Bypass -File scripts/check_pr.ps1` (hoặc compile toàn `src/` với `lib/*`).
-   - Đảm bảo **compile xanh 100%** và `git diff --name-only origin/develop` không chạm vào Shared Kernel ngoài thỏa thuận.
-   - Ghi rõ trong PR: *đã sửa file nào, đã test luồng nào trên app*.
+1. **Mốc xuất phát:** Bốn nhóm lấy cùng SHA phát hành trên `develop`, mỗi nhóm một clone hoặc worktree local. `main` là nhánh demo/nộp bài và ngoài quy trình push của bốn nhóm.
+2. **Phát hành:** Review cả diff, quyền file, thông tin nhạy cảm và bằng chứng test. Cập nhật checkpoint, commit riêng, nhận lượt tích hợp. Fetch, chỉ đồng bộ commit local chưa công bố, chạy lại biên dịch Java 17/hồi quy và kiểm diff với `origin/develop`. Push bình thường vào `develop` và xác minh remote. Nếu conflict, contract thay đổi hoặc protection từ chối, báo owner và dừng push. [Quy trình đầy đủ](docs/parallel-work/INTEGRATION_PROTOCOL.md)
+3. **Xác minh:** Chạy `scripts/check_pr.ps1` hoặc biên dịch toàn `src/` với `lib/*`. Kiểm WRITE_ALLOWLIST bằng danh sách chính thức kể cả khi script cũ bỏ qua cảnh báo trên `develop`. Test dùng catalog TEST độc lập. [Nền TEST](docs/parallel-work/BASELINE_CHECKPOINT.md) · [Ma trận](docs/parallel-work/REGRESSION_MATRIX.md)
 
 ---
 
@@ -64,5 +61,6 @@ Mỗi thành viên sở hữu **trọn vẹn theo chiều dọc** (`bus` + `dao`
    - `LOW (< 8,000 tokens)`: Proceed directly.
    - `MEDIUM (8,000 - 25,000 tokens)`: Read targeted line ranges only.
    - `HIGH (> 25,000 tokens)`: Inform the user of the estimated token cost and split by module before proceeding.
-4. **Refresh Checkpoint After Edits:** After any code change, run `python scripts/codebase_map.py --build` (and `--mark <file> verified "<note>"` if audited) so the next agent/session sees the updated map and hashes.
+4. **Refresh Checkpoint After Edits:** Ghi checkpoint nhóm và chạy `python scripts/codebase_map.py --build` trong bản sao phân tích tách riêng để cập nhật bản đồ khi sửa Java. Bản `docs/CODEBASE_MAP.md` và `docs/CHECKPOINT.json` trên remote do điều phối cập nhật để tránh xung đột file sinh tự động.
+5. **Năm skill:** Đọc `systematic-debugging`, `spec-driven-development`, `test-driven-development`, `code-review-and-quality` và `verification-before-completion` trong bộ skill cài local. Theo chu trình điều tra, RED, GREEN, REFACTOR khi cần, review và kiểm chứng. [Luật phát triển](docs/parallel-work/DEVELOPMENT_RULES.md)
 
