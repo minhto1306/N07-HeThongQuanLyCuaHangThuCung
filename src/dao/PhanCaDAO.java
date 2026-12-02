@@ -95,6 +95,36 @@ public class PhanCaDAO {
         return list;
     }
 
+    public record LichGiaoCa(LocalDateTime batDau, boolean daPhanCong) {}
+
+    public LichGiaoCa docLichGiaoCa(String maNV, String maCa, LocalDateTime mocChot) throws SQLException {
+        String sql = """
+                SELECT c.gioBatDau, c.gioKetThuc, homNay.maPhanCong AS caHomNay, homQua.maPhanCong AS caHomQua
+                FROM CaLamViec c
+                LEFT JOIN BangPhanCong homNay ON homNay.maCa=c.maCa AND homNay.maNhanVien=? AND homNay.ngayLamViec=?
+                LEFT JOIN BangPhanCong homQua ON homQua.maCa=c.maCa AND homQua.maNhanVien=? AND homQua.ngayLamViec=?
+                WHERE c.maCa=?
+                """;
+        LocalDate ngay = mocChot.toLocalDate();
+        try (Connection conn = DBConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maNV);
+            ps.setDate(2, Date.valueOf(ngay));
+            ps.setString(3, maNV);
+            ps.setDate(4, Date.valueOf(ngay.minusDays(1)));
+            ps.setString(5, maCa);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new SQLException("Không tìm thấy ca làm việc " + maCa);
+                LocalTime batDau = rs.getTime("gioBatDau").toLocalTime();
+                LocalTime ketThuc = rs.getTime("gioKetThuc").toLocalTime();
+                // Giữ ca đêm hôm trước khi chốt trễ trước lúc ca cùng mã hôm nay bắt đầu.
+                boolean quaDem = ketThuc.isBefore(batDau) && mocChot.toLocalTime().isBefore(batDau)
+                        && rs.getObject("caHomQua") != null;
+                return quaDem ? new LichGiaoCa(ngay.minusDays(1).atTime(batDau), true)
+                        : new LichGiaoCa(ngay.atTime(batDau), rs.getObject("caHomNay") != null);
+            }
+        }
+    }
+
     public boolean insertPhanCong(BangPhanCong pc) throws SQLException {
         String sql = "INSERT INTO BangPhanCong (maNhanVien, maCa, ngayLamViec, trangThaiCa, ghiChu) VALUES (?, ?, ?, ?, ?)";
         try (Connection conn = DBConnection.getConnection()) {

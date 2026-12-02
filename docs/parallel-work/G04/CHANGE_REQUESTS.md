@@ -31,8 +31,10 @@ Trạng thái đi qua PROPOSED, ACCEPTED, IN_PROGRESS, IMPLEMENTED, VERIFIED ho�
 ## CR-G04-003
 
 - G04-03, PEND-04. Owner `COORDINATOR_ONLY` với [UserSession.java](../../../src/utils/UserSession.java) và [MainDashboard.java](../../../src/gui/MainDashboard.java). **PROPOSED**.
-- Ca `g04-session-red.log` đổi vai trò một tài khoản ứng dụng giả trong SQL Server TEST. Cùng JVM, trạng thái session vẫn giữ vai trò cũ trong khi truy vấn tài khoản trả vai trò mới. Fixture phục hồi vai trò sau ca.
-- Chốt hợp đồng hiệu lực sau đổi vai trò hoặc khóa tài khoản và phạm vi kiểm lại ở các entry point. Kiểm đồng thời một phiên cập nhật, một phiên đang mở, test quyền/menu và dữ liệu trước/sau. Giữ F2/R12 và quyền ở những module khác.
+- Bằng chứng `final-verification/role-final.log`. Mở phiên cho tài khoản tổng hợp `NVQL`. Kết nối SQL TEST khác đổi vai trò thành `NVTN`. Đọc lại nhân viên từ DB xác nhận `NVTN`. Phiên Swing đã mở vẫn trả quyền cập nhật nhân sự và phân ca toàn quyền.
+- Cùng phiên cũ, `PhanCaBus.xepCaLamViec` ghi thành công một phân công và `GiaoCaBus.duyetGiaoCa` ghi `DA_DUYET` với mã quản lý đã bị hạ quyền. Cả hai thay đổi được đối chiếu bằng SQL. Khởi tạo phiên từ tài khoản vừa đọc chặn quyền menu và ném `SecurityException` khi thử duyệt. Fixture và bản ghi tổng hợp được dọn theo ID riêng.
+- Điều phối chốt thời điểm đổi quyền hoặc khóa tài khoản có hiệu lực. Đề xuất tải lại trạng thái và vai trò hiện hành trước thao tác nhạy cảm, từ chối khi không xác minh được, rồi làm mới menu hoặc yêu cầu đăng nhập lại nếu phiên mất hiệu lực. Với thao tác ghi tài chính, kiểm quyền trong cùng transaction khi phù hợp để tránh thay đổi quyền xen giữa lúc kiểm và lúc ghi.
+- Nghiệm thu bằng hai phiên. Đổi `NVQL → NVTN` và khóa tài khoản khi phiên kia đang mở. Kiểm menu nhân sự/phân ca, phân ca lưu DB, duyệt két và các nhánh POS/Spa/Hotel dựa trên vai trò. Ca G04 đã tái hiện ghi phân ca và duyệt két. Phạm vi tác động tới các quyền còn lại cần owner kiểm. Giữ F2/R12 và quyền hợp lệ sau đăng nhập lại.
 
 ## CR-G04-004
 

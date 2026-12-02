@@ -1,9 +1,12 @@
 package bus;
 
 import dao.BangGiaoCaDAO;
+import dao.PhanCaDAO;
 import entity.BangGiaoCa;
 import entity.CaLamViec;
 import entity.NhanVien;
+import utils.MaTuSinhHelper;
+import utils.UserSession;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -84,6 +87,10 @@ public class GiaoCaBus {
 
     public record TrangThaiGiaoCa(BangGiaoCa ganNhat, List<BangGiaoCa> lichSu, BangGiaoCa bienBanHienTai) {}
 
+    public PhanCaDAO.LichGiaoCa docLichGiaoCa(String maNV, String maCa, LocalDateTime mocChot) throws SQLException {
+        return new PhanCaDAO().docLichGiaoCa(maNV, maCa, mocChot);
+    }
+
     public TrangThaiGiaoCa docTrangThaiGiaoCa(String maNV, LocalDate ngay, String maCa) throws SQLException {
         BangGiaoCa ganNhat = bangGiaoCaDAO.getCaBanGiaoGanNhat();
         List<BangGiaoCa> lichSu = bangGiaoCaDAO.getAllBangGiaoCa();
@@ -108,6 +115,25 @@ public class GiaoCaBus {
      */
     public String phatSinhMaGiaoCa() {
         return bangGiaoCaDAO.phatSinhMaGiaoCa();
+    }
+
+    public void taoBienBanChoDuyet(BangGiaoCa bienBan) throws SQLException {
+        String maNV = UserSession.getUserId();
+        if (maNV == null || (!UserSession.isThuNgan() && !UserSession.isQuanLy())
+                || !maNV.equals(bienBan.getNhanVien().getMaNhanVien())) {
+            throw new SecurityException("Chỉ người trực quầy đang đăng nhập được gửi biên bản của mình.");
+        }
+        bienBan.setMaGiaoCa(MaTuSinhHelper.sinhMaGiaoCa());
+        try {
+            if (!bangGiaoCaDAO.insertBangGiaoCa(bienBan)) {
+                throw new SQLException("Không có bản ghi bàn giao ca nào được lưu.");
+            }
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 2601 || e.getErrorCode() == 2627) {
+                throw new IllegalStateException("Ca đã được bàn giao. Hãy tải lại biên bản hiện tại.", e);
+            }
+            throw e;
+        }
     }
 
     /**
@@ -181,6 +207,10 @@ public class GiaoCaBus {
             System.err.println("[GiaoCaBus] Lỗi layDanhSachCaChoDuyet: " + e.getMessage());
             return Collections.emptyList();
         }
+    }
+
+    public List<BangGiaoCa> docDanhSachCaChoDuyet() throws SQLException {
+        return bangGiaoCaDAO.docDanhSachCaChoDuyet();
     }
 
     /**

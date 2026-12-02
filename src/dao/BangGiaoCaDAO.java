@@ -567,6 +567,15 @@ public class BangGiaoCaDAO {
      * Lấy danh sách các biên bản giao ca đang ở trạng thái chờ Quản lý duyệt
      */
     public List<BangGiaoCa> getDanhSachCaChoDuyet() {
+        try {
+            return docDanhSachCaChoDuyet();
+        } catch (Exception e) {
+            System.err.println("[BangGiaoCaDAO] Lỗi lấy danh sách ca chờ duyệt: " + e.getMessage());
+            return List.of();
+        }
+    }
+
+    public List<BangGiaoCa> docDanhSachCaChoDuyet() throws SQLException {
         List<BangGiaoCa> list = new ArrayList<>();
         String sql = "SELECT bgc.*, nv.hoTen AS tenNhanVien, c.tenCa, ql.hoTen AS tenQuanLyDuyet " +
                      "FROM BangGiaoCa bgc " +
@@ -603,8 +612,6 @@ public class BangGiaoCaDAO {
                 boSungThongTinK80(bgc, rs);
                 list.add(bgc);
             }
-        } catch (Exception e) {
-            System.err.println("[BangGiaoCaDAO] Lỗi lấy danh sách ca chờ duyệt: " + e.getMessage());
         }
         return list;
     }
