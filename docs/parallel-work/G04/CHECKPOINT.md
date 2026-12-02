@@ -6,18 +6,18 @@
 | Group ID | G04 |
 | Nhánh/checkout | `g04-local` trong worktree riêng `N07-PetShop-Mio-G04`. Nhánh phát hành là `develop`. |
 | Baseline | SHA phát hành nền `39a0a8b755d515fd356cc477ee3159e56241ed44`. Hai commit sửa lỗi G04 đã rebase local trên mốc `origin/develop` `c585ad683afe4d53dcb1c760cd6943510da0320c`. |
-| HEAD của nhóm | Kiểm `git log g04-local` để lấy SHA của checkpoint này. SHA phát hành nền là tổ tiên của bản G04. |
+| HEAD của nhóm | Source WIP tại `2a804b4f896d4c704b8c20c020b0e717ab17e9a8`, tiếp nối bằng commit checkpoint. SHA phát hành nền là tổ tiên của bản G04. |
 | Đã giao | G04-01, G04-02, G04-03, G04-04, G04-05, G04-06 |
 | Đã xác minh | R15, ca chồng qua đêm, phân ca đồng thời, chốt két đúng phân công, hai phân công cùng chốt trong một ngày, lượng bán lịch sử và xử lý lỗi SQL ở Swing trên TEST. |
-| BLOCKED | Nghiệm thu và triển khai còn vướng sự cố wrapper và thiếu kiểm chứng wrapper đầy đủ trên TEST cách ly. Cả sáu CR vẫn mở. |
+| BLOCKED | Cần duyệt phạm vi guard trong CR-G04-001, instance TEST cách ly, xác nhận quy tắc trực thay và quyết định xử lý sự cố của người quản lý database. Cả sáu CR vẫn mở. |
 | Chưa xác minh | Tương thích bản nộp UML, provider thanh toán thật, mất kết nối vật lý, máy in K80 thật và tải dài hạn. |
 | File được sửa | WRITE_ALLOWLIST G04 trong [FILE_OWNERSHIP.md](../FILE_OWNERSHIP.md) và đúng hai script SQL được điều phối phê duyệt riêng tại CR-G04-006. |
-| File đổi, commit của nhóm | 8 file được đóng gói cùng nhau trong commit WIP. Diff cộng dồn gồm 12 file so với `origin/develop`. Xem danh sách bên dưới. |
-| Test đã chạy / kết quả | Java 17, F1/F2 22/22 qua hai catalog TEST, Smoke 21/21, Round 2 tài chính 5/5, R15, ca A–I và thử tải 3.000 hóa đơn. Giới hạn theo từng ca bên dưới. |
+| File đổi, commit của nhóm | WIP chứa 8 file. Diff cộng dồn WIP có 12 file so với `origin/develop`. Commit snapshot chỉ bổ sung CHECKPOINT và CHANGE_REQUESTS. |
+| Test đã chạy / kết quả | Bằng chứng lịch sử ở dưới gồm Java 17, F1/F2 22/22, Smoke 21/21, Round 2 tài chính 5/5, R15, A–I và tải 3.000 hóa đơn. Lượt hiện tại chạy probe GO chỉ đọc. W01–W06 phụ thuộc guard và instance TEST cách ly. |
 | CR gửi / nhận | `CR-G04-001` đến `CR-G04-005` PROPOSED. `CR-G04-006` IN_PROGRESS, ngoại lệ giới hạn hai script SQL đã được phê duyệt. |
 | Phụ thuộc | G04-01: Coordinator giữ SQL/README, G01 và G02 đối soát; G04-02: Coordinator và người quản lý bí mật; G04-03: G03 xác nhận ca KTV, Coordinator giữ UserSession; G04-04: G01 hóa đơn, G02 vốn theo lô, G03 hoa hồng; Coordinator giữ utility dùng chung; G04-05: Điều phối và giảng viên; G04-06: G01 hành vi POS, Coordinator giữ DBConnection. |
-| Việc tiếp theo | Bàn giao log sự cố để điều phối và người quản lý database xác định phạm vi tác động. Kiểm wrapper nguyên trạng trong một SQL Server TEST cách ly, rồi review lại điều kiện phát hành. |
-| Push / nghiệm thu | **WIP · NOT_READY** cho nghiệm thu và triển khai. Bản Java và SQL được đóng gói cùng nhau. Ghi SHA remote trong bàn giao Git sau khi xác minh công bố. |
+| Việc tiếp theo | Coordinator duyệt guard và xác nhận trực thay. Chuẩn bị instance TEST cách ly để nghiệm thu W01–W06. Người quản lý database xử lý hồ sơ sự cố theo quy trình riêng. |
+| Push / nghiệm thu | **NOT_READY**. Ref `develop` đã xác minh ở `c585ad6` và chưa chứa WIP `2a804b4`. Bốn commit G04 và cập nhật tài liệu được giữ trong snapshot local. Nhánh lưu trữ `wip/g04` cần ngoại lệ từ Coordinator. |
 | Cập nhật | 2026-12-02 +07:00 |
 
 | Task | Tiến độ | Kết quả ca | Bằng chứng / SHA |
@@ -126,5 +126,22 @@
 - Bằng chứng TEST ở trên đến từ đợt kiểm trước. Phiên đóng gói source chỉ kiểm Git và tài liệu. Trạng thái nghiệm thu là **NOT_READY**. Source WIP chưa được duyệt để triển khai schema.
 - Wrapper vẫn tự chọn catalog. Sự cố lần thử trước đã chuyển vào database đang sử dụng, với transaction giao ca kết thúc trước lỗi đổi trả 50122. Phạm vi tác động chưa đối soát. Bản wrapper đầy đủ chưa kiểm chứng trên TEST cách ly. CR-G04-001 đến CR-G04-006 tiếp tục mở.
 - Công bố lên nhánh dùng chung cần lượt và ngoại lệ WIP từ điều phối. Chỉ dùng source này cho review và đồng bộ trong phạm vi điều phối đã thống nhất.
+
+## Xác minh Git, wrapper và sự cố
+
+- Fetch, `ls-remote` và GitHub API cùng trả `develop` ở `c585ad683afe4d53dcb1c760cd6943510da0320c`. WIP `2a804b4f896d4c704b8c20c020b0e717ab17e9a8` còn trong chuỗi bốn commit local tính từ `origin/develop`. Nhánh remote kiểm tra được chưa chứa WIP. Lịch sử Git giữ nguyên.
+- Kiểm toán chỉ đọc xác nhận DDL giao ca và phân công đã commit. Cột theo dõi đăng nhập sai và FK lịch hẹn–hóa đơn cũng có thay đổi metadata trùng cửa sổ sự cố. Metadata bán–trả phù hợp với rollback transaction báo 50122. Không có ảnh chụp sát thời điểm trước sự cố để khẳng định số liệu lịch sử giữ nguyên. Có file backup ứng viên cũ, chưa xác minh khả năng phục hồi. Giữ xử lý sự cố ở người quản lý database. Báo cáo chi tiết và tổng đối soát ở ngoài repository.
+- Hoàn thiện source vẫn **NOT_READY**. Phần guard chờ duyệt bổ sung trong CR-G04-001. Đã xác minh trên catalog TEST bằng probe chỉ đọc rằng `THROW` đơn lẻ không chặn batch `GO` sau khi client tiếp tục gửi lệnh, còn `SET NOEXEC ON` chặn SELECT đánh dấu. Khối migration giao ca và transaction chứa 50122 trong hai script trùng nhau sau chuẩn hóa xuống dòng. Cả hai script trong Git giữ nguyên.
+- Máy hiện có một service SQL Server đang chạy, dùng chung instance với database đang sử dụng. Chưa có instance TEST cách ly hoặc môi trường tương đương đã chứng minh không thể ghi vào catalog thật. Wrapper đầy đủ chưa chạy trong lượt này. A–I và regression giữ bằng chứng lịch sử ở trên, chờ kiểm lại trên source/schema sau khi sửa guard. UC018 quy định Thu ngân kiểm đếm và Quản lý ký duyệt. Hợp đồng trực thay của UI hiện hành cần Coordinator xác nhận trước khi đóng CR-G04-006.
+
+| Ca | Trạng thái cho wrapper đầy đủ |
+|---|---|
+| W01 Tạo mới | BLOCKED. Chờ guard được duyệt và instance TEST cách ly. |
+| W02 Legacy | BLOCKED. Chờ instance cách ly để chạy đầy đủ và đối soát dữ liệu lịch sử. |
+| W03 Chạy lại | BLOCKED. Phụ thuộc kết quả W02 trên cùng fixture TEST. |
+| W04 Lịch sử mơ hồ | BLOCKED. Có bằng chứng transaction của script chính và log sự cố. Chưa kiểm đầy đủ fixture qua wrapper cách ly. |
+| W05 Sai đích | RED đã ghi nhận từ sự cố. Probe `GO` có bằng chứng cơ chế. GREEN wrapper chưa chạy. |
+| W06 So sánh | Đã so khớp tĩnh hai khối migration. So sánh kết quả thực thi cả hai script còn BLOCKED. |
+
 
 Mỗi lần dừng việc, ghi HEAD, file đã đổi, ca đã chạy, mã lỗi còn mở, CR, việc tiếp theo và SHA đã xuất bản. [TASKS](TASKS.md) · [CR](CHANGE_REQUESTS.md) · [Git](../INTEGRATION_PROTOCOL.md)

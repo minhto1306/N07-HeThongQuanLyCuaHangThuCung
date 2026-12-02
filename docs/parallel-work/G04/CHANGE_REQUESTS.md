@@ -22,6 +22,13 @@ Trạng thái đi qua PROPOSED, ACCEPTED, IN_PROGRESS, IMPLEMENTED, VERIFIED ho�
 - Đề xuất cập nhật số bảng và dẫn đường riêng cho TEST dùng script chính `SCHEMA_ONLY`, xác nhận `DB_NAME()` và cấu hình JDBC TEST riêng. Dẫn lệnh JVM của checkpoint nền cho Smoke/E2E. Hợp đồng Java/SQL giữ nguyên trong CR này.
 - R15 trên catalog G04 đã xác nhận 35 bảng, hai bảng `PhanBoDoiTra`/`GiaoDichThanhToan`, PK 3/4/4 và rollback cho ba fixture mơ hồ. Khi README cập nhật, kiểm lại các lệnh đúng theo đường TEST đã kiểm chứng. [Checkpoint nền](../BASELINE_CHECKPOINT.md#môi-trường-test-và-giới-hạn)
 
+### Bổ sung phạm vi CR-G04-001 — Bảo vệ đích của setup
+
+- **PROPOSED.** Cần Coordinator phê duyệt phần header/preflight của `sql/SETUP_CHAY_NGAY_CTRL_A_F5.sql` và nếu cần đồng bộ hợp đồng guard, phần preflight của `sql/HeThongQuanLyCuaHangThuCung.sql`. Ngoại lệ CR-G04-006 hiện chỉ gồm định danh, migration và seed giao ca.
+- Wrapper tự chuyển context qua hai batch `USE`, rồi preflight lấy đích từ `DB_NAME()` để xác nhận lại catalog vừa chuyển. Tái hiện RED nằm trong log sự cố đã đối soát. Probe chỉ đọc trên SQL Server TEST cho thấy `THROW` đơn lẻ vẫn cho batch `GO` sau đi tiếp khi sqlcmd tiếp tục gửi batch. Cơ chế `RAISERROR` và `SET NOEXEC ON` đã chặn được batch SELECT giả lập. Probe này kiểm cơ chế, W05 cần kiểm trên wrapper đầy đủ.
+- Đề xuất bỏ tự tạo và đổi catalog. Yêu cầu cấu hình đích tường minh, mặc định từ chối nếu thiếu, đối chiếu instance và catalog đang kết nối trước DDL/DML. Giữ kiểm tra chế độ và điều kiện DEMO fresh-only, reset trạng thái preflight trước khi kiểm, giữ cơ chế khóa batch qua `GO` tới khi kết thúc phần ghi. Chỉ mở lại thực thi ở phần kết thúc không ghi dữ liệu. Rà cả đường chạy SSMS tiếp tục gửi batch và `sqlcmd -b`.
+- Phạm vi giữ nguyên nghiệp vụ migration/seed. Ca nghiệm thu W01–W06 trên SQL Server TEST cách ly, với tài khoản không thể truy cập ghi vào catalog đang sử dụng. W05 kiểm thêm sai đích trong danh sách tên được phép, thiếu xác nhận, xác nhận từ phiên cũ, database hệ thống và catalog độc lập cùng tên khi khác instance. Chụp metadata và dữ liệu catalog đối chứng trước/sau.
+
 ## CR-G04-002
 
 - G04-02, SEC-01. Owner `COORDINATOR_ONLY` và người quản lý bí mật. **PROPOSED**.
@@ -63,3 +70,5 @@ Trạng thái đi qua PROPOSED, ACCEPTED, IN_PROGRESS, IMPLEMENTED, VERIFIED ho�
 - Dừng phát hành. Wrapper hiện có tự chuyển sang catalog đang sử dụng dù lệnh gọi chỉ định TEST. Transaction migration bàn giao ca kết thúc trước khi migration đổi trả sau đó báo 50122. Log `cr006-schema/Legacy-wrapper.log` nằm ngoài Git. Điều phối và người quản lý database cần đối soát phạm vi tác động bằng quy trình riêng. Wrapper đầy đủ cần một SQL Server TEST cách ly để xác minh nguyên trạng. Giữ CR ở IN_PROGRESS.
 
 - Bản Java và hai script SQL được đóng gói đồng bộ ở trạng thái WIP để review source. Giữ IN_PROGRESS cho đến khi điều phối đối soát sự cố và hoàn tất kiểm chứng wrapper trên SQL Server TEST cách ly.
+- Rà UC018 của SRS. SRS nêu Thu ngân kiểm đếm và Quản lý ký duyệt. UI trên `origin/develop` đã cho điều kiện Quản lý trực tiếp thay Thu ngân và hộp thoại xác nhận khi thiếu phân công. Bản WIP giữ đường này và thêm điều kiện tài khoản quản lý đang hoạt động trong DB. Chờ Coordinator xác nhận hợp đồng trực thay và chứng cứ trực thực tế trong bối cảnh SRS chỉ mô tả hai vai trò chính. Bằng chứng TEST cũ chứng minh ràng buộc kỹ thuật, chưa xác nhận ngoại lệ nghiệp vụ.
+- Kiểm toán sự cố chỉ đọc xác nhận DDL của giao ca, tài khoản và FK lịch hẹn–hóa đơn đã có hiệu lực. Transaction bán–trả dừng ở 50122. Dữ liệu trước sự cố chưa đủ để đối soát giá trị. Quyết định phục hồi thuộc người quản lý database. Báo cáo chi tiết nằm ngoài Git. Phạm vi sửa guard riêng ghi ở CR-G04-001.
