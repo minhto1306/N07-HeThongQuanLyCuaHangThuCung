@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-02T12:10:59",
+  "generated_at": "2026-12-02T13:00:56",
   "summary": {
-    "total_java_files": 94,
-    "total_loc": 34010,
-    "total_sql_tables": 30,
-    "added": 0,
-    "modified": 3,
-    "unchanged": 91
+    "total_java_files": 99,
+    "total_loc": 34545,
+    "total_sql_tables": 34,
+    "added": 5,
+    "modified": 11,
+    "unchanged": 83
   },
   "files": {
     "src/bus/BanHangBus.java": {
@@ -244,12 +244,12 @@
       "note": ""
     },
     "src/entity/BangGiaoCa.java": {
-      "sha256": "d58bd47b",
-      "loc": 151,
+      "sha256": "2be880a2",
+      "loc": 167,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": "Modified since last check (1083e1ff -> d58bd47b)"
+      "note": "Modified since last check (d58bd47b -> 2be880a2)"
     },
     "src/entity/BangPhanCong.java": {
       "sha256": "0bed40fc",
@@ -276,12 +276,28 @@
       "note": "Modified since last check (a9b09764 -> ab67ab02)"
     },
     "src/entity/ChiTietDoiTra.java": {
-      "sha256": "468bffc3",
-      "loc": 102,
+      "sha256": "eceb5717",
+      "loc": 120,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": "Modified since last check (64512da7 -> 468bffc3)"
+      "note": "Modified since last check (468bffc3 -> eceb5717)"
+    },
+    "src/entity/ChiTietDonTamDichVu.java": {
+      "sha256": "83209a81",
+      "loc": 60,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/ChiTietDonTamSanPham.java": {
+      "sha256": "869cf9a4",
+      "loc": 51,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
     },
     "src/entity/ChiTietHoaDon.java": {
       "sha256": "dd7872ea",
@@ -324,8 +340,16 @@
       "note": ""
     },
     "src/entity/DoiTraTransferData.java": {
-      "sha256": "ad2db993",
-      "loc": 202,
+      "sha256": "557b9418",
+      "loc": 213,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": "Modified since last check (ad2db993 -> 557b9418)"
+    },
+    "src/entity/DonTam.java": {
+      "sha256": "0c79f11a",
+      "loc": 87,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
@@ -334,6 +358,14 @@
     "src/entity/DonViTinh.java": {
       "sha256": "813643e2",
       "loc": 40,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": ""
+    },
+    "src/entity/GiaoDichThanhToan.java": {
+      "sha256": "6448d8ba",
+      "loc": 75,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
@@ -388,12 +420,12 @@
       "note": ""
     },
     "src/entity/LichHen.java": {
-      "sha256": "627c162f",
-      "loc": 99,
+      "sha256": "f46e4e6e",
+      "loc": 108,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": "Modified since last check (e674d1d4 -> 627c162f)"
+      "note": "Modified since last check (627c162f -> f46e4e6e)"
     },
     "src/entity/LoHang.java": {
       "sha256": "50a6c65f",
@@ -420,12 +452,12 @@
       "note": ""
     },
     "src/entity/PhieuDoiTra.java": {
-      "sha256": "d8833812",
-      "loc": 163,
+      "sha256": "b81b4f5d",
+      "loc": 172,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": "Modified since last check (fd676e91 -> d8833812)"
+      "note": "Modified since last check (d8833812 -> b81b4f5d)"
     },
     "src/entity/PhongLuuTru.java": {
       "sha256": "9e374902",
@@ -452,12 +484,12 @@
       "note": ""
     },
     "src/entity/TaiKhoan.java": {
-      "sha256": "3782f6b0",
-      "loc": 105,
+      "sha256": "579b64c6",
+      "loc": 125,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (3782f6b0 -> 579b64c6)"
     },
     "src/entity/TheSpaPass.java": {
       "sha256": "7062aa70",
@@ -590,12 +622,12 @@
       "note": ""
     },
     "src/gui/MainDashboard.java": {
-      "sha256": "3e9fd48e",
+      "sha256": "5e6f9460",
       "loc": 795,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (3e9fd48e -> 5e6f9460)"
     },
     "src/gui/NhapSanPhamVaLoHangDialog.java": {
       "sha256": "dd9bb125",
@@ -704,20 +736,20 @@
       "note": ""
     },
     "src/utils/DBConnection.java": {
-      "sha256": "1231e57b",
-      "loc": 176,
+      "sha256": "391af97f",
+      "loc": 192,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (1231e57b -> 391af97f)"
     },
     "src/utils/EmailThongBaoHelper.java": {
-      "sha256": "d70ef68f",
-      "loc": 312,
+      "sha256": "55c51a14",
+      "loc": 332,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (d70ef68f -> 55c51a14)"
     },
     "src/utils/IconHelper.java": {
       "sha256": "92f90d3e",
@@ -738,12 +770,12 @@
       "note": ""
     },
     "src/utils/MaTuSinhHelper.java": {
-      "sha256": "be6697e9",
-      "loc": 235,
+      "sha256": "9ec33ab3",
+      "loc": 258,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
-      "note": ""
+      "note": "Modified since last check (be6697e9 -> 9ec33ab3)"
     },
     "src/utils/PasswordHasher.java": {
       "sha256": "9ae8408e",
@@ -777,13 +809,21 @@
       "status": "pending",
       "note": ""
     },
-    "src/utils/VNPayHelper.java": {
-      "sha256": "f989bd72",
-      "loc": 186,
+    "src/utils/VietQRConfigHelper.java": {
+      "sha256": "0561e200",
+      "loc": 94,
       "owner": "Shared Kernel",
       "flags": [],
       "status": "pending",
       "note": ""
+    },
+    "src/utils/VNPayHelper.java": {
+      "sha256": "cc94b09e",
+      "loc": 212,
+      "owner": "Shared Kernel",
+      "flags": [],
+      "status": "pending",
+      "note": "Modified since last check (f989bd72 -> cc94b09e)"
     }
   }
 }
