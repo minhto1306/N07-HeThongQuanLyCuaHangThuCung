@@ -29,6 +29,13 @@ Trạng thái đi qua PROPOSED, ACCEPTED, IN_PROGRESS, IMPLEMENTED, VERIFIED ho�
 - Đề xuất bỏ tự tạo và đổi catalog. Yêu cầu cấu hình đích tường minh, mặc định từ chối nếu thiếu, đối chiếu instance và catalog đang kết nối trước DDL/DML. Giữ kiểm tra chế độ và điều kiện DEMO fresh-only, reset trạng thái preflight trước khi kiểm, giữ cơ chế khóa batch qua `GO` tới khi kết thúc phần ghi. Chỉ mở lại thực thi ở phần kết thúc không ghi dữ liệu. Rà cả đường chạy SSMS tiếp tục gửi batch và `sqlcmd -b`.
 - Phạm vi giữ nguyên nghiệp vụ migration/seed. Ca nghiệm thu W01–W06 trên SQL Server TEST cách ly, với tài khoản không thể truy cập ghi vào catalog đang sử dụng. W05 kiểm thêm sai đích trong danh sách tên được phép, thiếu xác nhận, xác nhận từ phiên cũ, database hệ thống và catalog độc lập cùng tên khi khác instance. Chụp metadata và dữ liệu catalog đối chứng trước/sau.
 
+### PR #25 — Triển khai guard trong phạm vi admin yêu cầu
+
+- **VERIFIED cho phần guard.** Phạm vi thay đổi là header, preflight và chốt trạng thái thực thi của hai script được nêu trong yêu cầu PR #25. README và SRS vẫn theo quyền sở hữu chung.
+- Cả hai script yêu cầu người vận hành khai báo đúng instance và catalog, mặc định từ chối nếu thiếu. Đã bỏ tự tạo catalog và tự chuyển kết nối khỏi wrapper. Reset trạng thái phiên trước khi xác nhận. Lỗi preflight kích hoạt `NOEXEC` cho các batch sau. Transaction bán–trả giữ nguyên mã 50120–50122 và chặn các batch ghi còn lại nếu chưa commit giao dịch đó.
+- `SCHEMA_ONLY` là mặc định. `DEMO_DATA` chỉ chạy với catalog Test/Dev đã xác nhận và rỗng dữ liệu nghiệp vụ. Cả hai script dùng BootstrapAdminAccount và không tự nhập tài khoản mặc định hoặc tự chuyển chế độ DEMO.
+- Kiểm tĩnh qua, hai file SQL giống từng byte và transaction bán–trả trước `COMMIT` giữ nguyên. W01–W06 đã qua trên nguyên wrapper với login TEST giới hạn theo chấp thuận của Coordinator. Giữ CR mở cho phần README dùng chung.
+
 ## CR-G04-002
 
 - G04-02, SEC-01. Owner `COORDINATOR_ONLY` và người quản lý bí mật. **PROPOSED**.
@@ -58,7 +65,7 @@ Trạng thái đi qua PROPOSED, ACCEPTED, IN_PROGRESS, IMPLEMENTED, VERIFIED ho�
 
 ## CR-G04-006
 
-- G04-03 và G04-06. Owner `COORDINATOR_ONLY` cho schema SQL và hợp đồng dữ liệu dùng chung. **IN_PROGRESS · đã phê duyệt triển khai · chưa nghiệm thu**.
+- G04-03 và G04-06. Owner `COORDINATOR_ONLY` cho schema SQL và hợp đồng dữ liệu dùng chung. **VERIFIED cho PR #25 · chờ admin merge**.
 - Điều phối phê duyệt ngoại lệ sở hữu cho `sql/HeThongQuanLyCuaHangThuCung.sql` và `sql/SETUP_CHAY_NGAY_CTRL_A_F5.sql`, giới hạn ở định danh, migration và seed bàn giao ca. G04 giữ quyền với DAO, BUS và Swing của mình. Entity, test dùng chung và file nhóm khác tiếp tục theo quyền hiện hành.
 - `BangPhanCong.maPhanCong` là PK, còn `BangGiaoCa` chưa lưu FK tới phân công. Unique index hiện dùng nhân viên, mã ca và ngày chốt tính từ giờ chốt thực tế. Ca D trên SQL Server TEST có hai phân công khác ngày làm việc, chốt lúc 00:30 và 23:30 ngày 01/01. SQL Server từ chối dòng thứ hai với lỗi 2601 ở `UQ_BangGiaoCa_NhanVien_Ngay_Ca`. Xem `targeted-overnight/schema-d-red.log`.
 - Đề xuất thêm `maPhanCong` cho biên bản có phân công, FK tới `BangPhanCong` và unique theo mã phân công. Ngày chốt và giờ chốt thực tế tiếp tục dùng để đối soát, lịch sử và hiển thị. Điều phối chốt khóa riêng cho ca quản lý trực thay chưa có phân công và chính sách giữ bản ghi khi phân công bị hủy hoặc đổi sau khi đã chốt.
@@ -72,3 +79,16 @@ Trạng thái đi qua PROPOSED, ACCEPTED, IN_PROGRESS, IMPLEMENTED, VERIFIED ho�
 - Bản Java và hai script SQL được đóng gói đồng bộ ở trạng thái WIP để review source. Giữ IN_PROGRESS cho đến khi điều phối đối soát sự cố và hoàn tất kiểm chứng wrapper trên SQL Server TEST cách ly.
 - Rà UC018 của SRS. SRS nêu Thu ngân kiểm đếm và Quản lý ký duyệt. UI trên `origin/develop` đã cho điều kiện Quản lý trực tiếp thay Thu ngân và hộp thoại xác nhận khi thiếu phân công. Bản WIP giữ đường này và thêm điều kiện tài khoản quản lý đang hoạt động trong DB. Chờ Coordinator xác nhận hợp đồng trực thay và chứng cứ trực thực tế trong bối cảnh SRS chỉ mô tả hai vai trò chính. Bằng chứng TEST cũ chứng minh ràng buộc kỹ thuật, chưa xác nhận ngoại lệ nghiệp vụ.
 - Kiểm toán sự cố chỉ đọc xác nhận DDL của giao ca, tài khoản và FK lịch hẹn–hóa đơn đã có hiệu lực. Transaction bán–trả dừng ở 50122. Dữ liệu trước sự cố chưa đủ để đối soát giá trị. Quyết định phục hồi thuộc người quản lý database. Báo cáo chi tiết nằm ngoài Git. Phạm vi sửa guard riêng ghi ở CR-G04-001.
+
+### Quyết định UC018 cho PR #25
+
+- **Đã xác nhận trong trao đổi nhiệm vụ ngày 03/12/2026.** Lê Anh Minh truyền quyết định dùng cho G04. Giữ quản lý trực tiếp thay thu ngân, người ký duyệt phải khác người kiểm đếm. UC018 của SRS mô tả thu ngân kiểm đếm và quản lý ký duyệt. Điều kiện trực thay giữ tương thích với hành vi baseline và được ghi riêng ở đây.
+- Thu ngân chốt theo phân công của mình. Quản lý chưa được phân công chỉ tạo biên bản mang mã nhân viên của mình sau xác nhận trực thay tại quầy. Hủy xác nhận thì không ghi. Khóa theo ô lịch và cờ trực thay được giữ, cùng ngày làm việc và thời điểm chốt thực tế. Cơ sở dữ liệu kiểm tình trạng tài khoản quản lý khi tạo hoặc cập nhật biên bản trực thay còn mở.
+- Phê duyệt yêu cầu biên bản đang chờ duyệt và người ký là một quản lý khác đang hoạt động. BUS từ chối tự duyệt với snapshot, DAO kiểm lại trên chính câu lệnh ghi, CHECK chặn trùng danh tính và trigger bảo vệ biên bản đã duyệt. Đường DAO cũ cập nhật ghi chú và duyệt trong một câu lệnh. Nếu dữ liệu lịch sử có biên bản tự duyệt, phần migration giao ca dừng để đối soát, giữ dữ liệu gốc.
+- RED/GREEN Java offline đã xác minh BUS từ chối tự duyệt trước JDBC. SQL, Swing, hai JVM, timeout, lịch sử và hai vai trò thật trên TEST còn chờ chạy. CR-G04-006 giữ IN_PROGRESS đến khi W01–W06, UC018 và A–I trên bản cuối đạt.
+
+### Nghiệm thu runtime PR #25
+
+- W01–W06 và R15 chạy bằng login chỉ truy cập catalog TEST. Mẫu 50122 hợp lệ migrate được; mẫu thiếu căn cứ trả đúng lỗi và rollback transaction bán–trả. Fixture giao ca thiếu/mơ hồ giữ dữ liệu và index cũ. DEMO trên catalog TEST riêng gắn đúng 24/24 biên bản. [Bằng chứng runtime](CHECKPOINT.md#pr-25--kết-quả-nghiệm-thu-03122026)
+- A–I và UC018 đã kiểm cả GUI, BUS, DAO và SQL. Quản lý trực thay có thể ghi đúng danh tính, hủy xác nhận không ghi. Hai quản lý khác nhau ký đúng người. Tự duyệt, tài khoản đã khóa, duyệt trùng và sửa sau duyệt bị từ chối. Phiên hết quyền duyệt giao ca bị chặn ở DB. CR-G04-003 rộng hơn giữ mở.
+- Trạng thái CR-G04-006 là VERIFIED cho source PR #25. Giữ hồ sơ phục hồi database local tách riêng và giữ năm CR trước đó mở. PR vẫn cần admin chuyển base sang develop trước khi merge.

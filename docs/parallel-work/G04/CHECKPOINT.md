@@ -6,19 +6,19 @@
 | Group ID | G04 |
 | Nhánh/checkout | `g04-local` trong worktree riêng `N07-PetShop-Mio-G04`. Nhánh phát hành là `develop`. |
 | Baseline | SHA phát hành nền `39a0a8b755d515fd356cc477ee3159e56241ed44`. Hai commit sửa lỗi G04 đã rebase local trên mốc `origin/develop` `c585ad683afe4d53dcb1c760cd6943510da0320c`. |
-| HEAD của nhóm | Source WIP tại `2a804b4f896d4c704b8c20c020b0e717ab17e9a8`, tiếp nối bằng commit checkpoint. SHA phát hành nền là tổ tiên của bản G04. |
+| HEAD của nhóm | Snapshot đầu vào `de2837c43f64edff8a2041c539e1ed052fae1c9d`. Bản vá PR #25 và checkpoint này đã được nghiệm thu trên TEST. |
 | Đã giao | G04-01, G04-02, G04-03, G04-04, G04-05, G04-06 |
-| Đã xác minh | R15, ca chồng qua đêm, phân ca đồng thời, chốt két đúng phân công, hai phân công cùng chốt trong một ngày, lượng bán lịch sử và xử lý lỗi SQL ở Swing trên TEST. |
-| BLOCKED | Cần duyệt phạm vi guard trong CR-G04-001, instance TEST cách ly, xác nhận quy tắc trực thay và quyết định xử lý sự cố của người quản lý database. Cả sáu CR vẫn mở. |
+| Đã xác minh | W01–W06, A–I, UC018 hai quản lý, R15, luồng Swing và hồi quy liên quan trên SQL Server 2022 TEST. |
+| BLOCKED | Không còn blocker kỹ thuật trong phạm vi hai yêu cầu PR #25. Admin cần đổi base PR từ main sang develop. Hồ sơ sự cố database đang sử dụng tách riêng. |
 | Chưa xác minh | Tương thích bản nộp UML, provider thanh toán thật, mất kết nối vật lý, máy in K80 thật và tải dài hạn. |
 | File được sửa | WRITE_ALLOWLIST G04 trong [FILE_OWNERSHIP.md](../FILE_OWNERSHIP.md) và đúng hai script SQL được điều phối phê duyệt riêng tại CR-G04-006. |
-| File đổi, commit của nhóm | WIP chứa 8 file. Diff cộng dồn WIP có 12 file so với `origin/develop`. Commit snapshot chỉ bổ sung CHECKPOINT và CHANGE_REQUESTS. |
-| Test đã chạy / kết quả | Bằng chứng lịch sử ở dưới gồm Java 17, F1/F2 22/22, Smoke 21/21, Round 2 tài chính 5/5, R15, A–I và tải 3.000 hóa đơn. Lượt hiện tại chạy probe GO chỉ đọc. W01–W06 phụ thuộc guard và instance TEST cách ly. |
-| CR gửi / nhận | `CR-G04-001` đến `CR-G04-005` PROPOSED. `CR-G04-006` IN_PROGRESS, ngoại lệ giới hạn hai script SQL đã được phê duyệt. |
+| File đổi, commit của nhóm | Snapshot WIP giữ nguyên lịch sử. Bản sửa cuối PR #25 gồm hai script SQL, GiaoCaBus, BangGiaoCaDAO, CHECKPOINT và CHANGE_REQUESTS. |
+| Test đã chạy / kết quả | Java 17 111 đầu vào, F1/F2 22/22, Smoke 21/21, tài chính Round 2 5/5, W01–W06, A–I, UC018 và R15 PASS trên TEST. Xem bằng chứng bên dưới. |
+| CR gửi / nhận | CR-G04-001 giữ mở cho README, phần guard VERIFIED. CR-G04-002 đến CR-G04-005 còn mở. CR-G04-006 VERIFIED cho bản sửa PR #25. |
 | Phụ thuộc | G04-01: Coordinator giữ SQL/README, G01 và G02 đối soát; G04-02: Coordinator và người quản lý bí mật; G04-03: G03 xác nhận ca KTV, Coordinator giữ UserSession; G04-04: G01 hóa đơn, G02 vốn theo lô, G03 hoa hồng; Coordinator giữ utility dùng chung; G04-05: Điều phối và giảng viên; G04-06: G01 hành vi POS, Coordinator giữ DBConnection. |
-| Việc tiếp theo | Coordinator duyệt guard và xác nhận trực thay. Chuẩn bị instance TEST cách ly để nghiệm thu W01–W06. Người quản lý database xử lý hồ sơ sự cố theo quy trình riêng. |
-| Push / nghiệm thu | **NOT_READY**. Ref `develop` đã xác minh ở `c585ad6` và chưa chứa WIP `2a804b4`. Bốn commit G04 và cập nhật tài liệu được giữ trong snapshot local. Nhánh lưu trữ `wip/g04` cần ngoại lệ từ Coordinator. |
-| Cập nhật | 2026-12-02 +07:00 |
+| Việc tiếp theo | Admin chuyển base PR #25 sang develop và review bản sửa đã kiểm chứng. Người quản lý database tiếp tục xử lý sự cố theo báo cáo riêng. |
+| Push / nghiệm thu | **READY_FOR_MERGE** cho hai blocker của PR #25. Nhánh nguồn `wip/g04`. Chỉ merge sau khi admin xác nhận base là `develop`. |
+| Cập nhật | 2026-12-03 +07:00 |
 
 | Task | Tiến độ | Kết quả ca | Bằng chứng / SHA |
 |---|---|---|---|
@@ -116,8 +116,8 @@
 ### Eclipse TEST
 
 1. Import worktree G04 vào Eclipse, dùng JDK 17 và tạo cấu hình chạy Java Application riêng cho `run.Main`.
-2. Trong SSMS dùng kết nối và catalog TEST riêng. Kiểm `SELECT DB_NAME()` ngay trên cửa sổ chạy SQL. Dùng script chính ở `SCHEMA_ONLY` và fixture TEST cho luồng giao ca. Wrapper cài nhanh tự chuyển catalog nên không dùng trên instance hiện tại.
-3. Trong cấu hình chạy TEST, đặt VM argument `-Dpetshop.db.config="D:/HK1 - 2026/Application Development/PETSHOP_MIO_G04_TEST_2026-12-02/jdbc-G04.properties"`. Nếu dùng xác thực Windows, giữ đường dẫn thư viện native JDBC trong cấu hình chạy TEST. Dùng thư mục làm việc riêng cho các bản nháp POS/Spa/Hotel. Xác minh JDBC trả `QuanLyCuaHangThuCung_SchemaAudit_G04` trước khi ghi.
+2. Trong SSMS dùng login và catalog TEST riêng đã xác minh. Kiểm `SELECT SERVERPROPERTY(N'ServerName'), DB_NAME()`, đối chiếu với đích TEST đã cấp, điền đúng `@InstanceDich`, `@DatabaseDich` rồi chạy trọn script ở `SCHEMA_ONLY`. Giữ SQL Server TEST không có quyền truy cập catalog đang sử dụng.
+3. Trong cấu hình chạy TEST, đặt VM argument `-Dpetshop.db.config="D:/HK1 - 2026/Application Development/PETSHOP_MIO_G04_TEST_2026-12-02/pr25-private/jdbc-pr25-g04.properties"`. Dùng login giới hạn g04_pr25_test trong file có ACL riêng, không dùng cấu hình Windows Integrated đã có của đợt cũ. Dùng thư mục làm việc riêng cho các bản nháp POS/Spa/Hotel. Xác minh JDBC trả `QuanLyCuaHangThuCung_SchemaAudit_G04` trước khi ghi.
 4. Kiểm một ca 19:30–02:00 trước/sau nửa đêm và hai phân công cùng nhân viên/cùng mã ca chốt một ngày. Kiểm theo `maPhanCong`, ngày làm việc và giờ chốt thực tế. Mở lại, sửa tiền kiểm đếm ở bản chờ duyệt, rồi duyệt từ phiên quản lý và xác nhận khóa sửa. Với mốc giả lập, dùng harness clock cố định của G04 trên TEST.
 
 ## Bàn giao source WIP
@@ -142,6 +142,39 @@
 | W04 Lịch sử mơ hồ | BLOCKED. Có bằng chứng transaction của script chính và log sự cố. Chưa kiểm đầy đủ fixture qua wrapper cách ly. |
 | W05 Sai đích | RED đã ghi nhận từ sự cố. Probe `GO` có bằng chứng cơ chế. GREEN wrapper chưa chạy. |
 | W06 So sánh | Đã so khớp tĩnh hai khối migration. So sánh kết quả thực thi cả hai script còn BLOCKED. |
+
+
+## PR #25 — Guard setup và UC018 trước nghiệm thu
+
+- Ref đã xác minh. `wip/g04` và HEAD local ở `de2837c43f64edff8a2041c539e1ed052fae1c9d`. `develop` ở `c585ad683afe4d53dcb1c760cd6943510da0320c`. PR #25 đang trỏ vào `main`. Admin cần đổi base thành `develop` trước khi merge.
+- Bản vá local bỏ chuyển catalog và bootstrap mặc định khỏi wrapper. Hai script dùng cùng logic, kiểm instance và catalog khai báo trước khi ghi. `NOEXEC` giữ khóa sau lỗi. Lỗi 50122 vẫn được ném và rollback transaction bán–trả. Migration bàn giao ca có transaction độc lập, nên kết quả W04 phải ghi rõ phần đã commit trước lỗi.
+- UC018 giữ quản lý trực thay khi xác nhận trực tiếp. Điều kiện ký duyệt tách người kiểm đếm và người duyệt. Account đang hoạt động, dữ liệu biên bản đang chờ và so sánh snapshot tiếp tục được kiểm lúc ghi. Chỉ đọc report sự cố cũ để tham chiếu, không kết nối database đang dùng trong lượt này.
+- Java 17 build 111 đầu vào. RED/GREEN offline UC018, ScriptDom SQL Server 2022, đồng nhất hai script và kiểm diff đạt. Phép kiểm SQL tĩnh chưa xác định dữ liệu hay hành vi runtime. W01–W06, A–I, hồi quy SQL/Swing và so sánh ledger **NOT_RUN trên bản cuối**. Ưu tiên SQL Server TEST sẵn có theo điều kiện cách ly đã xác minh. Giữ **NOT_READY** và CR-G04-001/006 mở.
+- **Wrapper chưa nghiệm thu. Tuyệt đối không chạy wrapper trên database đang sử dụng.** Với instance TEST cách ly, tạo catalog TEST riêng và dùng một cửa sổ SQL đã chọn đúng đích. Đọc `SELECT SERVERPROPERTY(N'ServerName'), DB_NAME()`, so với giá trị TEST đã được cấp, điền rõ `@InstanceDich` và `@DatabaseDich`, sau đó chạy trọn file bằng SSMS hoặc `sqlcmd -b`. Để nạp DEMO, chạy `SCHEMA_ONLY` trước, bootstrap NV001 bằng cấu hình TEST rồi chạy `DEMO_DATA` với `@XacNhanDemo` theo header. Soát lại phần hướng dẫn Eclipse ở trên và áp dụng guard mới khi các ca wrapper đã đạt.
+
+### PR #25 — Kiểm chứng trước khi cấp login TEST
+
+- Sáu catalog TEST/DEV local được kiểm từ kết nối chỉ rõ từng catalog, gồm fixture G04, fresh, legacy, R15 và TEST/DEV Round 2. Cả sáu chưa có DB user riêng được ánh xạ, guest không được cấp CONNECT, owner thuộc sysadmin, TRUSTWORTHY và DB_CHAINING tắt. Chaining toàn instance tắt. Các cấu hình JDBC G04 hiện dùng Windows Integrated Authentication. Tài khoản dùng hiện có sysadmin, CONTROL SERVER và `HAS_DBACCESS` báo quyền truy cập catalog đang dùng. Phép kiểm này chạy từ TEST và không mở kết nối catalog đang dùng.
+- Trích đúng preflight hiện tại và nối một batch SELECT đánh dấu, không chạy phần DDL/DML. Sáu probe đều đạt. Đúng instance/catalog thì batch sau chạy. Sai instance, sai catalog, thiếu khai báo hoặc xác nhận cũ đều bị từ chối và `NOEXEC` chặn batch sau khi client tiếp tục gửi `GO`. Chạy lại guard đúng trong cùng phiên sau lỗi khôi phục thực thi an toàn. Đây là kiểm chứng một phần của W05, chưa tính PASS W05 đầy đủ.
+- W01–W06, UC018 với SQL/Swing và regression trên bản cuối vẫn NOT_RUN. Ưu tiên endpoint TEST của nhóm. Nếu dùng chung instance local, Coordinator cần duyệt và DBA cần cung cấp login giới hạn vào các catalog fixture, không có quyền quản trị toàn instance. Trước khi chạy wrapper đầy đủ, kết nối đúng TEST bằng chính login đó, xác nhận `HAS_DBACCESS` của catalog đang dùng bằng 0 và kiểm quyền hiệu lực chỉ nằm trong TEST. Không cấp hay sửa quyền SQL trong lượt này.
+
+## PR #25 — Kết quả nghiệm thu 03/12/2026
+
+Coordinator xác nhận dùng các catalog TEST trên SQL Server 2022 hiện có. Đã tạo riêng `g04_pr25_test`, bật chính sách mật khẩu, chỉ map `db_owner` trên G04 và chín catalog fixture TEST. Cấu hình JDBC nằm ngoài Git với ACL chỉ cho tài khoản Windows chạy test. Đóng kết nối quản trị trước kiểm thử. Kết nối mới bằng login TEST xác nhận không có role quản trị, CONTROL SERVER, ALTER ANY DATABASE, IMPERSONATE ANY LOGIN hoặc CONNECT ANY DATABASE. `HAS_DBACCESS('QuanLyCuaHangThuCung')=0`, chỉ 10 catalog TEST cho phép truy cập. TRUSTWORTHY, DB_CHAINING và chaining toàn instance tắt. Không mở kết nối vào catalog đang sử dụng. Log `pr25-runtime/isolation.log`.
+
+| Ca | Kết quả trên wrapper nguyên vẹn | Bằng chứng local trong `pr25-runtime/` |
+|---|---|---|
+| W01 | PASS. Tạo mới 35 bảng. PK đúng, FK/index tin cậy, có khóa liên kết và tách người duyệt. Chạy tạo mới lặp lại trên source SQL cuối trong catalog DEMO trống. | `w01-keys.log`, `demo-current-schema.log` |
+| W02 | PASS. Fixture legacy hợp lệ qua nhánh 50122. Sổ hóa đơn, xuất lô, đổi trả, tiền, tồn kho, điểm và biên bản giữ nguyên; có liên kết phân công. | `history-results.log`, `w02-before.log`, `w02-after.log` |
+| W03 | PASS. Chạy lại trên schema sạch và legacy đã nâng cấp, đối chiếu khóa và sổ lịch sử giữ nguyên. | `wrapper-results.log`, `w03-repeat-ledger.log` |
+| W04 | PASS. Ba fixture âm giữ lỗi 50120, 50121 và 50122, rollback riêng transaction bán–trả, giữ ledger và khóa cũ. Transaction giao ca đứng trước đã commit trên ba ca này. Fixture thiếu mốc hoặc hai biên bản cùng khớp một phân công rollback phần giao ca và giữ index cũ. Các batch ghi phía sau lỗi bị chặn. | `history-results.log`, `w04-ambiguous-result.log` |
+| W05 | PASS. Instance sai, catalog TEST sai đích, thiếu khai báo, xác nhận cũ và catalog hệ thống đều bị từ chối. Client tiếp tục gửi `GO` nhưng batch đánh dấu không chạy và snapshot TEST đối chứng không đổi. | `wrapper-results.log`, `w05-*.log` |
+| W06 | PASS. Hai script giống từng byte và schema đầu ra đồng nhất. DEMO trên catalog TEST riêng kết thúc bằng 24/24 biên bản liên kết, không có FK mất tin cậy. Từ chối DEMO trên catalog sai nhãn và lần nạp lại, giữ ledger. | `w06-primary-shape.log`, `demo-results.log` |
+
+- Nhãn catalog `..._SchemaAudit_<nhãn>Demo` dành cho dữ liệu mẫu cách ly. Guard giữ yêu cầu instance/catalog tường minh, token fresh-only và catalog trống nghiệp vụ. Catalog đang sử dụng không thuộc các tên nhận DEMO. Không có tài khoản bootstrap cố định trong wrapper.
+- A–I đạt trên schema cuối. Đã chốt trước/sau nửa đêm, khóa hai JVM, hai phân công chốt cùng ngày, kiểm ranh giới ngày/tháng/năm, giữ snapshot khi sửa và chặn duyệt dữ liệu cũ. SQL timeout giữ EDT phản hồi, lần chạy lại chỉ lưu một biên bản. H có W02–W04, I có thử ràng buộc bằng SQL trực tiếp. UC018 giữ luồng quản lý trực thay, bấm hủy trong Swing không ghi bản nào, SQL từ chối thu ngân không có phân công và quản lý đã khóa. Hai quản lý khác nhau kiểm đếm và duyệt, tự duyệt và duyệt trùng bị từ chối, bản đã ký được bảo vệ. `java-uc018.log` và `java-results.log`.
+- Build Java 17 đủ 111 đầu vào. F1/F2 22/22 gồm hai ca F1 nguyên bản trên catalog DEMO đã nạp thật, chỉ thay đích fixture trong harness ngoài Git. Smoke 21/21, tài chính Round 2 5/5, SHIFT-01/02, stale approval R2-SHIFT-001, POS, Spa/Hotel qua JVM, đọc Spa Pass và thanh toán mô phỏng đều qua. Báo cáo 3.000 hóa đơn giữ timeout và assertion, Swing 835 ms. Lượt đầu của stale approval lỗi trước assertion vì fixture thiếu `ngayLamViec`. Gắn fixture với phân công TEST hợp lệ rồi chạy lại đạt, giữ nguyên assertion. `java-shift-stale-approval-fixture-fixed.log`.
+- Quy tắc quyền duyệt giao ca được kiểm lại trên DB trong câu lệnh ghi. CR-G04-003 cho phân quyền nhân sự và các chức năng dùng chung vẫn mở. Các dòng báo cáo lịch sử thiếu phân bổ lô tiếp tục fallback theo tỷ lệ quy đổi hiện hành. Sự cố catalog local trước đây tiếp tục theo hồ sơ riêng, chưa thực hiện phục hồi hay migration trên catalog đó.
 
 
 Mỗi lần dừng việc, ghi HEAD, file đã đổi, ca đã chạy, mã lỗi còn mở, CR, việc tiếp theo và SHA đã xuất bản. [TASKS](TASKS.md) · [CR](CHANGE_REQUESTS.md) · [Git](../INTEGRATION_PROTOCOL.md)

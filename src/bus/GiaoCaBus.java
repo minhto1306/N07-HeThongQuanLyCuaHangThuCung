@@ -251,6 +251,10 @@ public class GiaoCaBus {
                 || maQuanLy == null || !nguoiDangNhap.equalsIgnoreCase(maQuanLy.trim())) {
             throw new SecurityException("Người duyệt phải đúng tài khoản Quản lý đang đăng nhập");
         }
+        if (banDaXem != null && banDaXem.getNhanVien() != null
+                && nguoiDangNhap.equalsIgnoreCase(banDaXem.getNhanVien().getMaNhanVien())) {
+            throw new SecurityException("Người duyệt phải khác người kiểm đếm.");
+        }
         return bangGiaoCaDAO.duyetGiaoCa(maGC, nguoiDangNhap, thoiGianDuyet, banDaXem);
     }
 

@@ -1,122 +1,88 @@
-﻿-- ======================================================================================
--- SETUP CHAY NGAY (Ctrl+A -> F5 trong SSMS) - NHOM 07 (PET SHOP MIO)
--- Tu dong tao DB [QuanLyCuaHangThuCung] neu chua ton tai (khong DROP DB hien co),
--- khoi tao/nang cap 34 bang, bootstrap NV001 (0901234567 / Admin@123) va nap DEMO_DATA neu DB con trong.
 -- ======================================================================================
-USE master;
-GO
-IF DB_ID(N'QuanLyCuaHangThuCung') IS NULL
-BEGIN
-    CREATE DATABASE [QuanLyCuaHangThuCung];
-END
-GO
-USE [QuanLyCuaHangThuCung];
-GO
+-- HỆ THỐNG QUẢN LÝ CỬA HÀNG THÚ CƯNG MIO - NHÓM 07
+-- Chạy trọn file trong một kết nối SSMS hoặc sqlcmd -b.
+-- Tạo catalog đích riêng trước, rồi chọn nó trong kết nối. Script không tạo hoặc đổi catalog.
+-- Tại cửa sổ đã chọn đích, đọc SELECT SERVERPROPERTY(N'ServerName'), DB_NAME()
+-- và đối chiếu với đích được phép trước khi điền rõ hai literal @InstanceDich và @DatabaseDich.
+-- SCHEMA_ONLY chỉ tạo/nâng cấp cấu trúc. Với DEMO_DATA, đầu tiên chạy SCHEMA_ONLY
+-- trên catalog mới QuanLyCuaHangThuCung_Test, QuanLyCuaHangThuCung_Dev
+-- hoặc catalog kiểm thử riêng theo tên QuanLyCuaHangThuCung_SchemaAudit_<nhãn>Demo,
+-- dùng BootstrapAdminAccount để tạo NV001 và xác nhận fresh-only bằng @XacNhanDemo.
 -- ======================================================================================
--- HỆ THỐNG QUẢN LÝ CỬA HÀNG THÚ CƯNG MIO (PET SHOP MANAGEMENT SYSTEM) - NHÓM 07
--- TẬP TIN HỢP NHẤT TOÀN DIỆN CƠ SỞ DỮ LIỆU & BỘ DỮ LIỆU MẪU ĐỒNG BỘ
--- File: HeThongQuanLyThuCung.sql
--- 
--- CƠ CHẾ THỰC THI 2 GIAI ĐOẠN QUA SESSION_CONTEXT:
--- 1. CHẾ ĐỘ 'SCHEMA_ONLY' (mặc định):
---    Tạo bổ sung cấu trúc còn thiếu và cấu hình chuẩn, không nạp demo.
---    Có thể chạy lại trên đúng database ứng dụng; không thay thế kiểm thử migration.
--- 
--- 2. CHẾ ĐỘ 'DEMO_DATA' (Dành riêng cho môi trường DEV / TEST):
---    Nạp đầy đủ bộ dữ liệu mẫu thực tế, đồng bộ toàn diện giữa Kho, FEFO, Bán hàng,
---    Đổi trả, Lịch hẹn, Spa Pass, Pet Hotel, Phân công và Bàn giao ca.
--- 
--- HƯỚNG DẪN CHẠY TRONG SSMS:
---   * Chọn database QuanLyCuaHangThuCung trong ô Database phía trên cửa sổ Query,
---     rồi nhấn Ctrl+A, F5. Script tự đặt SESSION_CONTEXT cho đúng DB này.
---   * Không chạy trên master hoặc một database tên khác.
---   * Muốn DEMO_DATA: chỉ đổi literal @CheDoChay bên dưới trên DB Test/Dev,
---     sau khi bootstrap NV001 và đọc kỹ điều kiện bảo vệ.
---   * DEMO_DATA còn yêu cầu XacNhanDemo = PETSHOP_MIO_DEMO_FRESH_ONLY, database Dev/Test
---     đúng tên cho phép, NV001 đã bootstrap bằng PBKDF2 và database nghiệp vụ còn trống.
--- 
--- LỚP BẢO VỆ AN TOÀN (SAFETY GUARDS):
---   1. Script không CREATE/USE/DROP database và từ chối các database hệ thống.
---   2. Chỉ tự xác nhận các DB PetShop đúng tên; từ chối master và DB khác.
---   3. DEMO_DATA chỉ chạy trên QuanLyCuaHangThuCung_Test hoặc QuanLyCuaHangThuCung_Dev,
---      có token xác nhận và từ chối database đã có dữ liệu nghiệp vụ.
--- ======================================================================================
+
+SET NOEXEC OFF; -- Chỉ mở lại khi bắt đầu lần chạy, trước khi xác minh lại toàn bộ đích.
+GO
 
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
-SET NOEXEC OFF; -- Khôi phục phiên SSMS nếu lần chạy trước đã bị chặn ở preflight.
-GO
 
--- Chế độ cho lần chạy này: chỉ sửa literal này nếu chủ động nạp demo trên Test/Dev.
+DECLARE @InstanceDich SYSNAME = NULL;
+DECLARE @DatabaseDich SYSNAME = NULL;
 DECLARE @CheDoChay NVARCHAR(50) = N'SCHEMA_ONLY';
-EXEC sys.sp_set_session_context @key=N'CheDo', @value=@CheDoChay;
-EXEC sp_set_session_context N'PetshopPreflightPassed', 0;
-DECLARE @DbDangChon SYSNAME;
-SET @DbDangChon = DB_NAME();
-IF @DbDangChon IN (N'QuanLyCuaHangThuCung', N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
-   OR @DbDangChon LIKE N'QuanLyCuaHangThuCung_SchemaAudit_%'
-BEGIN
-    EXEC sys.sp_set_session_context @key=N'XacNhanDatabase', @value=@DbDangChon;
-END
+DECLARE @XacNhanDemo NVARCHAR(100) = NULL; -- DEMO_DATA cần PETSHOP_MIO_DEMO_FRESH_ONLY.
+DECLARE @InstanceHienTai SYSNAME = CONVERT(SYSNAME, SERVERPROPERTY(N'ServerName'));
+DECLARE @DatabaseHienTai SYSNAME = DB_NAME();
+
+BEGIN TRY
+    EXEC sys.sp_set_session_context N'PetshopPreflightPassed', 0;
+    EXEC sys.sp_set_session_context N'PetshopGiaoCaIdentityReady', 0;
+    EXEC sys.sp_set_session_context N'PetshopBanTraReady', 0;
+    EXEC sys.sp_set_session_context N'PetshopDemoReady', 0;
+    EXEC sys.sp_set_session_context N'CheDo', NULL;
+    EXEC sys.sp_set_session_context N'XacNhanDatabase', NULL;
+    EXEC sys.sp_set_session_context N'XacNhanDemo', NULL;
+
+    IF NULLIF(TRIM(@InstanceDich), N'') IS NULL OR NULLIF(TRIM(@DatabaseDich), N'') IS NULL
+        THROW 50015, N'Phải khai báo rõ instance và catalog đích trong @InstanceDich và @DatabaseDich.', 1;
+    IF @InstanceHienTai IS NULL
+       OR @InstanceDich COLLATE Latin1_General_100_BIN2 <> @InstanceHienTai COLLATE Latin1_General_100_BIN2
+       OR @DatabaseDich COLLATE Latin1_General_100_BIN2 <> @DatabaseHienTai COLLATE Latin1_General_100_BIN2
+        THROW 50015, N'Kết nối hiện tại không khớp instance và catalog đích đã khai báo.', 1;
+    IF DB_ID() <= 4 OR
+       (@DatabaseHienTai NOT IN (N'QuanLyCuaHangThuCung', N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
+        AND @DatabaseHienTai NOT LIKE N'QuanLyCuaHangThuCung[_]SchemaAudit[_]%')
+        THROW 50015, N'Catalog hiện tại không thuộc danh sách PetShop được phép chạy setup.', 1;
+    IF @CheDoChay IS NULL OR @CheDoChay NOT IN (N'SCHEMA_ONLY', N'DEMO_DATA')
+        THROW 50015, N'CheDo chỉ được là SCHEMA_ONLY hoặc DEMO_DATA.', 1;
+
+    IF @CheDoChay = N'DEMO_DATA'
+    BEGIN
+        IF @DatabaseHienTai NOT IN (N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
+           AND @DatabaseHienTai NOT LIKE N'QuanLyCuaHangThuCung[_]SchemaAudit[_]%Demo'
+            THROW 50015, N'DEMO_DATA chỉ được chạy trên catalog Test hoặc Dev đúng tên.', 1;
+        IF ISNULL(@XacNhanDemo, N'') <> N'PETSHOP_MIO_DEMO_FRESH_ONLY'
+            THROW 50015, N'Thiếu xác nhận DEMO_DATA fresh-only.', 1;
+        IF (SELECT COUNT(*) FROM sys.tables
+            WHERE schema_id = SCHEMA_ID(N'dbo') AND is_ms_shipped = 0 AND name IN (
+                N'TaiKhoan', N'NhanVien', N'CaLamViec', N'BangPhanCong', N'BangGiaoCa',
+                N'KhachHang', N'ThuCung', N'HoSoThuCung', N'HoSoSucKhoe', N'DichVu',
+                N'LichHen', N'ChiTietLichHen', N'DanhMucHang', N'SanPham', N'DonViTinh',
+                N'QuyDoiDonVi', N'NhaCungCap', N'LoHang', N'HoaDon', N'ChiTietHoaDon_SanPham',
+                N'ChiTietXuatLo', N'ChiTietHoaDon_DichVu', N'PhieuDoiTra', N'ChiTietDoiTra',
+                N'PhongLuuTru', N'TheSpaPass', N'LichSuSuDungSpaPass', N'LichSuLuuTru',
+                N'GoiSpaPass', N'BangCapSo', N'GiaoDichThanhToan', N'DonTam',
+                N'ChiTietDonTam_SanPham', N'ChiTietDonTam_DichVu', N'PhanBoDoiTra'
+            )) <> 35
+            THROW 50015, N'DEMO_DATA yêu cầu chạy SCHEMA_ONLY trước trên catalog mới.', 1;
+        EXEC sys.sp_executesql N'
+            IF EXISTS (SELECT 1 FROM dbo.HoaDon) OR EXISTS (SELECT 1 FROM dbo.SanPham)
+               OR EXISTS (SELECT 1 FROM dbo.KhachHang) OR EXISTS (SELECT 1 FROM dbo.BangGiaoCa)
+               OR EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE maTaiKhoan<>N''NV001'')
+               OR EXISTS (SELECT 1 FROM dbo.ThuCung WHERE maThuCung<>N''TC000'')
+                THROW 50013,N''Database không còn trống; từ chối DEMO_DATA.'',1;';
+        EXEC sys.sp_set_session_context N'XacNhanDemo', @XacNhanDemo;
+    END
+
+    EXEC sys.sp_set_session_context N'CheDo', @CheDoChay;
+    EXEC sys.sp_set_session_context N'PetshopPreflightPassed', 1;
+END TRY
+BEGIN CATCH
+    DECLARE @LoiPreflight NVARCHAR(2048) = ERROR_MESSAGE();
+    RAISERROR(N'Preflight PetShop: %s', 16, 1, @LoiPreflight);
+    SET NOEXEC ON; -- Chặn các batch còn lại nếu client vẫn gửi GO.
+END CATCH;
 GO
-
--- Không tự CREATE/USE database: người vận hành phải chọn và xác nhận đúng đích.
-IF DB_NAME() IN ('master', 'tempdb', 'model', 'msdb')
-BEGIN
-    RAISERROR(N'Phải tự tạo/chọn database đích trước khi chạy file.', 16, 1);
-    SET NOEXEC ON;
-END
-IF DB_NAME() NOT IN (N'QuanLyCuaHangThuCung', N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
-   AND DB_NAME() NOT LIKE N'QuanLyCuaHangThuCung_SchemaAudit_%'
-BEGIN
-    RAISERROR(N'Đã chọn sai database. Hãy chọn QuanLyCuaHangThuCung trong SSMS rồi chạy lại.', 16, 1);
-    SET NOEXEC ON;
-END
-IF ISNULL(CAST(SESSION_CONTEXT(N'XacNhanDatabase') AS NVARCHAR(128)), N'') <> DB_NAME()
-BEGIN
-    RAISERROR(N'Chưa xác nhận đúng database đích bằng SESSION_CONTEXT XacNhanDatabase.', 16, 1);
-    SET NOEXEC ON;
-END
-IF ISNULL(CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)), N'') NOT IN (N'SCHEMA_ONLY', N'DEMO_DATA')
-BEGIN
-    RAISERROR(N'CheDo chỉ được là SCHEMA_ONLY hoặc DEMO_DATA.', 16, 1);
-    SET NOEXEC ON;
-END
-
--- Preflight phải hoàn tất trước toàn bộ DDL/DML phía dưới.
-
-IF CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)) = N'DEMO_DATA'
-BEGIN
-    IF DB_NAME() NOT IN (N'QuanLyCuaHangThuCung', N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
-    BEGIN
-        RAISERROR(N'DEMO_DATA chỉ được chạy trên database Test/Dev đúng tên cho phép.', 16, 1);
-        SET NOEXEC ON;
-    END
-    IF ISNULL(CAST(SESSION_CONTEXT(N'XacNhanDemo') AS NVARCHAR(100)), N'') <> N'PETSHOP_MIO_DEMO_FRESH_ONLY'
-    BEGIN
-        RAISERROR(N'Thiếu token XacNhanDemo cho bộ dữ liệu fresh-only.', 16, 1);
-        SET NOEXEC ON;
-    END
-    IF (SELECT COUNT(*) FROM sys.tables
-        WHERE is_ms_shipped = 0 AND name IN (
-            N'TaiKhoan', N'NhanVien', N'CaLamViec', N'BangPhanCong', N'BangGiaoCa',
-            N'KhachHang', N'ThuCung', N'HoSoThuCung', N'HoSoSucKhoe', N'DichVu',
-            N'LichHen', N'ChiTietLichHen', N'DanhMucHang', N'SanPham', N'DonViTinh',
-            N'QuyDoiDonVi', N'NhaCungCap', N'LoHang', N'HoaDon', N'ChiTietHoaDon_SanPham',
-            N'ChiTietXuatLo', N'ChiTietHoaDon_DichVu', N'PhieuDoiTra', N'ChiTietDoiTra',
-            N'PhongLuuTru', N'TheSpaPass', N'LichSuSuDungSpaPass', N'LichSuLuuTru',
-            N'GoiSpaPass', N'BangCapSo',
-            N'GiaoDichThanhToan', N'DonTam', N'ChiTietDonTam_SanPham', N'ChiTietDonTam_DichVu', N'PhanBoDoiTra'
-        )) <> 35
-    BEGIN
-        RAISERROR(N'DEMO_DATA yêu cầu schema chuẩn đủ 35 bảng; hãy chạy SCHEMA_ONLY trên database mới trước.', 16, 1);
-        SET NOEXEC ON;
-    END
-END
-EXEC sp_set_session_context N'PetshopPreflightPassed', 1;
-GO
-
 PRINT N'======================================================================================';
 PRINT N'HỆ THỐNG QUẢN LÝ CỬA HÀNG THÚ CƯNG MIO - THỰC THI SCRIPT CSDL';
 PRINT N'DATABASE ĐANG KẾT NỐI: [' + DB_NAME() + N']';
@@ -125,7 +91,7 @@ PRINT N'========================================================================
 GO
 
 -- ======================================================================================
--- PHẦN I: KHỞI TẠO CẤU TRÚC 34 BẢNG VÀ RÀNG BUỘC (SCHEMA DEFINITION)
+-- PHẦN I: KHỞI TẠO CẤU TRÚC 35 BẢNG VÀ RÀNG BUỘC (SCHEMA DEFINITION)
 -- ======================================================================================
 
 -- 1. Bảng Tài khoản người dùng (TC02: Mở rộng matKhau lên 256 ký tự cho chuẩn hash PBKDF2-SHA256; ACC-01: khóa tạm sau 5 lần sai)
@@ -279,6 +245,13 @@ BEGIN TRY
              (maPhanCong IS NULL AND truongHopTrucThay=1 AND gioBatDauCa IS NOT NULL
               AND ngayLamViec=CONVERT(date,gioBatDauCa)
               AND (gioKetThucThucTe IS NULL OR ngayLamViec=CONVERT(date,gioKetThucThucTe))));';
+    IF OBJECT_ID(N'dbo.CK_BangGiaoCa_NguoiDuyetKhacNguoiDem', N'C') IS NULL
+    BEGIN
+        IF EXISTS (SELECT 1 FROM dbo.BangGiaoCa WHERE maQuanLyDuyet=maNhanVien)
+            THROW 50129,N'Có biên bản lịch sử do cùng người kiểm đếm và duyệt. Cần đối soát trước khi nâng cấp.',1;
+        ALTER TABLE dbo.BangGiaoCa WITH CHECK ADD CONSTRAINT CK_BangGiaoCa_NguoiDuyetKhacNguoiDem
+            CHECK (maQuanLyDuyet IS NULL OR maQuanLyDuyet<>maNhanVien);
+    END
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.BangGiaoCa')
                    AND name=N'UQ_BangGiaoCa_PhanCong')
         EXEC sys.sp_executesql N'CREATE UNIQUE INDEX UQ_BangGiaoCa_PhanCong ON dbo.BangGiaoCa(maPhanCong)
@@ -303,24 +276,41 @@ BEGIN TRY
             ) THROW 50124,N''Không được chuyển biên bản đã lưu sang phân công khác.'',1;
             IF EXISTS (
                 SELECT 1 FROM inserted i LEFT JOIN deleted d ON d.maGiaoCa=i.maGiaoCa
-                LEFT JOIN dbo.NhanVien n ON n.maNhanVien=i.maNhanVien
-                LEFT JOIN dbo.TaiKhoan tk ON tk.maTaiKhoan=n.maTaiKhoan
-                WHERE i.truongHopTrucThay=1 AND d.maGiaoCa IS NULL AND (
-                    ISNULL(tk.vaiTro,N'''')<>N''NVQL'' OR ISNULL(tk.trangThaiHoatDong,0)=0
-                    OR EXISTS (SELECT 1 FROM dbo.BangPhanCong p WITH (HOLDLOCK)
+                LEFT JOIN dbo.NhanVien n WITH (HOLDLOCK) ON n.maNhanVien=i.maNhanVien
+                LEFT JOIN dbo.TaiKhoan tk WITH (HOLDLOCK) ON tk.maTaiKhoan=n.maTaiKhoan
+                WHERE i.truongHopTrucThay=1 AND (
+                    ((d.maGiaoCa IS NULL OR i.trangThai<>N''DA_DUYET'')
+                     AND (ISNULL(tk.vaiTro,N'''')<>N''NVQL'' OR ISNULL(tk.trangThaiHoatDong,0)=0))
+                    OR (d.maGiaoCa IS NULL AND i.trangThai=N''DA_DUYET'')
+                    OR (d.maGiaoCa IS NULL AND EXISTS (SELECT 1 FROM dbo.BangPhanCong p WITH (HOLDLOCK)
                         JOIN dbo.CaLamViec c ON c.maCa=p.maCa
                         WHERE p.maNhanVien=i.maNhanVien AND p.maCa=i.maCa
                           AND (p.ngayLamViec=i.ngayLamViec OR
                                p.ngayLamViec=DATEADD(day,-1,i.ngayLamViec)
                                AND c.gioKetThuc<c.gioBatDau
-                               AND CONVERT(time,COALESCE(i.gioKetThucThucTe,i.gioBatDauCa))<c.gioBatDau)))
-            ) THROW 50125,N''Trực thay chỉ áp dụng cho quản lý đang hoạt động và chưa có phân công trong ca.'',1;
+                               AND CONVERT(time,COALESCE(i.gioKetThucThucTe,i.gioBatDauCa))<c.gioBatDau))))
+            ) THROW 50125,N''Trực thay cần quản lý đang hoạt động, không trùng phân công và phải qua bước chờ duyệt.'',1;
+            IF EXISTS (
+                SELECT 1 FROM inserted i JOIN deleted d ON d.maGiaoCa=i.maGiaoCa
+                WHERE d.trangThai=N''DA_DUYET''
+            ) THROW 50130,N''Biên bản đã duyệt không được chỉnh sửa.'',1;
+            IF EXISTS (
+                SELECT 1 FROM inserted i JOIN deleted d ON d.maGiaoCa=i.maGiaoCa
+                WHERE i.trangThai=N''DA_DUYET''
+                  AND (d.trangThai<>N''CHO_DUYET'' OR NOT EXISTS (
+                      SELECT 1 FROM dbo.NhanVien n WITH (HOLDLOCK)
+                      JOIN dbo.TaiKhoan tk WITH (HOLDLOCK) ON tk.maTaiKhoan=n.maTaiKhoan
+                      WHERE n.maNhanVien=i.maQuanLyDuyet AND tk.vaiTro=N''NVQL'' AND tk.trangThaiHoatDong=1
+                  ))
+            ) THROW 50131,N''Chỉ quản lý đang hoạt động được duyệt biên bản đang chờ duyệt.'',1;
         END;';
 
     IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE object_id=OBJECT_ID(N'dbo.FK_GiaoCa_PhanCong')
                AND (is_disabled=1 OR is_not_trusted=1))
-       OR EXISTS (SELECT 1 FROM sys.check_constraints WHERE object_id=OBJECT_ID(N'dbo.CK_BangGiaoCa_PhanCong')
-                  AND (is_disabled=1 OR is_not_trusted=1))
+       OR (SELECT COUNT(*) FROM sys.check_constraints
+           WHERE parent_object_id=OBJECT_ID(N'dbo.BangGiaoCa')
+             AND name IN (N'CK_BangGiaoCa_PhanCong', N'CK_BangGiaoCa_NguoiDuyetKhacNguoiDem')
+             AND is_disabled=0 AND is_not_trusted=0)<>2
        OR (SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.BangGiaoCa')
              AND name IN (N'UQ_BangGiaoCa_PhanCong',N'UQ_BangGiaoCa_NhanVien_NgayLamViec_Ca')
              AND is_unique=1 AND is_disabled=0)<>2
@@ -852,12 +842,18 @@ BEGIN
 END
 
     COMMIT TRANSACTION;
+    EXEC sys.sp_set_session_context N'PetshopBanTraReady', 1;
 END TRY
 BEGIN CATCH
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
     EXEC sys.sp_set_session_context @key=N'PetshopPreflightPassed', @value=0;
     THROW;
 END CATCH;
+GO
+
+-- Lỗi transaction bán–trả giữ nguyên mã lỗi và chặn các batch ghi phía sau.
+IF ISNULL(TRY_CAST(SESSION_CONTEXT(N'PetshopBanTraReady') AS INT), 0) <> 1
+    SET NOEXEC ON;
 GO
 
 -- 25. Bảng Quản lý Khách sạn lưu trú thú cưng (TC13: Pet Hotel Boarding)
@@ -1145,37 +1141,13 @@ PRINT N'>>> ĐÃ HOÀN TẤT GIAI ĐOẠN 1: CẤU TRÚC VÀ CẤU HÌNH CƠ B�
 GO
 
 
--- Bootstrap NV001 (0901234567 / Admin@123) va chi bat DEMO_DATA khi DB nghiep vu con trong (SQL-01)
-IF NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE maTaiKhoan = N'NV001')
-    INSERT INTO TaiKhoan (maTaiKhoan, soDienThoai, email, matKhau, vaiTro, trangThaiHoatDong)
-    VALUES ('NV001', '0901234567', 'minh.ql@miopet.vn', 'PBKDF2$65536$0958779f8a2f9a740c3ec3f4854a046d$e89655ca1b907a47643f3f28a3c54b255f7a8e8067108bec54c89ca50cf24c46', 'NVQL', 1);
-IF NOT EXISTS (SELECT 1 FROM NhanVien WHERE maNhanVien = N'NV001')
-    INSERT INTO NhanVien (maNhanVien, hoTen, chucVu, soDienThoai, email, maTaiKhoan)
-    VALUES ('NV001', N'Lê Khãi Minh', N'Quản lý hệ thống', '0901234567', 'minh.ql@miopet.vn', 'NV001');
-IF NOT EXISTS (SELECT 1 FROM HoaDon)
-   AND NOT EXISTS (SELECT 1 FROM SanPham)
-   AND NOT EXISTS (SELECT 1 FROM KhachHang)
-   AND NOT EXISTS (SELECT 1 FROM BangGiaoCa)
-   AND NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE maTaiKhoan <> N'NV001')
-   AND NOT EXISTS (SELECT 1 FROM ThuCung WHERE maThuCung <> N'TC000')
-BEGIN
-    EXEC sys.sp_set_session_context @key=N'CheDo', @value=N'DEMO_DATA';
-    EXEC sys.sp_set_session_context @key=N'XacNhanDemo', @value=N'PETSHOP_MIO_DEMO_FRESH_ONLY';
-END
-ELSE
-BEGIN
-    EXEC sys.sp_set_session_context @key=N'CheDo', @value=N'SCHEMA_ONLY';
-    PRINT N'>>> Database đã có dữ liệu nghiệp vụ; giữ nguyên dữ liệu hiện có và bỏ qua DEMO_DATA (SCHEMA_ONLY).';
-END
-GO
-
-
 -- ======================================================================================
 -- PHẦN III: BỘ DỮ LIỆU MẪU ĐỒNG BỘ THỰC TẾ (SYNCHRONIZED REALISTIC DEMO DATA)
 -- ======================================================================================
 IF CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)) = N'DEMO_DATA'
 BEGIN
-    IF DB_NAME() NOT IN (N'QuanLyCuaHangThuCung', N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
+    IF DB_NAME() NOT IN (N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
+       AND DB_NAME() NOT LIKE N'QuanLyCuaHangThuCung[_]SchemaAudit[_]%Demo'
         THROW 50010, N'DEMO_DATA chỉ được chạy trên đúng database Test/Dev đã quy định.', 1;
     IF CAST(SESSION_CONTEXT(N'XacNhanDemo') AS NVARCHAR(100)) <> N'PETSHOP_MIO_DEMO_FRESH_ONLY'
         THROW 50011, N'Thiếu xác nhận DEMO fresh-only trong session.', 1;
@@ -2193,6 +2165,7 @@ BEGIN
     UPDATE BangCapSo SET soHienTai = 0  WHERE loaiMa = 'GDTT';
 
     COMMIT TRANSACTION;
+    EXEC sys.sp_set_session_context N'PetshopDemoReady', 1;
     PRINT N'>>> ĐÃ NẠP THÀNH CÔNG BỘ DỮ LIỆU MẪU ĐỒNG BỘ THỰC TẾ PETSHOP MIO!';
     END TRY
     BEGIN CATCH
@@ -2206,12 +2179,15 @@ BEGIN
 END
 GO
 
-SET NOEXEC OFF; -- Khôi phục phiên sau khi tất cả batch DDL/DML bị bỏ qua do preflight lỗi.
+-- Giữ NOEXEC sau lỗi. Lần chạy nguyên file kế tiếp sẽ xác minh lại đích từ đầu.
 IF ISNULL(TRY_CAST(SESSION_CONTEXT(N'PetshopPreflightPassed') AS INT), 0) <> 1
     THROW 50015, N'Preflight thất bại; không được coi script là thành công.', 1;
 IF ISNULL(TRY_CAST(SESSION_CONTEXT(N'PetshopGiaoCaIdentityReady') AS INT),0)<>1
     THROW 50128,N'CR-G04-006 chưa hoàn tất; không được coi script là thành công.',1;
-IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0 AND name IN (
+IF CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)) = N'DEMO_DATA'
+   AND ISNULL(TRY_CAST(SESSION_CONTEXT(N'PetshopDemoReady') AS INT),0)<>1
+    THROW 50016,N'DEMO_DATA chưa hoàn tất; không được coi script là thành công.',1;
+IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'dbo') AND is_ms_shipped = 0 AND name IN (
     N'TaiKhoan', N'NhanVien', N'CaLamViec', N'BangPhanCong', N'BangGiaoCa',
     N'KhachHang', N'ThuCung', N'HoSoThuCung', N'HoSoSucKhoe', N'DichVu',
     N'LichHen', N'ChiTietLichHen', N'DanhMucHang', N'SanPham', N'DonViTinh',

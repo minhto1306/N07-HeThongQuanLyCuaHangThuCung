@@ -584,8 +584,28 @@ public class BangGiaoCaDAO {
     }
 
     public boolean duyetGiaoCa(String maGiaoCa, String maQuanLy, LocalDateTime thoiGianDuyet, BangGiaoCa banDaXem) {
-        String sql = "UPDATE BangGiaoCa SET trangThai='DA_DUYET', maQuanLyDuyet=?, thoiGianDuyet=? " +
-                     "WHERE maGiaoCa=? AND trangThai='CHO_DUYET'";
+        try {
+            return ghiDuyetGiaoCa(maGiaoCa, maQuanLy, thoiGianDuyet, banDaXem, false, null);
+        } catch (Exception e) {
+            System.err.println("[BangGiaoCaDAO] Lỗi cập nhật duyệt ca: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private boolean ghiDuyetGiaoCa(String maGiaoCa, String maQuanLy, LocalDateTime thoiGianDuyet,
+                                  BangGiaoCa banDaXem, boolean capNhatGhiChu, String ghiChu) throws SQLException {
+        String sql = """
+                UPDATE BangGiaoCa
+                SET trangThai='DA_DUYET', maQuanLyDuyet=?, thoiGianDuyet=?,
+                    lyDoChenhLech=CASE WHEN ?=1 THEN ? ELSE lyDoChenhLech END
+                WHERE maGiaoCa=? AND trangThai='CHO_DUYET' AND maNhanVien<>?
+                  AND EXISTS (
+                      SELECT 1
+                      FROM NhanVien nv WITH (HOLDLOCK)
+                      JOIN TaiKhoan tk WITH (HOLDLOCK) ON tk.maTaiKhoan=nv.maTaiKhoan
+                      WHERE nv.maNhanVien=? AND tk.vaiTro='NVQL' AND tk.trangThaiHoatDong=1
+                  )
+                """;
         if (banDaXem != null) {
             sql += " AND tienCuoiCaThucTe=? AND COALESCE(lyDoChenhLech,N'')=?";
         }
@@ -593,15 +613,16 @@ public class BangGiaoCaDAO {
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maQuanLy);
             ps.setTimestamp(2, Timestamp.valueOf(thoiGianDuyet != null ? thoiGianDuyet : LocalDateTime.now()));
-            ps.setString(3, maGiaoCa);
+            ps.setBoolean(3, capNhatGhiChu);
+            ps.setNString(4, ghiChu);
+            ps.setString(5, maGiaoCa);
+            ps.setString(6, maQuanLy);
+            ps.setString(7, maQuanLy);
             if (banDaXem != null) {
-                ps.setBigDecimal(4, banDaXem.getTienCuoiCaThucTe());
-                ps.setString(5, banDaXem.getLyDoChenhLech() == null ? "" : banDaXem.getLyDoChenhLech());
+                ps.setBigDecimal(8, banDaXem.getTienCuoiCaThucTe());
+                ps.setNString(9, banDaXem.getLyDoChenhLech() == null ? "" : banDaXem.getLyDoChenhLech());
             }
             return ps.executeUpdate() > 0;
-        } catch (Exception e) {
-            System.err.println("[BangGiaoCaDAO] Lỗi cập nhật duyệt ca: " + e.getMessage());
-            return false;
         }
     }
 
@@ -611,14 +632,7 @@ public class BangGiaoCaDAO {
         if (maQuanLy == null || !utils.UserSession.isQuanLy()) {
             throw new SecurityException("Chỉ Quản lý đang đăng nhập mới được duyệt ca");
         }
-        duyetGiaoCa(maGiaoCa, maQuanLy, LocalDateTime.now());
-        String sql = "UPDATE BangGiaoCa SET lyDoChenhLech = ? WHERE maGiaoCa = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, ghiChuMoi);
-            ps.setString(2, maGiaoCa);
-            return ps.executeUpdate() > 0;
-        }
+        return ghiDuyetGiaoCa(maGiaoCa, maQuanLy, LocalDateTime.now(), null, true, ghiChuMoi);
     }
 
     /**
