@@ -5,19 +5,19 @@
 | Owner | Lê Anh Minh |
 | Group ID | G04 |
 | Nhánh/checkout | `g04-local` trong worktree riêng `N07-PetShop-Mio-G04`. Nhánh phát hành là `develop`. |
-| Baseline | Source `e10c52e5e420f81d75ed0a47373c6f78308b425c`; phát hành `39a0a8b755d515fd356cc477ee3159e56241ed44`, trùng `origin/develop` khi fetch. |
+| Baseline | SHA phát hành nền `39a0a8b755d515fd356cc477ee3159e56241ed44`. Hai commit G04 đã rebase local trên mốc `origin/develop` `c585ad683afe4d53dcb1c760cd6943510da0320c`. |
 | HEAD của nhóm | Kiểm `git log g04-local` để lấy SHA của checkpoint này. SHA phát hành nền là tổ tiên của bản G04. |
 | Đã giao | G04-01, G04-02, G04-03, G04-04, G04-05, G04-06 |
 | Đã xác minh | R15, ca chồng qua đêm, phân ca đồng thời, lượng bán lịch sử, chốt két qua ranh giới năm và xử lý lỗi SQL ở Swing. |
-| BLOCKED | Xác nhận thu hồi thông tin lịch sử (CR-G04-002), hiệu lực đổi quyền trong phiên mở (CR-G04-003), phạm vi tệp Excel/PDF (CR-G04-004), sơ đồ bản nộp và ý kiến giảng viên (CR-G04-005). |
+| BLOCKED | Phát hành bị chặn vì một phân công ca qua nửa đêm có thể có hai biên bản. Các CR về thu hồi thông tin xác thực, hiệu lực đổi quyền, Excel/PDF và bản nộp UML còn mở. |
 | Chưa xác minh | Tương thích bản nộp UML, provider thanh toán thật, mất kết nối vật lý, máy in K80 thật và tải dài hạn. |
 | File được sửa | Hàng Owner G04 tại [FILE_OWNERSHIP.md](../FILE_OWNERSHIP.md). |
 | File đổi, commit của nhóm | Hai tài liệu G04, `PhanCaDAO.java`, `F2AuthRbacSeqE2ETest.java`, `BaoCaoThongKeDAO.java`, `ThongKeBus.java`, `BaoCaoThongKeDialog.java`, `GiaoCaBus.java`, `BangGiaoCaDAO.java`, `BanGiaoCaPanel.java`. |
 | Test đã chạy / kết quả | Java 17 biên dịch 111 đầu vào. F1/F2 có 20 PASS trên G04 và 2 PASS trên TEST Round 2. Smoke 21/21. R15 PASS từ checkpoint trước, gồm ledger lịch sử, PK 3/4/4, FK tin cậy và rollback 50120–50122. |
 | CR gửi / nhận | `CR-G04-001` đến `CR-G04-005` được ghi ở trạng thái PROPOSED, chờ điều phối tiếp nhận. |
 | Phụ thuộc | G04-01: Coordinator giữ SQL/README, G01 và G02 đối soát; G04-02: Coordinator và người quản lý bí mật; G04-03: G03 xác nhận ca KTV, Coordinator giữ UserSession; G04-04: G01 hóa đơn, G02 vốn theo lô, G03 hoa hồng; Coordinator giữ utility dùng chung; G04-05: Điều phối và giảng viên; G04-06: G01 hành vi POS, Coordinator giữ DBConnection. |
-| Việc tiếp theo | Điều phối review CR và xác nhận lượt push. Sau khi có lượt, fetch, kiểm diff theo allowlist và SHA mới, build/regression lại rồi mới push `develop`. |
-| Push / nghiệm thu | **READY_FOR_PUSH_REVIEW** cho diff độc lập của G04. Nghiệm thu toàn bộ G04 vẫn còn các CR mở. Bản sửa ở nhánh local và chờ lượt điều phối. |
+| Việc tiếp theo | Cần xử lý quy tắc một biên bản cho mỗi phân công qua nửa đêm và chạy lại ca FAIL trước khi xin lượt phát hành. |
+| Push / nghiệm thu | **NOT_READY**. Đồng bộ local đã xong. Phát hành bị chặn bởi ca hồi quy giao ca mới. Nghiệm thu toàn bộ G04 vẫn còn các CR mở. |
 | Cập nhật | 2026-12-02 +07:00 |
 
 | Task | Tiến độ | Kết quả ca | Bằng chứng / SHA |
@@ -54,5 +54,12 @@
 - Ngày duy nhất của biên bản vẫn là ngày chốt thực tế theo schema hiện hành. Lịch ca qua đêm dùng phân công hôm trước cho đến khi bắt đầu ca cùng mã trong ngày mới. Hồi quy không đổi khóa schema hay quy tắc ca liền kề.
 - Harness giao ca ngoài Git ban đầu đọc DB trước khi worker ghi xong. Bản chạy lại đợi bản ghi và hộp thoại thành công trong tối đa 10 giây, giữ nguyên assertion tiền thu 17.000, hoàn 5.000 và khoảng thời gian lưu. `giao-ca-regression-retry.log` ghi `FAILURES=0`.
 - Đã đối chiếu cả sáu file của đợt xác minh và tổng 10 file từ SHA phát hành với WRITE_ALLOWLIST G04. SQL, cấu hình, test tracked hiện có và file của nhóm khác giữ nguyên trong đợt xác minh. Đã kiểm khoảng trắng và mẫu dữ liệu nhạy cảm trong diff.
+
+## Kiểm tra lại sau đồng bộ develop
+
+- `60450b2` (G01 checkpoint) và `c585ad6` (G03 kiểm ngày sinh thú cưng) đều là tổ tiên của HEAD. `git range-diff` xác nhận hai bản vá G04 giữ nguyên khi chuyển thành `ac6813f` và `3f86450`. Nhánh local `g04-before-sync-21b0607` lưu SHA trước đồng bộ.
+- **FAIL, chặn phát hành.** Trên SQL Server TEST, một thu ngân có một phân công 19:30–02:00 và đã có biên bản chốt lúc 23:30. Khi mở lại ca lúc 00:30, baseline vẫn có một biên bản. Bản đồng bộ chấp nhận thêm biên bản và SQL có hai bản ghi cho cùng phân công. Tra cứu và khóa duy nhất hiện áp dụng theo ngày chốt thực tế nên hai ngày qua nửa đêm có thể cùng ghi. Log đối chiếu là `release-verification/{baseline,synced}/one-handover-release.log`.
+- CR-G04-003 tái hiện cùng kết quả trên SHA nền và SHA đồng bộ. Phiên đã hạ quyền vẫn ghi được phân ca và duyệt két, phiên mới bị chặn. Năm CR tiếp tục ở trạng thái PROPOSED.
+- Trên SHA đồng bộ, Java 17 biên dịch 111 đầu vào. Smoke 21/21, đối soát Round 2 5/5, hồi quy Swing giao ca và báo cáo, thanh toán mô phỏng, Spa và Hotel đều PASS. Hai đường thêm thú cưng của G03 đều từ chối ngày sinh tương lai. F1/F2 đạt 22/22 qua hai catalog TEST sau khi gỡ đúng một phân công tổng hợp mà harness ca liền kề để lại. Assertions giữ nguyên. Xem `release-verification/synced/run-status.log`, `f1f2-release-retry.log`, `original-f1-final.log` và `g03-future-birthdate.log`. Ca FAIL chốt hai biên bản thuộc phép kiểm bổ sung ở trên.
 
 Mỗi lần dừng việc, ghi HEAD, file đã đổi, ca đã chạy, mã lỗi còn mở, CR, việc tiếp theo và SHA đã xuất bản. [TASKS](TASKS.md) · [CR](CHANGE_REQUESTS.md) · [Git](../INTEGRATION_PROTOCOL.md)
