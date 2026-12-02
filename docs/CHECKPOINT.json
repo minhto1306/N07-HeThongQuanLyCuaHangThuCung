@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-02T16:10:32",
+  "generated_at": "2026-12-02T16:37:20",
   "summary": {
     "total_java_files": 100,
-    "total_loc": 38644,
+    "total_loc": 38669,
     "total_sql_tables": 34,
-    "added": 1,
-    "modified": 40,
-    "unchanged": 59
+    "added": 0,
+    "modified": 1,
+    "unchanged": 99
   },
   "files": {
     "src/bus/BanHangBus.java": {
@@ -510,14 +510,14 @@
       "note": ""
     },
     "src/gui/BanGiaoCaPanel.java": {
-      "sha256": "27eec630",
-      "loc": 1220,
+      "sha256": "97050e68",
+      "loc": 1245,
       "owner": "Le Anh Minh",
       "flags": [
-        "LARGE-FILE (1220 LOC - read by line range only)"
+        "LARGE-FILE (1245 LOC - read by line range only)"
       ],
       "status": "pending",
-      "note": "Modified since last check (0b2854df -> 27eec630)"
+      "note": "Modified since last check (27eec630 -> 97050e68)"
     },
     "src/gui/BanHangPOSPanel.java": {
       "sha256": "bd76cd77",

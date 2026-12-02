@@ -503,11 +503,7 @@ public class BanGiaoCaPanel extends JPanel {
                 if (mocBatDauCa.isAfter(now)) {
                     mocBatDauCa = now;
                 }
-                mocBatDauCaHienTai = mocBatDauCa;
-                String maNV = UserSession.getUserId();
-                tienHeThongGhiNhan = giaoCaBus.tinhDoanhThuTrongCa(mocBatDauCa, now, maNV, true);
-                tienChuyenKhoanGhiNhan = giaoCaBus.tinhDoanhThuTrongCa(mocBatDauCa, now, maNV, false);
-                tienHoanTraKhach = giaoCaBus.tinhHoanTraTrongCa(mocBatDauCa, now, maNV);
+                taiSoLieuKetCa(mocBatDauCa, now, UserSession.getUserId());
             } catch (Exception e) {
                 // Không đưa số tiền mẫu vào két khi CSDL lỗi vì có thể làm sai
                 // toàn bộ chuỗi bàn giao và chênh lệch của ca.
@@ -515,26 +511,14 @@ public class BanGiaoCaPanel extends JPanel {
                 tienHeThongGhiNhan = 0L;
                 tienChuyenKhoanGhiNhan = 0L;
                 tienHoanTraKhach = 0L;
-                mocBatDauCaHienTai = layMocBatDauCaDangChon();
+                mocBatDauCaHienTai = null;
                 System.err.println("[BanGiaoCaPanel] Không lấy được tiền bàn giao ca gần nhất: " + e.getMessage());
             }
-            long tongLyThuyet = tinhTongLyThuyetHienTai();
 
             if (txtTienDauCa != null) {
                 txtTienDauCa.setText(String.valueOf(tienDauCa));
             }
-            if (lblTienHeThong != null) {
-                lblTienHeThong.setText("+" + df.format(tienHeThongGhiNhan));
-            }
-            if (lblTienChuyenKhoan != null) {
-                lblTienChuyenKhoan.setText(df.format(tienChuyenKhoanGhiNhan) + " (Vào TK Ngân hàng)");
-            }
-            if (lblTienHoanTra != null) {
-                lblTienHoanTra.setText("-" + df.format(tienHoanTraKhach));
-            }
-            if (lblTienDuKien != null) {
-                lblTienDuKien.setText(df.format(tongLyThuyet));
-            }
+            hienThiSoLieuKetCa();
 
             dongBoLichSuGiaoCaTuDatabase();
 
@@ -590,6 +574,25 @@ public class BanGiaoCaPanel extends JPanel {
         tinhChenhLech();
     }
 
+    private void taiSoLieuKetCa(LocalDateTime batDau, LocalDateTime ketThuc, String maNV) {
+        long thuTienMat = giaoCaBus.tinhDoanhThuTrongCa(batDau, ketThuc, maNV, true);
+        long chuyenKhoan = giaoCaBus.tinhDoanhThuTrongCa(batDau, ketThuc, maNV, false);
+        long hoanTienMat = giaoCaBus.tinhHoanTraTrongCa(batDau, ketThuc, maNV);
+        tienHeThongGhiNhan = thuTienMat;
+        tienChuyenKhoanGhiNhan = chuyenKhoan;
+        tienHoanTraKhach = hoanTienMat;
+        mocBatDauCaHienTai = batDau;
+    }
+
+    private void hienThiSoLieuKetCa() {
+        boolean coSoLieu = mocBatDauCaHienTai != null;
+        String khongCoSoLieu = "Không tải được số liệu";
+        lblTienHeThong.setText(coSoLieu ? "+" + df.format(tienHeThongGhiNhan) : khongCoSoLieu);
+        lblTienChuyenKhoan.setText(coSoLieu ? df.format(tienChuyenKhoanGhiNhan) + " (Vào TK Ngân hàng)" : khongCoSoLieu);
+        lblTienHoanTra.setText(coSoLieu ? "-" + df.format(tienHoanTraKhach) : khongCoSoLieu);
+        lblTienDuKien.setText(coSoLieu ? df.format(tinhTongLyThuyetHienTai()) : khongCoSoLieu);
+    }
+
     private long tinhTongLyThuyetHienTai() {
         return (tienDauCa + tienHeThongGhiNhan - tienHoanTraKhach);
     }
@@ -615,6 +618,11 @@ public class BanGiaoCaPanel extends JPanel {
 
     private void tinhChenhLech() {
         if (lblChenhLech == null || txtTienThucTe == null) return;
+        if (mocBatDauCaHienTai == null) {
+            lblChenhLech.setText("Chưa có số liệu đối soát");
+            lblChenhLech.setForeground(ThemeColors.TEXT_MUTED);
+            return;
+        }
         try {
             long lyThuyet = tinhTongLyThuyetHienTai();
             String text = txtTienThucTe.getText().replaceAll("[^0-9]", "").trim();
@@ -695,8 +703,6 @@ public class BanGiaoCaPanel extends JPanel {
      * Thu ngân chốt ca lưu biên bản trạng thái "⏳ Chờ Quản lý duyệt" vào CSDL và gợi ý đăng xuất.
      */
     private void xacNhanBanGiaoCa() {
-        tinhChenhLech();
-        long lyThuyet = tinhTongLyThuyetHienTai();
         String tienThucTeRaw = txtTienThucTe.getText() != null
                 ? txtTienThucTe.getText().replaceAll("[^0-9]", "").trim()
                 : "";
@@ -718,18 +724,6 @@ public class BanGiaoCaPanel extends JPanel {
             txtTienThucTe.requestFocus();
             return;
         }
-        long chenhLech = thucTe - lyThuyet;
-
-        String lyDoNhap = txtLyDoChenhLech.getText().trim();
-        if (chenhLech != 0 && lyDoNhap.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Phát hiện chênh lệch tiền mặt trong két (" + (chenhLech > 0 ? "+" : "") + df.format(chenhLech) + ")!\n" +
-                    "Theo quy định kiểm soát nội bộ, Thu ngân BẮT BUỘC nhập lý do giải trình trước khi bàn giao ca.",
-                    "Bắt buộc giải trình chênh lệch", JOptionPane.WARNING_MESSAGE);
-            txtLyDoChenhLech.requestFocus();
-            return;
-        }
-
         String caSelected = cboCaLamViec != null && cboCaLamViec.getSelectedItem() != null
                 ? cboCaLamViec.getSelectedItem().toString() : "CA01 - Ca Sáng";
         String maCa = caSelected.split("-")[0].trim();
@@ -771,7 +765,38 @@ public class BanGiaoCaPanel extends JPanel {
                 if (opt != JOptionPane.YES_OPTION) return;
             }
         }
-        String maGC = luuBienBanGiaoCaXuongCSDL(maNV, tenNV, maCa, tienDauCa, lyThuyet, thucTe, chenhLech, lyDoNhap);
+        if (mocBatDauCaHienTai == null) {
+            lamMoiDuLieuCaHienTai();
+        }
+        LocalDateTime mocChot = LocalDateTime.now();
+        try {
+            if (mocBatDauCaHienTai == null) {
+                throw new IllegalStateException("Chưa xác định được mốc bắt đầu ca.");
+            }
+            taiSoLieuKetCa(mocBatDauCaHienTai, mocChot, maNV);
+        } catch (RuntimeException e) {
+            mocBatDauCaHienTai = null;
+            hienThiSoLieuKetCa();
+            tinhChenhLech();
+            JOptionPane.showMessageDialog(this,
+                    "Không tải được số liệu đối soát. Ca chưa được chốt.\n" + e.getMessage(),
+                    "Lỗi tải số liệu giao ca", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        hienThiSoLieuKetCa();
+        tinhChenhLech();
+        long lyThuyet = tinhTongLyThuyetHienTai();
+        long chenhLech = thucTe - lyThuyet;
+        String lyDoNhap = txtLyDoChenhLech.getText().trim();
+        if (chenhLech != 0 && lyDoNhap.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Phát hiện chênh lệch tiền mặt trong két (" + (chenhLech > 0 ? "+" : "") + df.format(chenhLech) + ")!\n" +
+                    "Theo quy định kiểm soát nội bộ, Thu ngân BẮT BUỘC nhập lý do giải trình trước khi bàn giao ca.",
+                    "Bắt buộc giải trình chênh lệch", JOptionPane.WARNING_MESSAGE);
+            txtLyDoChenhLech.requestFocus();
+            return;
+        }
+        String maGC = luuBienBanGiaoCaXuongCSDL(maNV, tenNV, maCa, tienDauCa, lyThuyet, thucTe, chenhLech, lyDoNhap, mocChot);
         if (maGC == null) {
             return;
         }
@@ -797,8 +822,8 @@ public class BanGiaoCaPanel extends JPanel {
     }
 
     private String luuBienBanGiaoCaXuongCSDL(String maNV, String tenNV, String maCa,
-                                              long dauCa, long lyThuyet, long thucTe, long chenhLech, String ghiChu) {
-        LocalDateTime nowDt = LocalDateTime.now();
+                                              long dauCa, long lyThuyet, long thucTe, long chenhLech, String ghiChu,
+                                              LocalDateTime nowDt) {
         String nowStr = nowDt.format(dtf);
         try {
             String maDaGiao = giaoCaBus.timMaCaDaGiao(maNV, maCa, nowDt.toLocalDate());
@@ -848,7 +873,7 @@ public class BanGiaoCaPanel extends JPanel {
             bgc.setTienChuyenKhoan(BigDecimal.valueOf(tienChuyenKhoanGhiNhan));
             bgc.setTienHoanTra(BigDecimal.valueOf(tienHoanTraKhach));
             bgc.setTrangThai("CHO_DUYET");
-            bgc.setGioBatDauCa(mocBatDauCaHienTai != null ? mocBatDauCaHienTai : layMocBatDauCaDangChon());
+            bgc.setGioBatDauCa(mocBatDauCaHienTai);
             if (!giaoCaBus.luuBangGiaoCa(bgc)) {
                 throw new IllegalStateException("Không có bản ghi bàn giao ca nào được lưu.");
             }
