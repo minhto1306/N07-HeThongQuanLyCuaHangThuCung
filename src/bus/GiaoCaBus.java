@@ -190,6 +190,10 @@ public class GiaoCaBus {
      * Duyệt ca bàn giao két tiền mặt kèm mốc thời gian duyệt.
      */
     public boolean duyetGiaoCa(String maGC, String maQuanLy, LocalDateTime thoiGianDuyet) {
+        return duyetGiaoCa(maGC, maQuanLy, thoiGianDuyet, null);
+    }
+
+    public boolean duyetGiaoCa(String maGC, String maQuanLy, LocalDateTime thoiGianDuyet, BangGiaoCa banDaXem) {
         if (!utils.UserSession.isQuanLy()) {
             throw new SecurityException("Chỉ Quản lý (NVQL) mới có quyền duyệt bàn giao ca!");
         }
@@ -198,7 +202,28 @@ public class GiaoCaBus {
                 || maQuanLy == null || !nguoiDangNhap.equalsIgnoreCase(maQuanLy.trim())) {
             throw new SecurityException("Người duyệt phải đúng tài khoản Quản lý đang đăng nhập");
         }
-        return bangGiaoCaDAO.duyetGiaoCa(maGC, nguoiDangNhap, thoiGianDuyet);
+        return bangGiaoCaDAO.duyetGiaoCa(maGC, nguoiDangNhap, thoiGianDuyet, banDaXem);
+    }
+
+    public boolean suaKiemDemChoDuyet(String maGiaoCa, BigDecimal thucTe, String lyDo) throws SQLException {
+        String maNV = utils.UserSession.getUserId();
+        if (maNV == null || (!utils.UserSession.isThuNgan() && !utils.UserSession.isQuanLy())) {
+            throw new SecurityException("Phiên hiện tại không có quyền sửa biên bản.");
+        }
+        BangGiaoCa ca = bangGiaoCaDAO.getBangGiaoCaTheoMa(maGiaoCa);
+        if (ca == null || !"CHO_DUYET".equals(ca.getTrangThai()) || ca.getNhanVien() == null
+                || !maNV.equalsIgnoreCase(ca.getNhanVien().getMaNhanVien())) {
+            return false;
+        }
+        if (thucTe == null || thucTe.signum() < 0) {
+            throw new IllegalArgumentException("Tiền kiểm đếm phải từ 0 trở lên.");
+        }
+        ca.setTienCuoiCaThucTe(thucTe);
+        if (tinhTienChenhLech(ca).signum() != 0 && (lyDo == null || lyDo.isBlank())) {
+            throw new IllegalArgumentException("Hãy nhập lý do giải trình chênh lệch.");
+        }
+        ca.setLyDoChenhLech(lyDo);
+        return bangGiaoCaDAO.suaKiemDemChoDuyet(ca, maNV);
     }
 
     /**

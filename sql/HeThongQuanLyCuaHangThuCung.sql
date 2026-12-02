@@ -93,10 +93,10 @@ BEGIN
             N'ChiTietXuatLo', N'ChiTietHoaDon_DichVu', N'PhieuDoiTra', N'ChiTietDoiTra',
             N'PhongLuuTru', N'TheSpaPass', N'LichSuSuDungSpaPass', N'LichSuLuuTru',
             N'GoiSpaPass', N'BangCapSo',
-            N'GiaoDichThanhToan', N'DonTam', N'ChiTietDonTam_SanPham', N'ChiTietDonTam_DichVu'
-        )) <> 34
+            N'GiaoDichThanhToan', N'DonTam', N'ChiTietDonTam_SanPham', N'ChiTietDonTam_DichVu', N'PhanBoDoiTra'
+        )) <> 35
     BEGIN
-        RAISERROR(N'DEMO_DATA yêu cầu schema chuẩn đủ 34 bảng; hãy chạy SCHEMA_ONLY trên database mới trước.', 16, 1);
+        RAISERROR(N'DEMO_DATA yêu cầu schema chuẩn đủ 35 bảng; hãy chạy SCHEMA_ONLY trên database mới trước.', 16, 1);
         SET NOEXEC ON;
     END
 END
@@ -494,6 +494,9 @@ BEGIN
 END
 GO
 
+SET XACT_ABORT ON;
+BEGIN TRY
+    BEGIN TRANSACTION;
 -- 20. Bảng Chi tiết hóa đơn - Sản phẩm (R2 Khóa chính ghép 100% FK: maHoaDon + maSanPham + maQuyDoi)
 IF OBJECT_ID(N'dbo.ChiTietHoaDon_SanPham', N'U') IS NULL
 BEGIN
@@ -517,14 +520,27 @@ BEGIN
             ALTER TABLE dbo.ChiTietXuatLo DROP CONSTRAINT FK_CTXuatLo_CTHD_SP;
         ALTER TABLE dbo.ChiTietHoaDon_SanPham ADD maQuyDoi NVARCHAR(20) NULL;
         EXEC(N'
-            UPDATE sp
-            SET sp.maQuyDoi = COALESCE(
-                (SELECT TOP (1) xl.maQuyDoi FROM dbo.ChiTietXuatLo xl WHERE xl.maHoaDon = sp.maHoaDon AND xl.maSanPham = sp.maSanPham AND xl.maQuyDoi IS NOT NULL),
-                (SELECT TOP (1) q.maQuyDoi FROM dbo.QuyDoiDonVi q WHERE q.maSanPham = sp.maSanPham AND q.giaBan = sp.donGiaLucBan ORDER BY q.tyLeQuyDoi ASC),
-                (SELECT TOP (1) q.maQuyDoi FROM dbo.QuyDoiDonVi q WHERE q.maSanPham = sp.maSanPham ORDER BY q.laDonViCoSo DESC, q.tyLeQuyDoi ASC)
-            )
+            UPDATE sp SET maQuyDoi = CASE WHEN lots.knownCount = 1 THEN lots.knownConversion
+                WHEN lots.knownCount = 0 AND candidates.matchCount = 1 THEN candidates.conversionId END
             FROM dbo.ChiTietHoaDon_SanPham sp
+            OUTER APPLY (
+                SELECT COUNT(DISTINCT xl.maQuyDoi) AS knownCount, MIN(xl.maQuyDoi) AS knownConversion,
+                       SUM(CONVERT(bigint,xl.soLuongXuatCoSo)) AS totalBase
+                FROM dbo.ChiTietXuatLo xl WHERE xl.maHoaDon=sp.maHoaDon AND xl.maSanPham=sp.maSanPham
+            ) lots
+            OUTER APPLY (
+                SELECT COUNT(*) AS matchCount, MIN(q.maQuyDoi) AS conversionId
+                FROM dbo.QuyDoiDonVi q WHERE q.maSanPham=sp.maSanPham
+                    AND ((lots.totalBase IS NOT NULL AND CONVERT(bigint,sp.soLuong)*q.tyLeQuyDoi=lots.totalBase)
+                         OR (lots.totalBase IS NULL AND q.giaBan=sp.donGiaLucBan))
+            ) candidates
             WHERE sp.maQuyDoi IS NULL;
+            IF EXISTS (SELECT 1 FROM dbo.ChiTietHoaDon_SanPham WHERE maQuyDoi IS NULL)
+                THROW 50120,N''Không xác định duy nhất quy cách lịch sử. Hãy đối soát trước khi nâng cấp.'',1;
+            IF EXISTS (SELECT 1 FROM dbo.ChiTietHoaDon_SanPham sp
+                JOIN dbo.QuyDoiDonVi q ON q.maQuyDoi=sp.maQuyDoi
+                WHERE q.maSanPham<>sp.maSanPham)
+                THROW 50121,N''Quy cách lịch sử không thuộc sản phẩm.'',1;
             ALTER TABLE dbo.ChiTietHoaDon_SanPham ALTER COLUMN maQuyDoi NVARCHAR(20) NOT NULL;
             IF OBJECT_ID(N''dbo.PK_CTHD_SanPham'', N''PK'') IS NOT NULL
                 ALTER TABLE dbo.ChiTietHoaDon_SanPham DROP CONSTRAINT PK_CTHD_SanPham;
@@ -534,7 +550,6 @@ BEGIN
         ');
     END
 END
-GO
 
 -- 21. Bảng Chi tiết xuất kho theo lô hàng (FEFO Tracking, R2 khóa chính ghép 100% FK: maHoaDon + maSanPham + maQuyDoi + soLo)
 IF OBJECT_ID(N'dbo.ChiTietXuatLo', N'U') IS NULL
@@ -575,7 +590,6 @@ BEGIN
         ');
     END
 END
-GO
 
 -- 22. Bảng Chi tiết hóa đơn - Dịch vụ & Hoa hồng KTV (R2 Khóa chính ghép 100% FK: maHoaDon + maDichVu + maThuCung)
 IF OBJECT_ID(N'dbo.ChiTietHoaDon_DichVu', N'U') IS NULL
@@ -613,7 +627,6 @@ BEGIN
         ');
     END
 END
-GO
 
 -- 23. Bảng Phiếu đổi trả hàng hóa (TC09, TC10, DEMO-01: bổ sung maHoaDonDoi phân biệt đổi kèm hóa đơn mới với đổi độc lập)
 -- Công thức tiền mặt vào két cho BangGiaoCaDAO (DEMO-01 / SHIFT-02):
@@ -653,7 +666,6 @@ BEGIN
         EXEC(N'ALTER TABLE dbo.PhieuDoiTra ADD CONSTRAINT FK_DoiTra_HoaDonDoi FOREIGN KEY (maHoaDonDoi) REFERENCES dbo.HoaDon(maHoaDon);');
     END
 END
-GO
 
 -- 24. Bảng Chi tiết đổi trả (R2 khóa chính ghép 100% FK: maPhieuDoiTra + maSanPham + maQuyDoi + soLo)
 IF OBJECT_ID(N'dbo.ChiTietDoiTra', N'U') IS NULL
@@ -682,17 +694,18 @@ BEGIN
     BEGIN
         ALTER TABLE dbo.ChiTietDoiTra ADD maQuyDoi NVARCHAR(20) NULL;
         EXEC(N'
-            UPDATE dt
-            SET dt.maQuyDoi = COALESCE(
-                (SELECT TOP (1) q.maQuyDoi FROM dbo.QuyDoiDonVi q WHERE q.maSanPham = dt.maSanPham AND q.giaBan = dt.donGiaHoan ORDER BY q.tyLeQuyDoi ASC),
-                (SELECT TOP (1) q.maQuyDoi FROM dbo.QuyDoiDonVi q WHERE q.maSanPham = dt.maSanPham ORDER BY q.laDonViCoSo DESC, q.tyLeQuyDoi ASC)
-            ),
-            dt.soLo = COALESCE(
-                dt.soLo,
-                (SELECT TOP (1) xl.soLo FROM dbo.PhieuDoiTra p JOIN dbo.ChiTietXuatLo xl ON xl.maHoaDon = p.maHoaDonGoc AND xl.maSanPham = dt.maSanPham WHERE p.maPhieuDoiTra = dt.maPhieuDoiTra),
-                (SELECT TOP (1) lh.soLo FROM dbo.LoHang lh WHERE lh.maSanPham = dt.maSanPham ORDER BY lh.hanSuDung ASC)
-            )
-            FROM dbo.ChiTietDoiTra dt;
+            UPDATE dt SET maQuyDoi=CASE WHEN original.matches=1 THEN original.conversionId END,
+                          soLo=CASE WHEN original.matches=1 THEN original.lotId END
+            FROM dbo.ChiTietDoiTra dt
+            JOIN dbo.PhieuDoiTra p ON p.maPhieuDoiTra=dt.maPhieuDoiTra
+            OUTER APPLY (
+                SELECT COUNT(*) AS matches, MIN(xl.maQuyDoi) AS conversionId, MIN(xl.soLo) AS lotId
+                FROM dbo.ChiTietXuatLo xl
+                WHERE xl.maHoaDon=p.maHoaDonGoc AND xl.maSanPham=dt.maSanPham
+                    AND (dt.soLo IS NULL OR xl.soLo=dt.soLo)
+            ) original;
+            IF EXISTS (SELECT 1 FROM dbo.ChiTietDoiTra WHERE maQuyDoi IS NULL OR soLo IS NULL)
+                THROW 50122,N''Không xác định được lô và quy cách gốc cho phiếu trả lịch sử.'',1;
             ALTER TABLE dbo.ChiTietDoiTra ALTER COLUMN maQuyDoi NVARCHAR(20) NOT NULL;
             ALTER TABLE dbo.ChiTietDoiTra ALTER COLUMN soLo NVARCHAR(50) NOT NULL;
             IF OBJECT_ID(N''dbo.PK_ChiTietDoiTra'', N''PK'') IS NOT NULL
@@ -703,6 +716,35 @@ BEGIN
         ');
     END
 END
+
+-- Phân bổ một dòng trả (quy cách bán) vào các lô xuất gốc.
+IF OBJECT_ID(N'dbo.PhanBoDoiTra', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PhanBoDoiTra (
+        maPhieuDoiTra NVARCHAR(20) NOT NULL,
+        maSanPham NVARCHAR(20) NOT NULL,
+        maQuyDoi NVARCHAR(20) NOT NULL,
+        soLoDongTra NVARCHAR(50) NOT NULL,
+        maHoaDonGoc NVARCHAR(20) NOT NULL,
+        soLo NVARCHAR(50) NOT NULL,
+        soLuongCoSoDaTra INT NOT NULL,
+        soLuongCoSoHoan INT NOT NULL,
+        CONSTRAINT PK_PhanBoDoiTra PRIMARY KEY (maPhieuDoiTra, maSanPham, maQuyDoi, soLoDongTra, soLo),
+        CONSTRAINT FK_PBDT_ChiTiet FOREIGN KEY (maPhieuDoiTra, maSanPham, maQuyDoi, soLoDongTra)
+            REFERENCES dbo.ChiTietDoiTra(maPhieuDoiTra, maSanPham, maQuyDoi, soLo) ON DELETE CASCADE,
+        CONSTRAINT FK_PBDT_XuatLo FOREIGN KEY (maHoaDonGoc, maSanPham, maQuyDoi, soLo)
+            REFERENCES dbo.ChiTietXuatLo(maHoaDon, maSanPham, maQuyDoi, soLo),
+        CONSTRAINT CK_PBDT_SoLuong CHECK (soLuongCoSoDaTra > 0 AND soLuongCoSoHoan BETWEEN 0 AND soLuongCoSoDaTra)
+    );
+END
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    EXEC sys.sp_set_session_context @key=N'PetshopPreflightPassed', @value=0;
+    THROW;
+END CATCH;
 GO
 
 -- 25. Bảng Quản lý Khách sạn lưu trú thú cưng (TC13: Pet Hotel Boarding)
@@ -2031,8 +2073,8 @@ IF (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0 AND name IN (
     N'ChiTietXuatLo', N'ChiTietHoaDon_DichVu', N'PhieuDoiTra', N'ChiTietDoiTra',
     N'PhongLuuTru', N'TheSpaPass', N'LichSuSuDungSpaPass', N'LichSuLuuTru',
     N'GoiSpaPass', N'BangCapSo',
-    N'GiaoDichThanhToan', N'DonTam', N'ChiTietDonTam_SanPham', N'ChiTietDonTam_DichVu'
-)) <> 34
+    N'GiaoDichThanhToan', N'DonTam', N'ChiTietDonTam_SanPham', N'ChiTietDonTam_DichVu', N'PhanBoDoiTra'
+)) <> 35
     THROW 50014, N'Script chưa hoàn tất: thiếu bảng. Không được coi các dòng PRINT trước đó là thành công.', 1;
 
 PRINT N'======================================================================================';

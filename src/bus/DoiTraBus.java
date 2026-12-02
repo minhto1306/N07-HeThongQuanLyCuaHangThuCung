@@ -23,6 +23,27 @@ public class DoiTraBus {
     /**
      * Tra cứu số lượng từng sản phẩm đã đổi trả trong các lần trước của hóa đơn để tránh trả vượt số lượng đã mua.
      */
+    public java.util.List<entity.ChiTietXuatLo> layDongXuatGoc(String maHoaDon) throws SQLException {
+        return hoaDonDAO.getChiTietXuatLoByHoaDon(maHoaDon);
+    }
+
+    public java.math.BigDecimal xemBuTruDoiTra(String maHoaDon, java.math.BigDecimal giaTri, int diemDung)
+            throws SQLException {
+        return hoaDonDAO.xemBuTruDoiTra(maHoaDon, giaTri, diemDung);
+    }
+
+    public Map<String, Integer> layDaTraTheoQuyCach(String maHoaDon) throws SQLException {
+        return hoaDonDAO.layMapSoLuongDaTraTheoQuyCach(maHoaDon);
+    }
+
+    public static String khoaDongTra(String maSP, String maQuyDoi) {
+        return HoaDonDAO.khoaDongTra(maSP, maQuyDoi);
+    }
+
+    public static boolean khongDuDieuKienNhapKho(String lyDo) {
+        return "Sản phẩm lỗi/hỏng".equalsIgnoreCase(lyDo);
+    }
+
     public Map<String, Integer> layMapSoLuongDaTra(String maHoaDon) {
         if (maHoaDon == null || maHoaDon.trim().isEmpty()) {
             return Collections.emptyMap();

@@ -32,7 +32,7 @@ import java.util.List;
 /*
  * MỤC LỤC CHỨC NĂNG — DoiTraHangPanel
  * - Dựng giao diện Đổi trả        : taoHeader(), taoKhuVucTraCuu(), taoKhuVucBangSanPham(), taoKhuVucKichBanNghiepVu()
- * - Tra cứu & Tính toán hoàn/bù   : thucHienTraCuuHoaDon(), capNhatTinhToanKichBan(), tinhGiaHoanSauGiamGia()
+ * - Tra cứu & Tính toán hoàn/bù   : thucHienTraCuuHoaDon(), capNhatTinhToanKichBan(), tinhTienDongTra()
  * - Lưu phiếu đổi trả             : thucHienXacNhanDoiTra() -> DoiTraBus -> HoaDonDAO
  */
 public class DoiTraHangPanel extends JPanel {
@@ -236,7 +236,7 @@ public class DoiTraHangPanel extends JPanel {
         pnlHeader.add(lblGuide, BorderLayout.EAST);
 
         String[] cols = {
-                "Chọn", "STT", "Mã SP", "Tên sản phẩm", "ĐVT", "Giá hoàn/ĐVT", "Đã mua", "SL Trả", "Lý do đổi trả", "Tình trạng hàng", "Số lô", "SL cơ sở/món"
+                "Chọn", "STT", "Mã SP", "Tên sản phẩm", "ĐVT", "Giá bán/ĐVT", "Đã mua", "SL Trả", "Lý do đổi trả", "Tình trạng hàng", "Số lô", "SL cơ sở/món", "Mã quy đổi", "Giá trị gốc"
         };
 
         modelSanPham = new DefaultTableModel(cols, 0) {
@@ -255,6 +255,8 @@ public class DoiTraHangPanel extends JPanel {
         };
 
         tblSanPham = new JTable(modelSanPham);
+        tblSanPham.removeColumn(tblSanPham.getColumnModel().getColumn(13));
+        tblSanPham.removeColumn(tblSanPham.getColumnModel().getColumn(12));
         tblSanPham.setRowHeight(36);
         tblSanPham.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         tblSanPham.setShowHorizontalLines(true);
@@ -582,39 +584,36 @@ public class DoiTraHangPanel extends JPanel {
         lblInfoThoiGian.setText("• Thời gian mua: " + hd.thoiGian);
         lblInfoTongTien.setText("• Tổng thanh toán: " + df.format(hd.tongThanhToan) + " (" + hd.phuongThuc + ")");
 
-        // Tra cứu số lượng đã đổi trả ở các lần trước từ CSDL để chống trả lố / trả trùng
-        java.util.Map<String, Integer> mapDaTra = doiTraBus.layMapSoLuongDaTra(hd.maHoaDon);
-
-        // Đổ sản phẩm vào bảng
         modelSanPham.setRowCount(0);
         int stt = 1;
         boolean coSanPhamDaTraHet = false;
-        for (Object[] mon : hd.dsMon) {
-            // [stt, maSP, tenSP, dvt, sl, donGia, thanhTien]
-            String ma = mon.length > 1 && mon[1] != null ? mon[1].toString() : "SP000";
-            String ten = mon.length > 2 && mon[2] != null ? mon[2].toString() : "Sản phẩm";
-            String dvt = mon.length > 3 && mon[3] != null ? mon[3].toString() : "Gói";
-            int slMua = mon.length > 4 && mon[4] instanceof Integer ? (Integer) mon[4] : 1;
-            String giaStr = mon.length > 5 && mon[5] != null ? mon[5].toString() : "0 đ";
-            long giaHoanSauGiam = tinhGiaHoanSauGiamGia(parseGia(giaStr));
-            String soLo = mon.length > 7 && mon[7] != null ? mon[7].toString() : null;
-            int tongSoLuongCoSo = mon.length > 8 && mon[8] instanceof Number
-                    ? ((Number) mon[8]).intValue() : slMua;
-            int soLuongCoSoMoiDonVi = slMua > 0 ? Math.max(1, tongSoLuongCoSo / slMua) : 1;
-
-            // Chỉ cho phép đổi trả hàng hóa vật lý (bắt đầu bằng SP), không đổi dịch vụ đã thực hiện
-            if (ma.startsWith("SP")) {
-                int slDaTra = mapDaTra.getOrDefault(ma.trim().toUpperCase(), 0);
-                int slConDuocTra = Math.max(0, slMua - slDaTra);
-                if (slConDuocTra > 0) {
-                    String tenHienThi = slDaTra > 0 ? (ten + " (Đã trả " + slDaTra + "/" + slMua + ")") : ten;
-                    modelSanPham.addRow(new Object[]{
-                            false, stt++, ma, tenHienThi, dvt, df.format(giaHoanSauGiam), slConDuocTra, 1, "Sản phẩm lỗi/hỏng", "Còn nguyên tem (nhập lại kho)", soLo, soLuongCoSoMoiDonVi
-                    });
-                } else {
-                    coSanPhamDaTraHet = true;
+        try {
+            var mapDaTra = doiTraBus.layDaTraTheoQuyCach(hd.maHoaDon);
+            var daHienThi = new java.util.HashSet<String>();
+            BigDecimal tongGiaGocTruocDong = BigDecimal.ZERO;
+            for (var dong : doiTraBus.layDongXuatGoc(hd.maHoaDon)) {
+                var qd = dong.getQuyDoiDonVi();
+                String ma = dong.getSanPham().getMaSanPham();
+                String key = DoiTraBus.khoaDongTra(ma, qd.getMaQuyDoi());
+                if (!daHienThi.add(key)) continue;
+                int daTra = mapDaTra.getOrDefault(key, 0);
+                BigDecimal donGiaGoc = dong.getDonGiaLucBan();
+                BigDecimal mocGiaTriDaTra = tongGiaGocTruocDong.add(donGiaGoc.multiply(BigDecimal.valueOf(daTra)));
+                tongGiaGocTruocDong = tongGiaGocTruocDong.add(donGiaGoc.multiply(BigDecimal.valueOf(dong.getSoLuong())));
+                int conDuocTra = dong.getSoLuong() - daTra;
+                if (conDuocTra <= 0) {
+                    coSanPhamDaTraHet = coSanPhamDaTraHet || daTra > 0;
+                    continue;
                 }
+                modelSanPham.addRow(new Object[]{false, stt++, ma, dong.getSanPham().getTenSanPham(),
+                        qd.getDonViTinh().getTenDonVi(), df.format(donGiaGoc), conDuocTra, 1,
+                        "Khách đổi ý", "Còn nguyên tem (nhập lại kho)", null, qd.getTyLeQuyDoi(), qd.getMaQuyDoi(),
+                        new GiaTriDongTra(donGiaGoc, mocGiaTriDaTra)});
             }
+        } catch (java.sql.SQLException | RuntimeException ex) {
+            modelSanPham.setRowCount(0);
+            JOptionPane.showMessageDialog(this, "Không thể đọc phân bổ gốc: " + ex.getMessage(),
+                    "Không thể mở hóa đơn đổi trả", JOptionPane.ERROR_MESSAGE);
         }
 
         if (modelSanPham.getRowCount() > 0) {
@@ -654,8 +653,7 @@ public class DoiTraHangPanel extends JPanel {
                         modelSanPham.setValueAt(slTra, i, 7);
                     }
 
-                    long donGia = parseGia(modelSanPham.getValueAt(i, 5));
-                    tongTienTra += (donGia * slTra);
+                    tongTienTra += tinhTienDongTra(i, slTra);
                     tongSlTra += slTra;
 
                     String tinhTrang = (String) modelSanPham.getValueAt(i, 9);
@@ -702,12 +700,21 @@ public class DoiTraHangPanel extends JPanel {
         }
     }
 
-    /** Phân bổ giảm giá cấp hóa đơn theo tỷ lệ giá trị từng dòng hàng. */
-    private long tinhGiaHoanSauGiamGia(long donGiaGoc) {
-        if (currentHoaDon == null || donGiaGoc <= 0 || currentHoaDon.tongTienHang <= 0) return 0L;
+    private record GiaTriDongTra(BigDecimal donGiaGoc, BigDecimal mocGiaTriDaTra) {}
+
+    private long tinhTienDongTra(int row, int soLuongTra) {
+        GiaTriDongTra dong = (GiaTriDongTra) modelSanPham.getValueAt(row, 13);
+        BigDecimal tuMoc = dong.mocGiaTriDaTra();
+        BigDecimal denMoc = tuMoc.add(dong.donGiaGoc().multiply(BigDecimal.valueOf(soLuongTra)));
+        return giaTriSauGiamGia(denMoc) - giaTriSauGiamGia(tuMoc);
+    }
+
+    /** Làm tròn tại hai đầu khoảng để các lần trả cộng lại đúng giá trị sau giảm. */
+    private long giaTriSauGiamGia(BigDecimal giaTriGoc) {
+        if (currentHoaDon == null || currentHoaDon.tongTienHang <= 0) return 0L;
         long toiDaDuocHoan = Math.max(0L,
                 Math.min(currentHoaDon.tongThanhToan, currentHoaDon.tongTienHang));
-        return BigDecimal.valueOf(donGiaGoc)
+        return giaTriGoc
                 .multiply(BigDecimal.valueOf(toiDaDuocHoan))
                 .divide(BigDecimal.valueOf(currentHoaDon.tongTienHang), 0, RoundingMode.HALF_UP)
                 .longValue();
@@ -749,17 +756,22 @@ public class DoiTraHangPanel extends JPanel {
                 String lyDo = (String) modelSanPham.getValueAt(i, 8);
                 String tinhTrang = (String) modelSanPham.getValueAt(i, 9);
                 boolean nguyenTem = tinhTrang != null && tinhTrang.contains("nguyên tem");
+                if (nguyenTem && DoiTraBus.khongDuDieuKienNhapKho(lyDo)) {
+                    JOptionPane.showMessageDialog(this, "Sản phẩm lỗi/hỏng không được nhập lại vào tồn bán được.",
+                            "Tình trạng hàng không hợp lệ", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
                 String rawSoLo = modelSanPham.getValueAt(i, 10) != null ? modelSanPham.getValueAt(i, 10).toString().trim() : null;
                 String soLo = (rawSoLo == null || rawSoLo.isEmpty() || "—".equals(rawSoLo) || "--".equals(rawSoLo)) ? null : rawSoLo;
                 int slCoSoMoiDonVi = modelSanPham.getValueAt(i, 11) instanceof Number
                         ? ((Number) modelSanPham.getValueAt(i, 11)).intValue() : 1;
 
-                long thanhTien = donGia * slTra;
+                long thanhTien = tinhTienDongTra(i, slTra);
                 tongTienTra += thanhTien;
                 if (nguyenTem) tongSlNguyenTem += slTra;
 
                 dsMonTra.add(new Object[]{maSP, tenSP, dvt, slTra, donGia, thanhTien, lyDo, nguyenTem,
-                        soLo, slTra * slCoSoMoiDonVi});
+                        soLo, Math.multiplyExact(slTra, slCoSoMoiDonVi), (String) modelSanPham.getValueAt(i, 12)});
             }
         }
 
@@ -837,7 +849,7 @@ public class DoiTraHangPanel extends JPanel {
                 boolean nguyenTem = (Boolean) mon[7];
                 data.addMonTra(new DoiTraTransferData.MonTraLai(
                         maSP, tenSP, dvt, slTra, donGia, thanhTien, lyDo, nguyenTem,
-                        (String) mon[8], (Integer) mon[9]
+                        (String) mon[8], (Integer) mon[9], (String) mon[10]
                 ));
             }
 
@@ -876,6 +888,7 @@ public class DoiTraHangPanel extends JPanel {
 
         // Lưu Phiếu Đổi Trả vào SQL Server (Transaction nguyên tử gộp cả phiếu, chi tiết, lô hàng và khấu trừ điểm)
         String maPhieu = utils.MaTuSinhHelper.sinhMaPhieuDoiTra();
+        long tienHoanThucTe;
         try {
             entity.PhieuDoiTra pdt = new entity.PhieuDoiTra();
             pdt.setMaPhieuDoiTra(maPhieu);
@@ -896,7 +909,7 @@ public class DoiTraHangPanel extends JPanel {
             if (tongTienTra > 0) {
                 Object[] cachHoan = {"Tiền mặt", "Chuyển khoản"};
                 int luaChon = JOptionPane.showOptionDialog(this,
-                        "Chọn phương thức hoàn " + df.format(tongTienTra) + " cho khách:",
+                        "Chọn phương thức hoàn tiền cho khách. Số tiền thực tế sẽ hiển thị sau khi đối soát điểm.",
                         "Phương thức hoàn tiền", JOptionPane.DEFAULT_OPTION,
                         JOptionPane.QUESTION_MESSAGE, null, cachHoan, cachHoan[0]);
                 if (luaChon < 0) return;
@@ -912,7 +925,11 @@ public class DoiTraHangPanel extends JPanel {
                         pdt, new entity.SanPham(ma, null, "", ""), sl,
                         java.math.BigDecimal.valueOf(thanhTien)
                 );
-                chiTiet.setSoLo((String) mon[8]); // lô gốc luôn cần cho PK kép ChiTietDoiTra
+                chiTiet.setSoLo((String) mon[8]);
+                entity.QuyDoiDonVi quyDoi = new entity.QuyDoiDonVi();
+                quyDoi.setMaQuyDoi((String) mon[10]);
+                chiTiet.setQuyDoiDonVi(quyDoi);
+                chiTiet.setLyDoChiTiet((String) mon[6]);
                 if ((Boolean) mon[7]) {
                     chiTiet.setSoLuongCoSoHoan((Integer) mon[9]);
                 }
@@ -921,6 +938,7 @@ public class DoiTraHangPanel extends JPanel {
             if (!doiTraBus.luuPhieuDoiTra(pdt, currentHoaDon.sdt, diemKhauTru)) {
                 throw new IllegalStateException("Không lưu được phiếu đổi trả; giao dịch đã được rollback an toàn");
             }
+            tienHoanThucTe = pdt.getTienHoanThucTe().longValueExact();
         } catch (Exception ex) {
             System.err.println("[DoiTraHangPanel] Lỗi lưu phiếu đổi trả CSDL: " + ex.getMessage());
             JOptionPane.showMessageDialog(this,
@@ -942,12 +960,13 @@ public class DoiTraHangPanel extends JPanel {
         TongQuanPanel.lamMoiDuLieuDashboardAll();
 
         // 5. In Phiếu Đổi Trả nhiệt 80mm
-        hienThiPhieuDoiTraDialog(maPhieu, dsMonTra, laKichBanA, spMoi, slMoi, giaTriMonMoi, chenhLech, tongTienTra, diemKhauTru, diemMoi);
+        hienThiPhieuDoiTraDialog(maPhieu, dsMonTra, laKichBanA, spMoi, slMoi, giaTriMonMoi, chenhLech, tongTienTra,
+                tienHoanThucTe, diemMoi);
     }
 
     private void hienThiPhieuDoiTraDialog(String maPhieu, List<Object[]> dsMonTra, boolean laKichBanA,
                                           BanHangPOSPanel.SanPhamDoiTra spMoi, int slMoi, long giaTriMonMoi,
-                                          long chenhLech, long tongTienTra, int diemKhauTru, int diemMoi) {
+                                          long chenhLech, long tongTienTra, long tienHoanThucTe, int diemMoi) {
         String thoiGian = LocalDateTime.now().format(dtf);
 
         StringBuilder sb = new StringBuilder();
@@ -965,7 +984,7 @@ public class DoiTraHangPanel extends JPanel {
         sb.append("CÁC MÓN TRẢ LẠI:\n");
         for (Object[] mon : dsMonTra) {
             sb.append(String.format(" + [%s] %s x%d %s\n", mon[0], mon[1], mon[3], mon[2]));
-            sb.append(String.format("   Đơn giá: %s | Thành tiền: %s\n", df.format(mon[4]), df.format(mon[5])));
+            sb.append(String.format("   Đơn giá bán: %s | Giá trị hàng trả: %s\n", df.format(mon[4]), df.format(mon[5])));
             sb.append(String.format("   Lý do: %s | Tình trạng: %s\n", mon[6], (Boolean) mon[7] ? "Nguyên tem (Nhập kho)" : "Hàng lỗi (Hủy)"));
         }
         sb.append("----------------------------------------------------\n");
@@ -985,12 +1004,11 @@ public class DoiTraHangPanel extends JPanel {
                 sb.append("ĐỔI NGANG GIÁ (CHÊNH LỆCH:    0 đ)\n");
             }
         } else {
-            sb.append(String.format("TIỀN HOÀN LẠI CHO KHÁCH:      %s\n", df.format(tongTienTra)));
+            sb.append(String.format("TIỀN HOÀN LẠI CHO KHÁCH:      %s\n", df.format(tienHoanThucTe)));
         }
 
         sb.append("----------------------------------------------------\n");
         sb.append("CẬP NHẬT ĐIỂM VIP:\n");
-        sb.append(String.format(" - Khấu trừ điểm thưởng đơn cũ: -%d điểm\n", diemKhauTru));
         sb.append(String.format(" - Điểm tích lũy còn lại:       %d điểm\n", diemMoi));
         sb.append("====================================================\n");
         sb.append("   CẢM ƠN QUÝ KHÁCH ĐÃ TIN TƯỞNG DỊCH VỤ CỬA HÀNG!   \n");

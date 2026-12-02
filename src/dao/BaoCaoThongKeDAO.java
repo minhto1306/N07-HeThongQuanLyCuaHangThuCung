@@ -365,11 +365,15 @@ public class BaoCaoThongKeDAO {
                 " SUM(CASE WHEN COALESCE(h.thoiGianThanhToan,h.ngayLap)>=? THEN CAST(x.soLuongXuatCoSo AS BIGINT)*CAST(l.donGiaNhapCoSo AS BIGINT) ELSE 0 END) giaTriXuatSau" +
                 " FROM ChiTietXuatLo x JOIN LoHang l ON l.soLo=x.soLo" +
                 " JOIN HoaDon h ON h.maHoaDon=x.maHoaDon WHERE h.trangThaiHoaDon=N'Đã thanh toán' GROUP BY l.maSanPham)," +
+                " ReturnLots AS (SELECT maPhieuDoiTra,maSanPham,soLo,soLuongCoSoHoan FROM PhanBoDoiTra" +
+                " UNION ALL SELECT ct.maPhieuDoiTra,ct.maSanPham,ct.soLo,ct.soLuongCoSoHoan FROM ChiTietDoiTra ct" +
+                " WHERE NOT EXISTS (SELECT 1 FROM PhanBoDoiTra b WHERE b.maPhieuDoiTra=ct.maPhieuDoiTra" +
+                " AND b.maSanPham=ct.maSanPham AND b.maQuyDoi=ct.maQuyDoi AND b.soLoDongTra=ct.soLo))," +
                 " R AS (SELECT ct.maSanPham," +
                 " SUM(CASE WHEN p.ngayDoiTra>=? AND p.ngayDoiTra<? THEN COALESCE(ct.soLuongCoSoHoan,0) ELSE 0 END) traKy," +
                 " SUM(CASE WHEN p.ngayDoiTra>=? THEN COALESCE(ct.soLuongCoSoHoan,0) ELSE 0 END) traSau," +
                 " SUM(CASE WHEN p.ngayDoiTra>=? THEN CAST(COALESCE(ct.soLuongCoSoHoan,0) AS BIGINT)*CAST(COALESCE(l.donGiaNhapCoSo,0) AS BIGINT) ELSE 0 END) giaTriTraSau" +
-                " FROM ChiTietDoiTra ct JOIN PhieuDoiTra p ON p.maPhieuDoiTra=ct.maPhieuDoiTra LEFT JOIN LoHang l ON l.soLo=ct.soLo GROUP BY ct.maSanPham)" +
+                " FROM ReturnLots ct JOIN PhieuDoiTra p ON p.maPhieuDoiTra=ct.maPhieuDoiTra LEFT JOIN LoHang l ON l.soLo=ct.soLo GROUP BY ct.maSanPham)" +
                 " SELECT sp.maSanPham,sp.tenSanPham,COALESCE(dvt.tenDonVi,N'Đơn vị') donViTinh," +
                 " (COALESCE(l.tonHienTai,0)-COALESCE(n.nhapSau,0)+COALESCE(x.xuatSau,0)-COALESCE(r.traSau,0)) tonCuoi," +
                 " COALESCE(n.nhapKy,0) nhapKy,COALESCE(x.xuatKy,0) xuatKy,COALESCE(r.traKy,0) traKy," +

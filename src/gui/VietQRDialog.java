@@ -74,6 +74,9 @@ public class VietQRDialog extends JDialog {
     private final LocalDateTime thoiDiemMoDialog = LocalDateTime.now();
 
     private boolean xacNhanThanhCong = false;
+    private XacNhanChuyenKhoan thongTinXacNhan;
+
+    record XacNhanChuyenKhoan(String thamChieu, boolean quaSePay) {}
     private ScheduledExecutorService sepayScheduler;
     private final AtomicBoolean dangKiemTraSePay = new AtomicBoolean(false);
     private final AtomicBoolean daTuDongXacNhan = new AtomicBoolean(false);
@@ -101,11 +104,15 @@ public class VietQRDialog extends JDialog {
      * @return true nếu đã nhận tiền và xác nhận in hóa đơn, false nếu hủy.
      */
     public static boolean xacNhanThanhToanVietQR(Component parentComp, String maHD, long tongTien, String tenKhach) {
+        return doiChieuChuyenKhoan(parentComp, maHD, tongTien, tenKhach) != null;
+    }
+
+    static XacNhanChuyenKhoan doiChieuChuyenKhoan(Component parentComp, String maHD, long tongTien, String tenKhach) {
         Window window = SwingUtilities.getWindowAncestor(parentComp);
         Frame parentFrame = (window instanceof Frame) ? (Frame) window : null;
         VietQRDialog dlg = new VietQRDialog(parentFrame, maHD, tongTien, tenKhach);
         dlg.setVisible(true);
-        return dlg.isXacNhanThanhCong();
+        return dlg.isXacNhanThanhCong() ? dlg.thongTinXacNhan : null;
     }
 
     public boolean isXacNhanThanhCong() {
@@ -283,6 +290,9 @@ public class VietQRDialog extends JDialog {
                     "Xác nhận đối chiếu chuyển khoản",
                     JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (choice == JOptionPane.YES_OPTION) {
+                String thamChieu = nhapThamChieuDaDoiChieu(this, noiDungCK, tongThanhToan);
+                if (thamChieu == null) return;
+                thongTinXacNhan = new XacNhanChuyenKhoan(thamChieu, false);
                 xacNhanThanhCong = true;
                 dispose();
             }
@@ -292,6 +302,19 @@ public class VietQRDialog extends JDialog {
         pnlActions.add(btnXacNhan, BorderLayout.CENTER);
 
         add(pnlActions, BorderLayout.SOUTH);
+    }
+
+    static String nhapThamChieuDaDoiChieu(Component parent, String noiDung, long soTien) {
+        String thamChieu = JOptionPane.showInputDialog(parent,
+                "Sau khi kiểm tra giao dịch đã nhận đúng " + soTien + " đồng với nội dung " + noiDung
+                        + ", nhập mã tham chiếu trên sao kê. Đóng nếu chưa xác định kết quả.");
+        if (thamChieu == null) return null;
+        thamChieu = thamChieu.trim();
+        if (thamChieu.isEmpty() || thamChieu.length() > 100) {
+            JOptionPane.showMessageDialog(parent, "Mã tham chiếu phải có từ 1 đến 100 ký tự.");
+            return null;
+        }
+        return thamChieu;
     }
 
     private void themDongThongTin(JPanel pnl, GridBagConstraints gbc, int row, String label, String value, String copyVal) {
@@ -596,7 +619,8 @@ public class VietQRDialog extends JDialog {
                             lblTrangThaiKetNoi.setForeground(new Color(0xD9, 0x77, 0x06));
                         }
                     });
-                } else if (res.matched && daTuDongXacNhan.compareAndSet(false, true)) {
+                } else if (res.matched && res.amountIn == tongThanhToan && res.transactionId != null
+                        && !res.transactionId.isBlank() && daTuDongXacNhan.compareAndSet(false, true)) {
                     dungTuDongKiemTraSePay();
                     SwingUtilities.invokeLater(() -> {
                         if (lblTrangThaiKetNoi != null) {
@@ -606,6 +630,7 @@ public class VietQRDialog extends JDialog {
                         try {
                             Toolkit.getDefaultToolkit().beep();
                         } catch (Exception ignored) { }
+                        thongTinXacNhan = new XacNhanChuyenKhoan(res.transactionId, true);
                         xacNhanThanhCong = true;
                         Timer closeTimer = new Timer(600, evt -> dispose());
                         closeTimer.setRepeats(false);
@@ -719,7 +744,8 @@ public class VietQRDialog extends JDialog {
                     long amountIn = parseSoTien(extractJsonValue(txJson, "amount_in"));
                     String content = extractJsonField(txJson, "transaction_content");
                     String txDateStr = extractJsonField(txJson, "transaction_date");
-                    String txId = extractJsonValue(txJson, "id");
+                    String txId = extractJsonValue(txJson, "reference_number");
+                    if (txId == null || txId.isBlank()) txId = extractJsonValue(txJson, "id");
 
                     if (amountIn >= expectedAmount && amountIn > 0
                             && chuanHoaSoSanh(content).contains(targetCode)) {

@@ -92,6 +92,10 @@ public class BanHangBus {
 		return lastErrorMessage;
 	}
 
+	public void kiemTraSchemaThanhToan() throws SQLException {
+		hoaDonDAO.kiemTraSchemaThanhToan();
+	}
+
 	/**
 	 * Khởi tạo một phiên hóa đơn mới tại quầy
 	 */
@@ -368,6 +372,14 @@ public class BanHangBus {
 	public boolean luuGiaoDichPosDayDu(HoaDon hd, PhieuDoiTra pdt, String maTheSuDung, entity.TheSpaPass theMoi,
 			List<String> dsMaPhongHotel, List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel, int diemSuDung,
 			int diemThuHoiDoTraHang, String maLichHen, String maDonTamDangXuLy) {
+		return luuGiaoDichPosDayDu(hd, pdt, maTheSuDung, theMoi, dsMaPhongHotel, dsSnapshotsHotel,
+				diemSuDung, diemThuHoiDoTraHang, maLichHen, maDonTamDangXuLy, null, null);
+	}
+
+	public boolean luuGiaoDichPosDayDu(HoaDon hd, PhieuDoiTra pdt, String maTheSuDung, entity.TheSpaPass theMoi,
+			List<String> dsMaPhongHotel, List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel, int diemSuDung,
+			int diemThuHoiDoTraHang, String maLichHen, String maDonTamDangXuLy, BigDecimal buTruDaBao,
+			String maGiaoDich) {
 		lastErrorMessage = "";
 		if (diemSuDung < 0) {
 			throw new IllegalArgumentException("Điểm sử dụng không được là số âm: " + diemSuDung);
@@ -425,8 +437,17 @@ public class BanHangBus {
 		}
 		try {
 			return hoaDonDAO.thanhToanHoaDonDayDu(hd, pdt, maTheSuDung, theMoi, dsMaPhongHotel, dsSnapshotsHotel,
-					diemSuDung, diemThuHoiDoTraHang, maLichHen, maDonTamDangXuLy);
-		} catch (SQLException | RuntimeException e) {
+					diemSuDung, diemThuHoiDoTraHang, maLichHen, maDonTamDangXuLy, buTruDaBao, maGiaoDich);
+		} catch (SQLException e) {
+			lastErrorMessage = e.getErrorCode() == 207
+					? "Cấu trúc CSDL chưa khớp phiên bản Java (SQL Server 207). Hãy kiểm tra lại schema trước khi bán hàng."
+					: e.getErrorCode() == 0 ? e.getMessage()
+					: "SQL Server từ chối lưu giao dịch (mã " + e.getErrorCode() + "). Xem chi tiết trong Console.";
+			System.err.printf("[BanHangBus] Không lưu được hóa đơn %s. SQLState=%s, code=%d%n",
+					hd.getMaHoaDon(), e.getSQLState(), e.getErrorCode());
+			e.printStackTrace(System.err);
+			return false;
+		} catch (RuntimeException e) {
 			lastErrorMessage = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
 			System.err.println("[BanHangBus] Lỗi luuGiaoDichPosDayDu: " + lastErrorMessage);
 			return false;
@@ -573,6 +594,19 @@ public class BanHangBus {
 			System.err.println("[BanHangBus] Lỗi insert KhachHang CSDL: " + e.getMessage());
 			return null;
 		}
+	}
+
+	public static KhachHang timHoacTaoKhachChoThanhToan(String soDienThoai, String hoTen) throws SQLException {
+		KhachHang hienCo = STATIC_KH_DAO.findBySoDienThoai(soDienThoai);
+		if (hienCo != null) {
+			return hienCo;
+		}
+		KhachHang moi = new KhachHang(sinhMaKhachHangMoi(), hoTen, soDienThoai, 0);
+		if (!STATIC_KH_DAO.insert(moi)) {
+			throw new SQLException("Không thể lưu khách hàng trong giao dịch POS.");
+		}
+		lastSyncKhachHangTime = 0L;
+		return moi;
 	}
 
 	// Gọi MaTuSinhHelper để sinh mã khách hàng tự tăng dạng KH0001 dựa trên mã lớn
@@ -736,49 +770,9 @@ public class BanHangBus {
 							+ " đơn vị cơ sở, không đủ xuất số lượng yêu cầu (" + soLuongCoSoCanXuat + ")!");
 		}
 
-		// Phân bổ xuất hàng qua nhiều lô FEFO nếu một lô không đủ số lượng (BH01)
-		int conLaiCoSo = soLuongCoSoCanXuat;
-		for (LoHang lo : dsLoHang) {
-			if (lo.getSoLuongTon() <= 0)
-				continue;
-			int xuatLoNayCoSo = Math.min(conLaiCoSo, lo.getSoLuongTon());
-
-			int slXuat;
-			BigDecimal donGiaXuat = qd.getGiaBan();
-			QuyDoiDonVi qdXuat = qd;
-
-			if (xuatLoNayCoSo == soLuongCoSoCanXuat) {
-				slXuat = soLuong;
-			} else if (tyLe > 1 && xuatLoNayCoSo % tyLe == 0) {
-				slXuat = xuatLoNayCoSo / tyLe;
-			} else if (tyLe > 1) {
-				// Xuất lẻ theo đơn vị cơ sở vì lô không đủ nguyên thùng/hộp (giữ chuẩn scale 2
-				// và tránh NPE)
-				slXuat = xuatLoNayCoSo;
-				if (sp.getGiaBanCoSo() != null && sp.getGiaBanCoSo().compareTo(BigDecimal.ZERO) > 0) {
-					donGiaXuat = sp.getGiaBanCoSo();
-				} else {
-					donGiaXuat = qd.getGiaBan().divide(BigDecimal.valueOf(tyLe), 2, java.math.RoundingMode.HALF_UP);
-				}
-				// Tạo đối tượng QuyDoiDonVi cơ sở để không bao giờ bị NPE khi format/in hóa đơn
-				String tenDvCoSo = (sp.getDonViCoSo() != null && !sp.getDonViCoSo().isEmpty()) ? sp.getDonViCoSo()
-						: "Đơn vị";
-				qdXuat = new QuyDoiDonVi("QD_CS_" + sp.getMaSanPham(), sp, new entity.DonViTinh("DVT_CS", tenDvCoSo), 1,
-						true, donGiaXuat);
-			} else {
-				slXuat = xuatLoNayCoSo;
-			}
-
-			ChiTietXuatLo ctXuatLo = new ChiTietXuatLo(hoaDonHienTai, slXuat, donGiaXuat, lo, qdXuat);
-			ctXuatLo.setSoLuongXuatCoSo(xuatLoNayCoSo);
-			hoaDonHienTai.getDsChiTiet().add(ctXuatLo);
-
-			conLaiCoSo -= xuatLoNayCoSo;
-			if (conLaiCoSo <= 0) {
-				break; // FEFO: stop when done
-			}
-		}
-
+		ChiTietXuatLo dongBan = new ChiTietXuatLo(hoaDonHienTai, soLuong, qd.getGiaBan(), null, qd);
+		dongBan.setSanPham(sp);
+		hoaDonHienTai.getDsChiTiet().add(dongBan);
 		return true;
 	}
 

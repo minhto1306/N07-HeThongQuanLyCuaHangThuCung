@@ -31,7 +31,7 @@ public class HoaDonDAO {
      */
     // Thực thi giao dịch thanh toán: lưu thông tin hóa đơn, chi tiết xuất lô, trừ tồn kho và tích lũy điểm thưởng
     public boolean thanhToanHoaDon(HoaDon hoaDon) throws SQLException {
-        return thucThiThanhToan(hoaDon, null, null, null, null, Collections.emptyList(), 0, 0, null, null);
+        return thucThiThanhToan(hoaDon, null, null, null, null, Collections.emptyList(), 0, 0, null, null, null, null);
     }
 
     /** Lưu hóa đơn đổi hàng và phiếu trả trong cùng một transaction. */
@@ -39,7 +39,7 @@ public class HoaDonDAO {
         if (phieuDoiTra == null) {
             throw new IllegalArgumentException("Phiếu đổi trả không được để trống");
         }
-        return thucThiThanhToan(hoaDon, phieuDoiTra, null, null, null, Collections.emptyList(), 0, 0, null, null);
+        return thucThiThanhToan(hoaDon, phieuDoiTra, null, null, null, Collections.emptyList(), 0, 0, null, null, null, null);
     }
 
     /** Giao dịch POS đầy đủ, bao gồm đổi trả và/hoặc biến động Spa Pass, Pet Hotel snapshot. */
@@ -49,7 +49,7 @@ public class HoaDonDAO {
                                         List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel,
                                         int diemSuDung, int diemThuHoiDoTraHang) throws SQLException {
         return thucThiThanhToan(hoaDon, phieuDoiTra, maTheSuDung, theMoi,
-                dsMaPhongHotel, dsSnapshotsHotel, diemSuDung, diemThuHoiDoTraHang, null, null);
+                dsMaPhongHotel, dsSnapshotsHotel, diemSuDung, diemThuHoiDoTraHang, null, null, null, null);
     }
 
     public boolean thanhToanHoaDonDayDu(HoaDon hoaDon, PhieuDoiTra phieuDoiTra,
@@ -66,8 +66,18 @@ public class HoaDonDAO {
                                         List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel,
                                         int diemSuDung, int diemThuHoiDoTraHang,
                                         String maLichHen, String maDonTamDangXuLy) throws SQLException {
-        return thucThiThanhToan(hoaDon, phieuDoiTra, maTheSuDung, theMoi,
-                dsMaPhongHotel, dsSnapshotsHotel, diemSuDung, diemThuHoiDoTraHang, maLichHen, maDonTamDangXuLy);
+        return thanhToanHoaDonDayDu(hoaDon, phieuDoiTra, maTheSuDung, theMoi, dsMaPhongHotel,
+                dsSnapshotsHotel, diemSuDung, diemThuHoiDoTraHang, maLichHen, maDonTamDangXuLy, null, null);
+    }
+
+    public boolean thanhToanHoaDonDayDu(HoaDon hoaDon, PhieuDoiTra phieuDoiTra, String maTheSuDung,
+                                        TheSpaPass theMoi, List<String> dsMaPhongHotel,
+                                        List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel,
+                                        int diemSuDung, int diemThuHoiDoTraHang, String maLichHen,
+                                        String maDonTamDangXuLy, BigDecimal buTruDaBao, String maGiaoDich)
+            throws SQLException {
+        return thucThiThanhToan(hoaDon, phieuDoiTra, maTheSuDung, theMoi, dsMaPhongHotel,
+                dsSnapshotsHotel, diemSuDung, diemThuHoiDoTraHang, maLichHen, maDonTamDangXuLy, buTruDaBao, maGiaoDich);
     }
 
     private boolean thucThiThanhToan(HoaDon hoaDon, PhieuDoiTra phieuDoiTra,
@@ -75,26 +85,32 @@ public class HoaDonDAO {
                                      List<String> dsMaPhongHotel,
                                      List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel,
                                      int diemSuDung, int diemThuHoiDoTraHang,
-                                     String maLichHen, String maDonTamDangXuLy) throws SQLException {
+                                     String maLichHen, String maDonTamDangXuLy, BigDecimal buTruDaBao,
+                                     String maGiaoDich) throws SQLException {
         kiemTraHoaDonHopLe(hoaDon);
         try (Connection conn = DBConnection.getNewConnection()) {
             conn.setAutoCommit(false);
             try {
                 yeuCauSchemaTaiChinhPhase2(conn);
+                GiaoDichThanhToanDAO.kiemTraHoaDonChoDoiSoat(conn, hoaDon.getMaHoaDon(), maGiaoDich);
                 if (phieuDoiTra != null) {
-                    luuPhieuDoiTraTrongTransaction(conn, phieuDoiTra);
+                    luuPhieuDoiTraTrongTransaction(conn, phieuDoiTra, hoaDon, diemSuDung, buTruDaBao);
                 }
                 luuHoaDonTrongTransaction(conn, hoaDon, maDonTamDangXuLy);
-                int diemThuHoiHopLe = diemThuHoiDoTraHang;
-                if (phieuDoiTra != null && diemThuHoiHopLe > 0
-                        && !hoaDonGocCoThanhVien(conn, phieuDoiTra.getHoaDonGoc().getMaHoaDon())) {
-                    diemThuHoiHopLe = 0; // Hóa đơn vãng lai không phát sinh điểm để thu hồi.
+                if (phieuDoiTra != null) {
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE PhieuDoiTra SET maHoaDonDoi=? WHERE maPhieuDoiTra=?")) {
+                        ps.setString(1, hoaDon.getMaHoaDon());
+                        ps.setString(2, phieuDoiTra.getMaPhieuDoiTra());
+                        if (ps.executeUpdate() != 1) throw new SQLException("Không thể liên kết hóa đơn đổi với phiếu trả.");
+                    }
                 }
-                truDiemTrongTransaction(conn, hoaDon, diemSuDung, diemThuHoiHopLe);
+                truDiemTrongTransaction(conn, hoaDon, diemSuDung, phieuDoiTra == null ? diemThuHoiDoTraHang : 0);
                 xuLySpaPassTrongTransaction(conn, hoaDon, maTheSuDung, theMoi);
                 hoanTatHotelTrongTransaction(conn, hoaDon, dsMaPhongHotel, dsSnapshotsHotel);
                 capNhatLichHenTrongTransaction(conn, hoaDon, maLichHen);
                 chotDonTamTrongTransaction(conn, maDonTamDangXuLy);
+                if (maGiaoDich != null) GiaoDichThanhToanDAO.ganHoaDon(conn, maGiaoDich, hoaDon);
                 conn.commit();
                 hoaDon.setTrangThaiHoaDon("Đã thanh toán");
                 return true;
@@ -118,9 +134,10 @@ public class HoaDonDAO {
         if (maLichHen == null || maLichHen.isBlank()) {
             return;
         }
-        String sql = "UPDATE LichHen SET maHoaDon = ?, trangThaiLichHen = N'Hoàn thành' "
+        String sql = "UPDATE LichHen SET maHoaDon = ?, trangThaiLichHen = N'Đã hoàn thành' "
                 + "WHERE maLichHen = ? AND maHoaDon IS NULL "
-                + "AND (trangThaiLichHen IS NULL OR trangThaiLichHen <> N'Hủy')";
+                + "AND trangThaiLichHen IN (N'Chờ tiếp nhận', N'Chờ xác nhận', N'Đã xác nhận', "
+                + "N'Đã đặt', N'Đang phục vụ', N'Đang thực hiện', N'Hoàn thành', N'Đã hoàn thành')";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, hoaDon.getMaHoaDon());
             ps.setString(2, maLichHen.trim());
@@ -218,14 +235,15 @@ public class HoaDonDAO {
                 + "thoiGianCheckOut, soNgayLuuTru, donGiaNgay, phiPhatSinh, ghiChu, maHoaDon, trangThaiThanhToan) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, N'DA_THANH_TOAN')";
 
-        String sqlPhong = "UPDATE PhongLuuTru SET trangThai=N'ĐANG DỌN DẸP' WHERE maPhong=? AND trangThai=N'ĐANG CÓ KHÁCH'";
+        String sqlPhong = "UPDATE PhongLuuTru SET trangThai=N'ĐANG DỌN DẸP' "
+                + "WHERE maPhong=? AND trangThai=N'ĐANG CÓ KHÁCH' AND thoiGianCheckIn=?";
 
         try (PreparedStatement psSnap = conn.prepareStatement(sqlInsertSnapshot);
              PreparedStatement psPhong = conn.prepareStatement(sqlPhong)) {
 
             for (String maPhong : allRooms) {
                 entity.HotelCheckoutSnapshot snap = mapSnapshots.get(maPhong.toUpperCase());
-                if (snap != null) {
+                if (snap != null && snap.getThoiGianCheckIn() != null) {
                     // Dùng đúng snapshot thanh toán chốt lúc check-out (Lỗi B03: Không tính lại ngày hay GETDATE)
                     psSnap.setString(1, snap.getMaPhong());
                     psSnap.setString(2, snap.getTenThuCung());
@@ -248,8 +266,9 @@ public class HoaDonDAO {
                 }
 
                 psPhong.setString(1, maPhong);
+                psPhong.setTimestamp(2, Timestamp.valueOf(snap.getThoiGianCheckIn()));
                 if (psPhong.executeUpdate() != 1) {
-                    throw new SQLException("Phòng [" + maPhong + "] không còn ở trạng thái 'ĐANG CÓ KHÁCH' hoặc đã được checkout/thanh toán trước đó!");
+                    throw new SQLException("Lượt lưu trú của phòng [" + maPhong + "] đã thay đổi hoặc đã được thanh toán.");
                 }
             }
         }
@@ -373,13 +392,28 @@ public class HoaDonDAO {
         }
     }
 
+    public void kiemTraSchemaThanhToan() throws SQLException {
+        try (Connection conn = DBConnection.getNewConnection()) {
+            yeuCauSchemaTaiChinhPhase2(conn);
+        }
+    }
+
     private void yeuCauSchemaTaiChinhPhase2(Connection conn) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS "
-                + "WHERE TABLE_NAME='HoaDon' AND COLUMN_NAME IN ('tienDoiDiem','tienBuTruDoiTra')";
+        String sql = """
+                SELECT CASE WHEN COL_LENGTH('dbo.HoaDon','tienDoiDiem') IS NOT NULL
+                    AND COL_LENGTH('dbo.HoaDon','tienBuTruDoiTra') IS NOT NULL
+                    AND (SELECT COUNT(*) FROM sys.key_constraints k
+                        JOIN sys.index_columns ic ON ic.object_id=k.parent_object_id AND ic.index_id=k.unique_index_id
+                        JOIN sys.columns c ON c.object_id=ic.object_id AND c.column_id=ic.column_id
+                        WHERE k.type='PK' AND ic.key_ordinal>0 AND c.name='maQuyDoi'
+                        AND k.parent_object_id IN (OBJECT_ID('dbo.ChiTietHoaDon_SanPham'),OBJECT_ID('dbo.ChiTietXuatLo'),
+                                                     OBJECT_ID('dbo.ChiTietDoiTra'))) = 3
+                    THEN 1 ELSE 0 END
+                """;
         try (PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
-            if (!rs.next() || rs.getInt(1) != 2) {
-                throw new SQLException("CSDL chưa có schema tài chính Phase 2 của bảng HoaDon. "
-                        + "Hãy tạo lại CSDL bằng sql/HeThongQuanLyThuCung.sql; hệ thống dừng để tránh ghi sai giảm giá/đổi điểm/đổi trả.");
+            if (!rs.next() || rs.getInt(1) != 1) {
+                throw new SQLException("CSDL chưa có khóa ghép theo mã quy đổi hoặc cột tiền của phiên bản hiện tại. "
+                        + "Kiểm tra catalog và nâng cấp schema trước khi thanh toán.");
             }
         }
     }
@@ -389,11 +423,8 @@ public class HoaDonDAO {
     private static class ProductOrderGroup {
         final String maSanPham;
         final String maQuyDoi;
-        int qtyPositive = 0;
-        BigDecimal valPositive = BigDecimal.ZERO;
-        BigDecimal uniformPositivePrice = null;
-        boolean positivePriceUniform = true;
-        int qtyAll = 0;
+        int qtyAll;
+        BigDecimal unitPrice;
         int totalCoSoNeeded = 0;
         boolean allPinned = true;
         final Map<String, Integer> pinnedCoSoByLot = new LinkedHashMap<>();
@@ -404,19 +435,12 @@ public class HoaDonDAO {
         }
 
         void addLine(int sl, BigDecimal donGia, int coSo, String soLo) {
-            int safeSl = Math.max(1, sl);
-            BigDecimal safeDg = donGia != null ? donGia : BigDecimal.ZERO;
-            qtyAll += safeSl;
-            totalCoSoNeeded = Math.addExact(totalCoSoNeeded, coSo);
-            if (safeDg.compareTo(BigDecimal.ZERO) > 0) {
-                qtyPositive += safeSl;
-                valPositive = valPositive.add(safeDg.multiply(BigDecimal.valueOf(safeSl)));
-                if (uniformPositivePrice == null) {
-                    uniformPositivePrice = safeDg;
-                } else if (uniformPositivePrice.compareTo(safeDg) != 0) {
-                    positivePriceUniform = false;
-                }
+            if (unitPrice != null && unitPrice.compareTo(donGia) != 0) {
+                throw new IllegalArgumentException("Cùng quy cách " + maQuyDoi + " có đơn giá mâu thuẫn trong giỏ.");
             }
+            unitPrice = donGia;
+            qtyAll = Math.addExact(qtyAll, sl);
+            totalCoSoNeeded = Math.addExact(totalCoSoNeeded, coSo);
             if (soLo == null || soLo.isBlank()) {
                 allPinned = false;
             } else {
@@ -424,33 +448,6 @@ public class HoaDonDAO {
             }
         }
 
-        int getCommercialQty() {
-            if (qtyPositive > 0) {
-                if (positivePriceUniform) {
-                    return qtyPositive;
-                }
-                BigDecimal[] divRem = valPositive.divideAndRemainder(BigDecimal.valueOf(qtyPositive));
-                if (divRem[1].compareTo(BigDecimal.ZERO) == 0) {
-                    return qtyPositive;
-                }
-                return 1;
-            }
-            return Math.max(1, qtyAll);
-        }
-
-        BigDecimal getCommercialUnitPrice() {
-            if (qtyPositive > 0) {
-                if (positivePriceUniform && uniformPositivePrice != null) {
-                    return uniformPositivePrice;
-                }
-                BigDecimal[] divRem = valPositive.divideAndRemainder(BigDecimal.valueOf(qtyPositive));
-                if (divRem[1].compareTo(BigDecimal.ZERO) == 0) {
-                    return divRem[0];
-                }
-                return valPositive;
-            }
-            return BigDecimal.ZERO;
-        }
     }
 
     private static class ServiceOrderGroup {
@@ -524,6 +521,7 @@ public class HoaDonDAO {
                     }
                 }
             }
+            throw new SQLException("Quy cách [" + qdHint.getMaQuyDoi() + "] không thuộc sản phẩm [" + maSP + "].");
         }
         String sqlFallback = "SELECT TOP 1 maQuyDoi, tyLeQuyDoi FROM QuyDoiDonVi "
                 + "WHERE maSanPham = ? ORDER BY laDonViCoSo DESC, tyLeQuyDoi ASC";
@@ -608,12 +606,17 @@ public class HoaDonDAO {
                 String soLo = (xuatLo.getLoHang() != null && xuatLo.getLoHang().getSoLo() != null)
                         ? xuatLo.getLoHang().getSoLo().trim()
                         : null;
+                QuyDoiDonVi quyCachDaChon = xuatLo.getQuyDoiDonVi();
+                if (soLo == null && quyCachDaChon != null && quyCachDaChon.getTyLeQuyDoi() > 0
+                        && quyCachDaChon.getTyLeQuyDoi() != tyLe) {
+                    throw new IllegalArgumentException("Tỷ lệ quy đổi [" + maQuyDoi + "] đã thay đổi. Hãy tải lại giỏ.");
+                }
 
                 String key = maSP.toUpperCase() + "|" + maQuyDoi.toUpperCase();
                 final String maSPFinal = maSP;
                 ProductOrderGroup grp = productGroups.computeIfAbsent(key, k -> new ProductOrderGroup(maSPFinal, maQuyDoi));
                 grp.addLine(ct.getSoLuong(), ct.getDonGiaLucBan(), coSoLine, soLo);
-                totalCoSoBySp.merge(maSP, coSoLine, Integer::sum);
+                totalCoSoBySp.merge(maSP, coSoLine, Math::addExact);
             } else if (ct instanceof ChiTietDichVu) {
                 ChiTietDichVu dv = (ChiTietDichVu) ct;
                 if (dv.getDichVu() == null || dv.getDichVu().getMaDichVu() == null
@@ -666,8 +669,8 @@ public class HoaDonDAO {
              PreparedStatement psDV = conn.prepareStatement(sqlUpsertCTDV)) {
 
             for (ProductOrderGroup grp : productGroups.values()) {
-                int slCom = grp.getCommercialQty();
-                BigDecimal dgCom = grp.getCommercialUnitPrice();
+                int slCom = grp.qtyAll;
+                BigDecimal dgCom = grp.unitPrice;
 
                 psSP.setString(1, hoaDon.getMaHoaDon());
                 psSP.setString(2, grp.maSanPham);
@@ -932,7 +935,7 @@ public class HoaDonDAO {
             return list;
         }
         String sql = "SELECT xl.maHoaDon, xl.maSanPham, xl.maQuyDoi, xl.soLo, xl.soLuongXuatCoSo, " +
-                "sp.soLuong, sp.donGiaLucBan, s.tenSanPham, dvt.maDonVi, dvt.tenDonVi, ISNULL(qd.tyLeQuyDoi, 1) AS tyLeQuyDoi " +
+                "sp.soLuong, sp.donGiaLucBan, s.tenSanPham, dvt.maDonVi, dvt.tenDonVi, SUM(CONVERT(bigint,xl.soLuongXuatCoSo)) OVER (PARTITION BY xl.maHoaDon,xl.maSanPham,xl.maQuyDoi) AS totalBase " +
                 "FROM ChiTietXuatLo xl " +
                 "JOIN ChiTietHoaDon_SanPham sp ON xl.maHoaDon = sp.maHoaDon AND xl.maSanPham = sp.maSanPham AND xl.maQuyDoi = sp.maQuyDoi " +
                 "LEFT JOIN SanPham s ON xl.maSanPham = s.maSanPham " +
@@ -961,8 +964,12 @@ public class HoaDonDAO {
                     qd.setMaQuyDoi(rs.getString("maQuyDoi"));
                     qd.setSanPham(sp);
                     qd.setDonViTinh(dvt);
-                    int tyLe = rs.getInt("tyLeQuyDoi");
-                    qd.setTyLeQuyDoi(tyLe > 0 ? tyLe : 1);
+                    int slBan = rs.getInt("soLuong");
+                    long totalBase = rs.getLong("totalBase");
+                    if (slBan <= 0 || totalBase < slBan || totalBase % slBan != 0) {
+                        throw new SQLException("Không xác định được tỷ lệ quy đổi của hóa đơn " + maHoaDon);
+                    }
+                    qd.setTyLeQuyDoi(Math.toIntExact(totalBase / slBan));
 
                     ChiTietXuatLo c = new ChiTietXuatLo(null, rs.getInt("soLuong"), rs.getBigDecimal("donGiaLucBan"), lo, qd);
                     c.setSanPham(sp);
@@ -1665,6 +1672,34 @@ public class HoaDonDAO {
         return map;
     }
 
+    public java.util.Map<String, Integer> layMapSoLuongDaTraTheoQuyCach(String maHoaDonGoc) throws SQLException {
+        java.util.Map<String, Integer> map = new java.util.HashMap<>();
+        if (maHoaDonGoc == null || maHoaDonGoc.trim().isEmpty()) return map;
+        String sql = "SELECT ct.maSanPham, ct.maQuyDoi, SUM(ct.soLuongDoiTra) AS tongDaTra " +
+                     "FROM ChiTietDoiTra ct " +
+                     "JOIN PhieuDoiTra p ON ct.maPhieuDoiTra = p.maPhieuDoiTra " +
+                     "WHERE p.maHoaDonGoc = ? " +
+                     "GROUP BY ct.maSanPham, ct.maQuyDoi";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maHoaDonGoc.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String maSP = rs.getString("maSanPham");
+                    int daTra = rs.getInt("tongDaTra");
+                    if (maSP != null) {
+                        map.put(khoaDongTra(maSP, rs.getString("maQuyDoi")), daTra);
+                    }
+                }
+            }
+        }
+        return map;
+    }
+
+    public static String khoaDongTra(String maSP, String maQuyDoi) {
+        return (maSP + "|" + maQuyDoi).toUpperCase(java.util.Locale.ROOT);
+    }
+
     /**
      * Lưu phiếu đổi trả hàng hóa vào CSDL (Transaction JDBC an toàn kèm khấu trừ điểm tích lũy nguyên tử)
      */
@@ -1672,37 +1707,7 @@ public class HoaDonDAO {
         try (Connection conn = DBConnection.getNewConnection()) {
             conn.setAutoCommit(false);
             try {
-                luuPhieuDoiTraTrongTransaction(conn, pdt);
-                if (diemKhauTru > 0) {
-                    // Ưu tiên lấy đúng maKhachHang từ hóa đơn gốc để tránh cập nhật nhầm hoặc trùng SĐT
-                    String maKhachHang = null;
-                    if (pdt.getHoaDonGoc() != null && pdt.getHoaDonGoc().getKhachHang() != null) {
-                        maKhachHang = pdt.getHoaDonGoc().getKhachHang().getMaKhachHang();
-                    }
-                    if (maKhachHang == null || maKhachHang.isBlank()) {
-                        String sqlFindKh = "SELECT maKhachHang FROM HoaDon WHERE maHoaDon = ?";
-                        try (PreparedStatement psKh = conn.prepareStatement(sqlFindKh)) {
-                            psKh.setString(1, pdt.getHoaDonGoc().getMaHoaDon());
-                            try (ResultSet rsKh = psKh.executeQuery()) {
-                                if (rsKh.next()) maKhachHang = rsKh.getString("maKhachHang");
-                            }
-                        }
-                    }
-
-                    if (maKhachHang != null && !maKhachHang.isBlank()) {
-                        String sqlDiem = "UPDATE KhachHang SET diemTichLuy = CASE WHEN diemTichLuy - ? < 0 THEN 0 ELSE diemTichLuy - ? END "
-                                + "WHERE maKhachHang = ?";
-                        try (PreparedStatement psDiem = conn.prepareStatement(sqlDiem)) {
-                            psDiem.setInt(1, diemKhauTru);
-                            psDiem.setInt(2, diemKhauTru);
-                            psDiem.setString(3, maKhachHang.trim());
-                            int rows = psDiem.executeUpdate();
-                            if (rows != 1) {
-                                throw new SQLException("Không thể khấu trừ điểm đúng khách hàng [" + maKhachHang + "]; giao dịch đã rollback");
-                            }
-                        }
-                    } // Hóa đơn vãng lai không có điểm thành viên để khấu trừ.
-                }
+                luuPhieuDoiTraTrongTransaction(conn, pdt, null, 0, null);
                 conn.commit();
                 return true;
             } catch (SQLException | RuntimeException e) {
@@ -1734,7 +1739,155 @@ public class HoaDonDAO {
         }
     }
 
-    private void luuPhieuDoiTraTrongTransaction(Connection conn, PhieuDoiTra pdt) throws SQLException {
+    private record ReturnQuote(String customer, int pointsToRecover, BigDecimal credit) {}
+
+    public BigDecimal xemBuTruDoiTra(String maHoaDonGoc, BigDecimal giaTriHangTra, int diemDung)
+            throws SQLException {
+        try (Connection conn = DBConnection.getNewConnection()) {
+            return tinhBuTruDoiTra(conn, maHoaDonGoc, giaTriHangTra, diemDung, false).credit();
+        }
+    }
+
+    private ReturnQuote tinhBuTruDoiTra(Connection conn, String maHoaDonGoc, BigDecimal giaTriHangTra,
+                                         int diemDung, boolean lock) throws SQLException {
+        String sql = """
+                SELECT h.maKhachHang,h.giamGia,h.tienDoiDiem,h.tienBuTruDoiTra,
+                    COALESCE(sp.tong,0)+COALESCE(dv.tong,0) AS gross,
+                    COALESCE(ret.tong,0) AS returnedBefore
+                FROM HoaDon h
+                OUTER APPLY (SELECT SUM(soLuong*donGiaLucBan) AS tong FROM ChiTietHoaDon_SanPham
+                    WHERE maHoaDon=h.maHoaDon) sp
+                OUTER APPLY (SELECT SUM(soLuong*donGiaLucBan) AS tong FROM ChiTietHoaDon_DichVu
+                    WHERE maHoaDon=h.maHoaDon) dv
+                OUTER APPLY (SELECT SUM(giaTriHangTra) AS tong FROM PhieuDoiTra
+                    WHERE maHoaDonGoc=h.maHoaDon) ret
+                WHERE h.maHoaDon=?
+                """;
+        int points;
+        String maKhach;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maHoaDonGoc);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new SQLException("Không tìm thấy hóa đơn gốc để đối soát tiền hoàn.");
+                maKhach = rs.getString("maKhachHang");
+                BigDecimal paid = bus.TaiChinhHoaDonBus.tinhThanhToan(rs.getBigDecimal("gross"),
+                        rs.getBigDecimal("giamGia"), rs.getBigDecimal("tienDoiDiem"),
+                        rs.getBigDecimal("tienBuTruDoiTra")).getTienPhaiThanhToan();
+                BigDecimal returnedBefore = rs.getBigDecimal("returnedBefore");
+                BigDecimal returnedTotal = returnedBefore.add(giaTriHangTra);
+                if (returnedTotal.compareTo(paid) > 0) {
+                    throw new IllegalArgumentException("Tổng giá trị hàng trả vượt số tiền đã thanh toán của hóa đơn gốc.");
+                }
+                points = bus.BanHangBus.tinhDiemThuongMoi(returnedTotal.longValue())
+                        - bus.BanHangBus.tinhDiemThuongMoi(returnedBefore.longValue());
+            }
+        }
+        if (maKhach == null || maKhach.isBlank() || points <= 0) {
+            return new ReturnQuote(maKhach, 0, giaTriHangTra);
+        }
+
+        int balance;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT diemTichLuy FROM KhachHang " + (lock ? "WITH (UPDLOCK, HOLDLOCK) " : "") + "WHERE maKhachHang=?")) {
+            ps.setString(1, maKhach);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new SQLException("Không tìm thấy khách của hóa đơn gốc.");
+                balance = rs.getInt(1);
+            }
+        }
+        int thuHoi = Math.min(Math.max(0, balance - diemDung), points);
+        int thieu = points - thuHoi;
+        BigDecimal deduction = BigDecimal.valueOf(bus.BanHangBus.tinhTienGiamTuDiem(thieu, thieu, giaTriHangTra.longValue()));
+        return new ReturnQuote(maKhach, thuHoi, giaTriHangTra.subtract(deduction));
+    }
+
+    private void truDiemTraHang(Connection conn, ReturnQuote quote) throws SQLException {
+        if (quote.pointsToRecover() == 0) return;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE KhachHang SET diemTichLuy=diemTichLuy-? WHERE maKhachHang=?")) {
+            ps.setInt(1, quote.pointsToRecover());
+            ps.setString(2, quote.customer());
+            if (ps.executeUpdate() != 1) throw new SQLException("Không thể thu hồi điểm cho hóa đơn gốc.");
+        }
+    }
+
+    private record ReturnAllocation(String maQuyDoi, String soLo, long tyLe, long conLai,
+                                    BigDecimal donGiaLucBan, boolean conHan) {}
+    private record RestockAllocation(String soLo, int daTra, int hoanKho) {}
+
+    private List<ReturnAllocation> resolveReturnAllocations(Connection conn, String invoice, ChiTietDoiTra line)
+            throws SQLException {
+        String conversion = line.getQuyDoiDonVi() == null ? null : line.getQuyDoiDonVi().getMaQuyDoi();
+        String lot = line.getSoLo();
+        boolean hasConversion = conversion != null && !conversion.isBlank();
+        boolean hasLot = lot != null && !lot.isBlank();
+        String sql = """
+                SELECT x.maQuyDoi, x.soLo, x.soLuongXuatCoSo, sold.soLuong, sold.donGiaLucBan,
+                    allocation.totalBase, COALESCE(r.returnedBase,0) AS returnedBase,
+                    COALESCE(legacy.returnedQty,0) AS legacyQty,
+                    CASE WHEN l.hanSuDung >= CAST(GETDATE() AS date) THEN 1 ELSE 0 END AS conHan
+                FROM ChiTietXuatLo x
+                JOIN ChiTietHoaDon_SanPham sold ON sold.maHoaDon=x.maHoaDon
+                    AND sold.maSanPham=x.maSanPham AND sold.maQuyDoi=x.maQuyDoi
+                JOIN LoHang l ON l.soLo=x.soLo AND l.maSanPham=x.maSanPham
+                CROSS APPLY (
+                    SELECT SUM(CONVERT(bigint,y.soLuongXuatCoSo)) AS totalBase FROM ChiTietXuatLo y
+                    WHERE y.maHoaDon=x.maHoaDon AND y.maSanPham=x.maSanPham AND y.maQuyDoi=x.maQuyDoi
+                ) allocation
+                OUTER APPLY (
+                    SELECT SUM(CONVERT(bigint,b.soLuongCoSoDaTra)) AS returnedBase
+                    FROM PhanBoDoiTra b
+                    WHERE b.maHoaDonGoc=x.maHoaDon AND b.maSanPham=x.maSanPham
+                        AND b.maQuyDoi=x.maQuyDoi AND b.soLo=x.soLo
+                ) r
+                OUTER APPLY (
+                    SELECT SUM(CONVERT(bigint,d.soLuongDoiTra)) AS returnedQty
+                    FROM ChiTietDoiTra d JOIN PhieuDoiTra p ON p.maPhieuDoiTra=d.maPhieuDoiTra
+                    WHERE p.maHoaDonGoc=x.maHoaDon AND d.maSanPham=x.maSanPham
+                        AND d.maQuyDoi=x.maQuyDoi AND d.soLo=x.soLo
+                        AND NOT EXISTS (SELECT 1 FROM PhanBoDoiTra b
+                            WHERE b.maPhieuDoiTra=d.maPhieuDoiTra AND b.maSanPham=d.maSanPham
+                              AND b.maQuyDoi=d.maQuyDoi AND b.soLoDongTra=d.soLo)
+                ) legacy
+                WHERE x.maHoaDon=? AND x.maSanPham=?
+                """;
+        if (hasConversion) sql += " AND x.maQuyDoi=?";
+        if (hasLot) sql += " AND x.soLo=?";
+        sql += " ORDER BY l.hanSuDung, x.soLo";
+        List<ReturnAllocation> result = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, invoice);
+            ps.setString(2, line.getSanPham().getMaSanPham());
+            int parameter = 3;
+            if (hasConversion) ps.setString(parameter++, conversion);
+            if (hasLot) ps.setString(parameter, lot);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long sold = rs.getLong("soLuong");
+                    long total = rs.getLong("totalBase");
+                    if (sold <= 0 || total < sold || total % sold != 0) {
+                        throw new IllegalArgumentException("Không xác định được tỷ lệ quy đổi lúc bán. Cần đối soát hóa đơn.");
+                    }
+                    long factor = total / sold;
+                    long remaining = rs.getLong("soLuongXuatCoSo") - rs.getLong("returnedBase")
+                            - Math.multiplyExact(rs.getLong("legacyQty"), factor);
+                    if (remaining < 0) {
+                        throw new IllegalArgumentException("Lịch sử trả hàng của lô vượt lượng xuất. Cần đối soát hóa đơn.");
+                    }
+                    result.add(new ReturnAllocation(rs.getString("maQuyDoi"), rs.getString("soLo"), factor,
+                            remaining, rs.getBigDecimal("donGiaLucBan"), rs.getBoolean("conHan")));
+                }
+            }
+        }
+        if (result.isEmpty()) throw new IllegalArgumentException("Không tìm thấy dòng xuất gốc của hàng trả.");
+        if (!hasConversion && result.size() != 1) {
+            throw new IllegalArgumentException("Có nhiều dòng xuất gốc. Hãy chọn đúng quy cách và lô.");
+        }
+        return result;
+    }
+
+    private void luuPhieuDoiTraTrongTransaction(Connection conn, PhieuDoiTra pdt, HoaDon hoaDonDoi,
+                                                  int diemDung, BigDecimal buTruDaBao) throws SQLException {
         if (pdt == null || pdt.getHoaDonGoc() == null || pdt.getHoaDonGoc().getMaHoaDon() == null) {
             throw new IllegalArgumentException("Phiếu đổi trả phải liên kết hóa đơn gốc");
         }
@@ -1747,7 +1900,8 @@ public class HoaDonDAO {
         }
 
         // Khóa hàng hóa đơn gốc trong transaction để chống concurrency race (TC05)
-        String sqlLockHoaDon = "SELECT trangThaiHoaDon FROM HoaDon WITH (UPDLOCK, ROWLOCK) WHERE maHoaDon = ?";
+        String maKhachGoc;
+        String sqlLockHoaDon = "SELECT trangThaiHoaDon, maKhachHang FROM HoaDon WITH (UPDLOCK, ROWLOCK) WHERE maHoaDon = ?";
         try (PreparedStatement psLock = conn.prepareStatement(sqlLockHoaDon)) {
             psLock.setString(1, pdt.getHoaDonGoc().getMaHoaDon());
             try (ResultSet rsLock = psLock.executeQuery()) {
@@ -1755,6 +1909,7 @@ public class HoaDonDAO {
                     throw new IllegalArgumentException("Hóa đơn gốc [" + pdt.getHoaDonGoc().getMaHoaDon() + "] không tồn tại trong hệ thống");
                 }
                 String trangThai = rsLock.getString("trangThaiHoaDon");
+                maKhachGoc = rsLock.getString("maKhachHang");
                 if (trangThai == null || !trangThai.trim().equalsIgnoreCase("Đã thanh toán")) {
                     throw new IllegalArgumentException("Chỉ được đổi trả hóa đơn đã thanh toán; trạng thái hiện tại: " + trangThai);
                 }
@@ -1762,13 +1917,12 @@ public class HoaDonDAO {
         }
 
         // Gom nhóm tổng số lượng đổi trả theo sản phẩm trước khi kiểm tra (TC06)
-        java.util.Map<String, Integer> tongTraTheoSP = new java.util.HashMap<>();
         BigDecimal tongGiaTriChiTiet = BigDecimal.ZERO;
         for (ChiTietDoiTra ct : pdt.getDsChiTietDoiTra()) {
             if (ct.getSanPham() == null || ct.getSanPham().getMaSanPham() == null) {
                 throw new IllegalArgumentException("Chi tiết đổi trả chưa xác định sản phẩm");
             }
-            String maSP = ct.getSanPham().getMaSanPham().trim();
+            String maSP = ct.getSanPham().getMaSanPham();
             if (ct.getSoLuongDoiTra() <= 0) {
                 throw new IllegalArgumentException("Số lượng đổi trả phải lớn hơn 0 cho sản phẩm " + maSP);
             }
@@ -1777,12 +1931,6 @@ public class HoaDonDAO {
             }
             if (ct.getTienHoanLai() == null || ct.getTienHoanLai().compareTo(BigDecimal.ZERO) < 0) {
                 throw new IllegalArgumentException("Tiền hoàn chi tiết không được âm cho sản phẩm " + maSP);
-            }
-            int tongCu = tongTraTheoSP.getOrDefault(maSP, 0);
-            try {
-                tongTraTheoSP.put(maSP, Math.addExact(tongCu, ct.getSoLuongDoiTra()));
-            } catch (ArithmeticException overflow) {
-                throw new IllegalArgumentException("Tổng số lượng đổi trả vượt giới hạn cho sản phẩm " + maSP, overflow);
             }
             tongGiaTriChiTiet = tongGiaTriChiTiet.add(ct.getTienHoanLai());
         }
@@ -1808,45 +1956,30 @@ public class HoaDonDAO {
         pdt.setPhuongThucHoanTien(bus.TaiChinhHoaDonBus.chuanHoaPhuongThucHoan(
                 pdt.getPhuongThucHoanTien(), tienHoanDung.compareTo(BigDecimal.ZERO) > 0));
 
-        // Kiểm tra tổng số lượng đổi trả không vượt quá số lượng đã mua trừ đi đã trả trước đó
-        String sqlCheckDaMua = "SELECT COALESCE(SUM(soLuong), 0) FROM ChiTietHoaDon_SanPham WHERE maHoaDon = ? AND maSanPham = ?";
-        String sqlCheckDaTra = "SELECT COALESCE(SUM(ct.soLuongDoiTra), 0) FROM ChiTietDoiTra ct "
-                + "JOIN PhieuDoiTra p ON ct.maPhieuDoiTra = p.maPhieuDoiTra "
-                + "WHERE p.maHoaDonGoc = ? AND ct.maSanPham = ?";
-        try (PreparedStatement psMua = conn.prepareStatement(sqlCheckDaMua);
-             PreparedStatement psTra = conn.prepareStatement(sqlCheckDaTra)) {
-            for (java.util.Map.Entry<String, Integer> entry : tongTraTheoSP.entrySet()) {
-                String maSP = entry.getKey();
-                int soLuongTraHienTai = entry.getValue();
-
-                psMua.setString(1, pdt.getHoaDonGoc().getMaHoaDon());
-                psMua.setString(2, maSP);
-                int daMua = 0;
-                try (ResultSet rs = psMua.executeQuery()) {
-                    if (rs.next()) daMua = rs.getInt(1);
-                }
-
-                psTra.setString(1, pdt.getHoaDonGoc().getMaHoaDon());
-                psTra.setString(2, maSP);
-                int daTra = 0;
-                try (ResultSet rs = psTra.executeQuery()) {
-                    if (rs.next()) daTra = rs.getInt(1);
-                }
-
-                if (daTra + soLuongTraHienTai > daMua) {
-                    throw new IllegalArgumentException("Tổng số lượng đổi trả sản phẩm [" + maSP + "] là "
-                            + soLuongTraHienTai + " vượt quá số lượng còn được phép trả ("
-                            + Math.max(0, daMua - daTra) + ") của hóa đơn " + pdt.getHoaDonGoc().getMaHoaDon());
-                }
-            }
-        }
-
         boolean coCotMoRong = coCotMoRongPhieuDoiTra(conn);
         if (!coCotMoRong) {
             throw new SQLException("CSDL chưa có schema đổi trả Phase 1/2. Hãy tạo lại CSDL bằng sql/HeThongQuanLyThuCung.sql; không thể ghi thiếu phương thức và tiền hoàn thực tế.");
         }
+        if (hoaDonDoi != null && maKhachGoc != null
+                && (hoaDonDoi.getKhachHang() == null
+                    || !maKhachGoc.equalsIgnoreCase(hoaDonDoi.getKhachHang().getMaKhachHang()))) {
+            throw new IllegalArgumentException("Hóa đơn đổi hàng phải dùng đúng khách của hóa đơn gốc.");
+        }
+        ReturnQuote quote = tinhBuTruDoiTra(conn, pdt.getHoaDonGoc().getMaHoaDon(), giaTriHangTra, diemDung, true);
+        if (buTruDaBao != null && quote.credit().compareTo(buTruDaBao) != 0) {
+            throw new IllegalStateException("Số dư điểm hoặc tiền bù trừ đã thay đổi. Hãy đối soát lại trước khi thu/hoàn tiền.");
+        }
+        BigDecimal net = quote.credit().subtract(giaTriHangDoi);
+        BigDecimal refund = net.max(BigDecimal.ZERO);
+        pdt.setTienHoanThucTe(refund);
+        pdt.setTongTienHoan(refund);
+        pdt.setTienKhachTraThem(net.negate().max(BigDecimal.ZERO));
+        pdt.setPhuongThucHoanTien(bus.TaiChinhHoaDonBus.chuanHoaPhuongThucHoan(
+                pdt.getPhuongThucHoanTien(), refund.signum() > 0));
+        if (hoaDonDoi != null) hoaDonDoi.setTienBuTruDoiTra(quote.credit());
+        truDiemTraHang(conn, quote);
         String sqlPhieu = "INSERT INTO PhieuDoiTra (maPhieuDoiTra, maHoaDonGoc, maNhanVienTiepNhan, ngayDoiTra, lyDoDoiTra, tongTienHoan, trangThaiDoiTra, giaTriHangTra, giaTriHangDoi, tienHoanThucTe, tienKhachTraThem, phuongThucHoanTien) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        String sqlCT = "INSERT INTO ChiTietDoiTra (maPhieuDoiTra, maSanPham, soLuongDoiTra, tienHoanLai, soLo, soLuongCoSoHoan, maQuyDoi) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        String sqlCT = "INSERT INTO ChiTietDoiTra (maPhieuDoiTra, maSanPham, soLuongDoiTra, tienHoanLai, soLo, soLuongCoSoHoan, maQuyDoi, lyDoChiTiet) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         String sqlHoanLo = "UPDATE LoHang SET soLuongTon = soLuongTon + ? WHERE soLo = ? AND maSanPham = ?";
 
         try (PreparedStatement ps = conn.prepareStatement(sqlPhieu)) {
@@ -1871,58 +2004,77 @@ public class HoaDonDAO {
         if (pdt.getDsChiTietDoiTra() == null || pdt.getDsChiTietDoiTra().isEmpty()) {
             throw new IllegalArgumentException("Phiếu đổi trả phải có ít nhất một mặt hàng");
         }
+        String sqlPhanBo = """
+                INSERT INTO PhanBoDoiTra(maPhieuDoiTra,maSanPham,maQuyDoi,soLoDongTra,
+                    maHoaDonGoc,soLo,soLuongCoSoDaTra,soLuongCoSoHoan) VALUES (?,?,?,?,?,?,?,?)
+                """;
         try (PreparedStatement psCT = conn.prepareStatement(sqlCT);
-             PreparedStatement psKho = conn.prepareStatement(sqlHoanLo)) {
+             PreparedStatement psKho = conn.prepareStatement(sqlHoanLo);
+             PreparedStatement psPhanBo = conn.prepareStatement(sqlPhanBo)) {
             for (ChiTietDoiTra ct : pdt.getDsChiTietDoiTra()) {
-                if (ct.getSanPham() == null || ct.getSanPham().getMaSanPham() == null) {
-                    throw new IllegalArgumentException("Chi tiết đổi trả chưa xác định sản phẩm");
+                String maSP = ct.getSanPham().getMaSanPham().trim();
+                String invoice = pdt.getHoaDonGoc().getMaHoaDon();
+                List<ReturnAllocation> lots = resolveReturnAllocations(conn, invoice, ct);
+                ReturnAllocation original = lots.get(0);
+                int requested = Math.toIntExact(Math.multiplyExact((long) ct.getSoLuongDoiTra(), original.tyLe()));
+                boolean restock = ct.getSoLuongCoSoHoan() > 0;
+                if (restock && ct.getSoLuongCoSoHoan() != requested) {
+                    throw new IllegalArgumentException("Số lượng hoàn kho không khớp quy cách gốc " + original.maQuyDoi());
                 }
-                String maSPCT = ct.getSanPham().getMaSanPham().trim();
-                // PK kép (maPhieuDoiTra, maSanPham, maQuyDoi, soLo): lấy ĐVT + lô từ dòng xuất lô của HĐ gốc
-                String maHDGoc = pdt.getHoaDonGoc() != null ? pdt.getHoaDonGoc().getMaHoaDon() : null;
-                String soLoCT = (ct.getSoLo() != null && !ct.getSoLo().isBlank()) ? ct.getSoLo().trim() : null;
-                String maQuyDoiCT = (ct.getQuyDoiDonVi() != null && ct.getQuyDoiDonVi().getMaQuyDoi() != null
-                        && !ct.getQuyDoiDonVi().getMaQuyDoi().isBlank()) ? ct.getQuyDoiDonVi().getMaQuyDoi().trim() : null;
-                if ((soLoCT == null || maQuyDoiCT == null) && maHDGoc != null) {
-                    String sqlGoc = "SELECT TOP 1 maQuyDoi, soLo FROM ChiTietXuatLo WHERE maHoaDon = ? AND maSanPham = ?"
-                            + (soLoCT != null ? " AND soLo = ?" : "") + " ORDER BY soLuongXuatCoSo DESC";
-                    try (PreparedStatement psGoc = conn.prepareStatement(sqlGoc)) {
-                        psGoc.setString(1, maHDGoc);
-                        psGoc.setString(2, maSPCT);
-                        if (soLoCT != null) psGoc.setString(3, soLoCT);
-                        try (ResultSet rsGoc = psGoc.executeQuery()) {
-                            if (rsGoc.next()) {
-                                if (maQuyDoiCT == null) maQuyDoiCT = rsGoc.getString("maQuyDoi");
-                                if (soLoCT == null) soLoCT = rsGoc.getString("soLo");
-                            }
-                        }
-                    }
+                if (ct.getTienHoanLai().compareTo(original.donGiaLucBan()
+                        .multiply(BigDecimal.valueOf(ct.getSoLuongDoiTra()))) > 0) {
+                    throw new IllegalArgumentException("Tiền hoàn vượt giá đã bán của quy cách " + original.maQuyDoi());
                 }
-                if (maQuyDoiCT == null) {
-                    maQuyDoiCT = resolveQuyDoiTrongTransaction(conn, maSPCT, null).getMaQuyDoi();
-                }
-                if (soLoCT == null) {
-                    throw new SQLException("Không xác định được lô gốc của " + maSPCT + " trong hóa đơn " + maHDGoc);
-                }
-                // RET-03: chỉ hàng nguyên tem (soLuongCoSoHoan > 0) mới cộng lại tồn bán được
-                boolean canHoanKho = ct.getSoLuongCoSoHoan() > 0;
-                psCT.setString(1, pdt.getMaPhieuDoiTra());
-                psCT.setString(2, maSPCT);
-                psCT.setInt(3, ct.getSoLuongDoiTra());
-                psCT.setBigDecimal(4, ct.getTienHoanLai());
-                psCT.setString(5, soLoCT);
-                psCT.setInt(6, canHoanKho ? ct.getSoLuongCoSoHoan() : 0);
-                psCT.setString(7, maQuyDoiCT);
-                if (psCT.executeUpdate() != 1) {
-                    throw new SQLException("Không thể ghi chi tiết đổi trả " + pdt.getMaPhieuDoiTra() + "/" + ct.getSanPham().getMaSanPham());
+                if (restock && bus.DoiTraBus.khongDuDieuKienNhapKho(ct.getLyDoChiTiet())) {
+                    throw new IllegalArgumentException("Sản phẩm lỗi/hỏng không được nhập lại vào tồn bán được.");
                 }
 
-                if (canHoanKho) {
-                    psKho.setInt(1, ct.getSoLuongCoSoHoan());
-                    psKho.setString(2, soLoCT);
-                    psKho.setString(3, maSPCT);
-                    if (psKho.executeUpdate() != 1) {
-                        throw new SQLException("Không tìm thấy đúng lô gốc " + ct.getSoLo() + " để hoàn kho");
+                var allocations = new ArrayList<RestockAllocation>();
+                int remaining = requested;
+                int totalRestocked = 0;
+                for (ReturnAllocation lot : lots) {
+                    int taken = (int) Math.min(remaining, lot.conLai());
+                    if (taken == 0) continue;
+                    int returned = restock && lot.conHan() ? taken : 0;
+                    allocations.add(new RestockAllocation(lot.soLo(), taken, returned));
+                    totalRestocked += returned;
+                    remaining -= taken;
+                    if (remaining == 0) break;
+                }
+                if (remaining != 0) {
+                    throw new IllegalArgumentException("Số lượng trả vượt phần còn lại của quy cách " + original.maQuyDoi());
+                }
+                String anchor = allocations.get(0).soLo();
+                psCT.setString(1, pdt.getMaPhieuDoiTra());
+                psCT.setString(2, maSP);
+                psCT.setInt(3, ct.getSoLuongDoiTra());
+                psCT.setBigDecimal(4, ct.getTienHoanLai());
+                psCT.setString(5, anchor);
+                psCT.setInt(6, totalRestocked);
+                psCT.setString(7, original.maQuyDoi());
+                psCT.setString(8, ct.getLyDoChiTiet());
+                if (psCT.executeUpdate() != 1) {
+                    throw new SQLException("Không thể ghi chi tiết đổi trả " + pdt.getMaPhieuDoiTra() + "/" + maSP);
+                }
+                for (RestockAllocation allocation : allocations) {
+                    psPhanBo.setString(1, pdt.getMaPhieuDoiTra());
+                    psPhanBo.setString(2, maSP);
+                    psPhanBo.setString(3, original.maQuyDoi());
+                    psPhanBo.setString(4, anchor);
+                    psPhanBo.setString(5, invoice);
+                    psPhanBo.setString(6, allocation.soLo());
+                    psPhanBo.setInt(7, allocation.daTra());
+                    psPhanBo.setInt(8, allocation.hoanKho());
+                    if (psPhanBo.executeUpdate() != 1) {
+                        throw new SQLException("Không lưu được phân bổ trả cho lô " + allocation.soLo());
+                    }
+                    if (allocation.hoanKho() > 0) {
+                        psKho.setInt(1, allocation.hoanKho());
+                        psKho.setString(2, allocation.soLo());
+                        psKho.setString(3, maSP);
+                        if (psKho.executeUpdate() != 1) {
+                            throw new SQLException("Không tìm thấy đúng lô gốc " + allocation.soLo() + " để hoàn kho");
+                        }
                     }
                 }
             }

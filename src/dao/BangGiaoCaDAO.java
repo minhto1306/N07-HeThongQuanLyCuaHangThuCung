@@ -84,7 +84,7 @@ public class BangGiaoCaDAO {
     public boolean updateBangGiaoCaToanDien(BangGiaoCa giaoCa) throws SQLException {
         String sql = "UPDATE BangGiaoCa SET tienDauCa=?, tienCuoiCaThucTe=?, tienChenhLech=?, " +
                      "tienThuTienMat=?, tienChuyenKhoan=?, tienHoanTra=?, lyDoChenhLech=?, gioBatDauCa=?, " +
-                     "gioKetThucThucTe=?, trangThai=? WHERE maGiaoCa=?";
+                     "gioKetThucThucTe=?, trangThai=? WHERE maGiaoCa=? AND trangThai IN ('DANG_MO','CHO_DUYET')";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setBigDecimal(1, giaoCa.getTienDauCa());
@@ -100,6 +100,19 @@ public class BangGiaoCaDAO {
             ps.setString(10, giaoCa.getTrangThai() != null ? giaoCa.getTrangThai() : "CHO_DUYET");
             ps.setString(11, giaoCa.getMaGiaoCa());
             return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean suaKiemDemChoDuyet(BangGiaoCa ca, String maNhanVien) throws SQLException {
+        String sql = "UPDATE BangGiaoCa SET tienCuoiCaThucTe=?, tienChenhLech=?, lyDoChenhLech=? "
+                + "WHERE maGiaoCa=? AND maNhanVien=? AND trangThai='CHO_DUYET'";
+        try (Connection conn = DBConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBigDecimal(1, ca.getTienCuoiCaThucTe());
+            ps.setBigDecimal(2, bus.GiaoCaBus.tinhTienChenhLech(ca));
+            ps.setString(3, ca.getLyDoChenhLech());
+            ps.setString(4, ca.getMaGiaoCa());
+            ps.setString(5, maNhanVien);
+            return ps.executeUpdate() == 1;
         }
     }
 
@@ -509,13 +522,24 @@ public class BangGiaoCaDAO {
      * Cập nhật trạng thái Quản lý duyệt đối soát ca vào cột lyDoChenhLech của BangGiaoCa
      */
     public boolean duyetGiaoCa(String maGiaoCa, String maQuanLy, LocalDateTime thoiGianDuyet) {
+        return duyetGiaoCa(maGiaoCa, maQuanLy, thoiGianDuyet, null);
+    }
+
+    public boolean duyetGiaoCa(String maGiaoCa, String maQuanLy, LocalDateTime thoiGianDuyet, BangGiaoCa banDaXem) {
         String sql = "UPDATE BangGiaoCa SET trangThai='DA_DUYET', maQuanLyDuyet=?, thoiGianDuyet=? " +
                      "WHERE maGiaoCa=? AND trangThai='CHO_DUYET'";
+        if (banDaXem != null) {
+            sql += " AND tienCuoiCaThucTe=? AND COALESCE(lyDoChenhLech,N'')=?";
+        }
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maQuanLy);
             ps.setTimestamp(2, Timestamp.valueOf(thoiGianDuyet != null ? thoiGianDuyet : LocalDateTime.now()));
             ps.setString(3, maGiaoCa);
+            if (banDaXem != null) {
+                ps.setBigDecimal(4, banDaXem.getTienCuoiCaThucTe());
+                ps.setString(5, banDaXem.getLyDoChenhLech() == null ? "" : banDaXem.getLyDoChenhLech());
+            }
             return ps.executeUpdate() > 0;
         } catch (Exception e) {
             System.err.println("[BangGiaoCaDAO] Lỗi cập nhật duyệt ca: " + e.getMessage());
