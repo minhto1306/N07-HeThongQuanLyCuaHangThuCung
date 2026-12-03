@@ -286,10 +286,16 @@ public final class TestDbHarness {
                          "DECLARE @DatabaseDich SYSNAME = N'" + EXPECTED_TEST_DB + "';");
         if (demoMode) {
             sqlToRun = sqlToRun
+                    .replace("DECLARE @CheDoChay NVARCHAR(50) = N'AUTO';",
+                             "DECLARE @CheDoChay NVARCHAR(50) = N'DEMO_DATA';")
                     .replace("DECLARE @CheDoChay NVARCHAR(50) = N'SCHEMA_ONLY';",
                              "DECLARE @CheDoChay NVARCHAR(50) = N'DEMO_DATA';")
                     .replace("DECLARE @XacNhanDemo NVARCHAR(100) = NULL;",
                              "DECLARE @XacNhanDemo NVARCHAR(100) = N'PETSHOP_MIO_DEMO_FRESH_ONLY';");
+        } else {
+            sqlToRun = sqlToRun
+                    .replace("DECLARE @CheDoChay NVARCHAR(50) = N'AUTO';",
+                             "DECLARE @CheDoChay NVARCHAR(50) = N'SCHEMA_ONLY';");
         }
 
         String[] batches = GO_BATCH_SPLITTER.split(sqlToRun);

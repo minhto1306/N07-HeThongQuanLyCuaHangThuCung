@@ -36,7 +36,7 @@ public final class F1StaticAndSchemaE2ETest {
         return List.of(
                 // Tier 1 (Happy Path / Core Invariants)
                 new TestCase("F1-T1-01", "Tier1", "F1", "SQL-01",
-                        "SETUP_CHAY_NGAY_CTRL_A_F5.sql contains no destructive SINGLE_USER or DROP DATABASE",
+                        "HeThongQuanLyCuaHangThuCung.sql contains no destructive SINGLE_USER or DROP DATABASE",
                         F1StaticAndSchemaE2ETest::testSql01NoDestructiveDrop),
                 new TestCase("F1-T1-02", "Tier1", "F1", "SEC-01",
                         "Tracked vnpay.properties and vietqr.properties contain no live secrets",
@@ -71,13 +71,13 @@ public final class F1StaticAndSchemaE2ETest {
     }
 
     private static void testSql01NoDestructiveDrop() throws Exception {
-        String content = Files.readString(Path.of("sql", "SETUP_CHAY_NGAY_CTRL_A_F5.sql"), StandardCharsets.UTF_8);
+        String content = Files.readString(Path.of("sql", "HeThongQuanLyCuaHangThuCung.sql"), StandardCharsets.UTF_8);
         String noBlockComments = content.replaceAll("/\\*.*?\\*/", " ");
         String noComments = noBlockComments.replaceAll("(?m)--.*$", "");
         assertFalse(Pattern.compile("(?i)\\bSINGLE_USER\\b").matcher(noComments).find(),
-                "SQL-01 violated: SET SINGLE_USER found in sql/SETUP_CHAY_NGAY_CTRL_A_F5.sql");
+                "SQL-01 violated: SET SINGLE_USER found in sql/HeThongQuanLyCuaHangThuCung.sql");
         assertFalse(Pattern.compile("(?i)\\bDROP\\s+DATABASE\\b").matcher(noComments).find(),
-                "SQL-01 violated: DROP DATABASE found in sql/SETUP_CHAY_NGAY_CTRL_A_F5.sql");
+                "SQL-01 violated: DROP DATABASE found in sql/HeThongQuanLyCuaHangThuCung.sql");
     }
 
     private static void testSec01NoTrackedLiveSecrets() throws Exception {

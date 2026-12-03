@@ -1,26 +1,35 @@
 -- ======================================================================================
--- HỆ THỐNG QUẢN LÝ CỬA HÀNG THÚ CƯNG MIO - NHÓM 07
--- Chạy trọn file trong một kết nối SSMS hoặc sqlcmd -b.
--- Tạo catalog đích riêng trước, rồi chọn nó trong kết nối. Script không tạo hoặc đổi catalog.
--- Tại cửa sổ đã chọn đích, đọc SELECT SERVERPROPERTY(N'ServerName'), DB_NAME()
--- và đối chiếu với đích được phép trước khi điền rõ hai literal @InstanceDich và @DatabaseDich.
--- SCHEMA_ONLY chỉ tạo/nâng cấp cấu trúc. Với DEMO_DATA, đầu tiên chạy SCHEMA_ONLY
--- trên catalog mới QuanLyCuaHangThuCung_Test, QuanLyCuaHangThuCung_Dev
--- hoặc catalog kiểm thử riêng theo tên QuanLyCuaHangThuCung_SchemaAudit_<nhãn>Demo,
--- dùng BootstrapAdminAccount để tạo NV001 và xác nhận fresh-only bằng @XacNhanDemo.
+-- HỆ THỐNG QUẢN LÝ CỬA HÀNG THÚ CƯNG MIO - NHÓM 07 (FILE SQL HỢP NHẤT DUY NHẤT)
+-- Mở trong SSMS -> nhấn Ctrl+A -> F5 là chạy hoàn chỉnh từ đầu đến cuối:
+--   * Nếu đang ở master/tempdb/model/msdb: tự tạo [QuanLyCuaHangThuCung] nếu chưa có và USE vào đó.
+--   * Nếu đã chọn sẵn DB đích (QuanLyCuaHangThuCung, _Test, _Dev, _SchemaAudit_%): giữ nguyên DB đang chọn.
+--   * Chế độ mặc định @CheDoChay = N'AUTO': tự tạo/nâng cấp đủ 35 bảng; nếu DB còn trống thì
+--     tự bootstrap NV001 + nạp bộ dữ liệu mẫu + kích hoạt tài khoản demo (Admin@123).
+--     Nếu DB đã có dữ liệu nghiệp vụ thì chỉ nâng cấp cấu trúc an toàn, không xóa hay ghi đè data.
 -- ======================================================================================
 
 SET NOEXEC OFF; -- Chỉ mở lại khi bắt đầu lần chạy, trước khi xác minh lại toàn bộ đích.
+GO
+
+IF DB_ID() <= 4
+BEGIN
+    IF DB_ID(N'QuanLyCuaHangThuCung') IS NULL
+        CREATE DATABASE [QuanLyCuaHangThuCung];
+END
+GO
+
+IF DB_ID() <= 4
+    USE [QuanLyCuaHangThuCung];
 GO
 
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 
-DECLARE @InstanceDich SYSNAME = NULL;
-DECLARE @DatabaseDich SYSNAME = NULL;
-DECLARE @CheDoChay NVARCHAR(50) = N'SCHEMA_ONLY';
-DECLARE @XacNhanDemo NVARCHAR(100) = NULL; -- DEMO_DATA cần PETSHOP_MIO_DEMO_FRESH_ONLY.
+DECLARE @InstanceDich SYSNAME = CONVERT(SYSNAME, SERVERPROPERTY(N'ServerName'));
+DECLARE @DatabaseDich SYSNAME = DB_NAME();
+DECLARE @CheDoChay NVARCHAR(50) = N'AUTO'; -- 'AUTO' (mặc định Ctrl+A F5), 'SCHEMA_ONLY', hoặc 'DEMO_DATA'.
+DECLARE @XacNhanDemo NVARCHAR(100) = N'PETSHOP_MIO_DEMO_FRESH_ONLY';
 DECLARE @InstanceHienTai SYSNAME = CONVERT(SYSNAME, SERVERPROPERTY(N'ServerName'));
 DECLARE @DatabaseHienTai SYSNAME = DB_NAME();
 
@@ -43,8 +52,8 @@ BEGIN TRY
        (@DatabaseHienTai NOT IN (N'QuanLyCuaHangThuCung', N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
         AND @DatabaseHienTai NOT LIKE N'QuanLyCuaHangThuCung[_]SchemaAudit[_]%')
         THROW 50015, N'Catalog hiện tại không thuộc danh sách PetShop được phép chạy setup.', 1;
-    IF @CheDoChay IS NULL OR @CheDoChay NOT IN (N'SCHEMA_ONLY', N'DEMO_DATA')
-        THROW 50015, N'CheDo chỉ được là SCHEMA_ONLY hoặc DEMO_DATA.', 1;
+    IF @CheDoChay IS NULL OR @CheDoChay NOT IN (N'AUTO', N'SCHEMA_ONLY', N'DEMO_DATA')
+        THROW 50015, N'CheDo chỉ được là AUTO, SCHEMA_ONLY hoặc DEMO_DATA.', 1;
 
     IF @CheDoChay = N'DEMO_DATA'
     BEGIN
@@ -72,6 +81,10 @@ BEGIN TRY
                OR EXISTS (SELECT 1 FROM dbo.ThuCung WHERE maThuCung<>N''TC000'')
                 THROW 50013,N''Database không còn trống; từ chối DEMO_DATA.'',1;';
         EXEC sys.sp_set_session_context N'XacNhanDemo', @XacNhanDemo;
+    END
+    ELSE IF @CheDoChay = N'AUTO'
+    BEGIN
+        EXEC sys.sp_set_session_context N'XacNhanDemo', N'PETSHOP_MIO_DEMO_FRESH_ONLY';
     END
 
     EXEC sys.sp_set_session_context N'CheDo', @CheDoChay;
@@ -1144,18 +1157,36 @@ GO
 -- ======================================================================================
 -- PHẦN III: BỘ DỮ LIỆU MẪU ĐỒNG BỘ THỰC TẾ (SYNCHRONIZED REALISTIC DEMO DATA)
 -- ======================================================================================
-IF CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50)) = N'DEMO_DATA'
+DECLARE @CheDoThucThi NVARCHAR(50) = CAST(SESSION_CONTEXT(N'CheDo') AS NVARCHAR(50));
+DECLARE @DbDaCoDuLieu BIT = CASE
+    WHEN EXISTS (SELECT 1 FROM HoaDon) OR EXISTS (SELECT 1 FROM SanPham) OR EXISTS (SELECT 1 FROM KhachHang)
+      OR EXISTS (SELECT 1 FROM BangGiaoCa) OR EXISTS (SELECT 1 FROM TaiKhoan WHERE maTaiKhoan<>N'NV001')
+      OR EXISTS (SELECT 1 FROM ThuCung WHERE maThuCung<>N'TC000')
+    THEN 1 ELSE 0 END;
+
+IF @CheDoThucThi = N'AUTO' AND @DbDaCoDuLieu = 0
 BEGIN
-    IF DB_NAME() NOT IN (N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
+    IF NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE maTaiKhoan=N'NV001')
+        INSERT INTO TaiKhoan (maTaiKhoan, soDienThoai, email, matKhau, vaiTro, trangThaiHoatDong)
+        VALUES (N'NV001', N'0901234567', N'minh.quanly@miopet.vn',
+                N'PBKDF2$65536$08fcaf0d3beaac2a7949e4fa5cf02565$1f6752d7b3cd306bf54f97b1fc1e284b7070f0466a46a137e6dc5302f395f945',
+                N'NVQL', 1);
+    IF NOT EXISTS (SELECT 1 FROM NhanVien WHERE maNhanVien=N'NV001')
+        INSERT INTO NhanVien (maNhanVien, hoTen, chucVu, soDienThoai, email, maTaiKhoan)
+        VALUES (N'NV001', N'Lê Khãi Minh', N'Quản lý cửa hàng', N'0901234567', N'minh.quanly@miopet.vn', N'NV001');
+END
+
+IF @CheDoThucThi = N'DEMO_DATA' OR (@CheDoThucThi = N'AUTO' AND @DbDaCoDuLieu = 0)
+BEGIN
+    IF @CheDoThucThi = N'DEMO_DATA'
+       AND DB_NAME() NOT IN (N'QuanLyCuaHangThuCung_Test', N'QuanLyCuaHangThuCung_Dev')
        AND DB_NAME() NOT LIKE N'QuanLyCuaHangThuCung[_]SchemaAudit[_]%Demo'
         THROW 50010, N'DEMO_DATA chỉ được chạy trên đúng database Test/Dev đã quy định.', 1;
     IF CAST(SESSION_CONTEXT(N'XacNhanDemo') AS NVARCHAR(100)) <> N'PETSHOP_MIO_DEMO_FRESH_ONLY'
         THROW 50011, N'Thiếu xác nhận DEMO fresh-only trong session.', 1;
     IF NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE maTaiKhoan=N'NV001' AND vaiTro=N'NVQL' AND trangThaiHoatDong=1 AND matKhau LIKE N'PBKDF2$%')
         THROW 50012, N'Phải tạo NV001 an toàn bằng BootstrapAdminAccount trước khi nạp demo.', 1;
-    IF EXISTS (SELECT 1 FROM HoaDon) OR EXISTS (SELECT 1 FROM SanPham) OR EXISTS (SELECT 1 FROM KhachHang)
-       OR EXISTS (SELECT 1 FROM BangGiaoCa) OR EXISTS (SELECT 1 FROM TaiKhoan WHERE maTaiKhoan<>N'NV001')
-       OR EXISTS (SELECT 1 FROM ThuCung WHERE maThuCung<>N'TC000')
+    IF @DbDaCoDuLieu = 1
         THROW 50013, N'Database không còn trống; từ chối xóa hoặc ghi đè dữ liệu.', 1;
 
     PRINT N'>>> BẮT ĐẦU NẠP BỘ DỮ LIỆU MẪU ĐỒNG BỘ PETSHOP MIO VÀO DATABASE [' + DB_NAME() + N']...';
@@ -2165,6 +2196,13 @@ BEGIN
     UPDATE BangCapSo SET soHienTai = 0  WHERE loaiMa = 'GDTT';
 
     COMMIT TRANSACTION;
+    IF @CheDoThucThi = N'AUTO'
+    BEGIN
+        UPDATE TaiKhoan
+        SET trangThaiHoatDong = 1,
+            soLanDangNhapSai = 0,
+            matKhau = N'PBKDF2$65536$08fcaf0d3beaac2a7949e4fa5cf02565$1f6752d7b3cd306bf54f97b1fc1e284b7070f0466a46a137e6dc5302f395f945';
+    END
     EXEC sys.sp_set_session_context N'PetshopDemoReady', 1;
     PRINT N'>>> ĐÃ NẠP THÀNH CÔNG BỘ DỮ LIỆU MẪU ĐỒNG BỘ THỰC TẾ PETSHOP MIO!';
     END TRY
@@ -2175,7 +2213,7 @@ BEGIN
 END
 ELSE
 BEGIN
-    PRINT N'>>> CHẾ ĐỘ THỰC THI HIỆN TẠI LÀ SCHEMA_ONLY. BỎ QUA NẠP DEMO DATA AN TOÀN.';
+    PRINT N'>>> BỎ QUA NẠP DEMO DATA AN TOÀN (SCHEMA_ONLY HOẶC DATABASE ĐÃ CÓ DỮ LIỆU).';
 END
 GO
 
