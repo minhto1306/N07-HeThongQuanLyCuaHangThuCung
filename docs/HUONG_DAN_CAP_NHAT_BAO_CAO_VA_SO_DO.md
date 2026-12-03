@@ -102,7 +102,7 @@ sequenceDiagram
     opt Sản phẩm có >= 2 QuyDoiDonVi
         POS->>DLG: Mở chọn ĐVT (focus tblDonVi)
         NV->>DLG: Chọn ĐVT + Enter
-        DLG-->>POS: Trả về SanPhamCatalogItem
+        DLG-->>POS: Trả về CatalogItem
     end
 
     POS->>POS: themSanPhamVaoGio() (kiểm tra dị ứng + tổng tồn cơ sở toàn giỏ)
@@ -137,11 +137,11 @@ sequenceDiagram
 | Lớp (`Package`) | Thuộc tính / Phương thức mới cần bổ sung vào Class Diagram |
 | :--- | :--- |
 | **`bus.BanHangBus`** | `+ BARCODE_HTTP_PORT: int = 8765`<br>`+ dangKyNhanBarcodeTuXa(Consumer<String>): void`<br>`- trichXuatMaQuet(String): String`<br>`- guiPhanHoiHttp(HttpExchange, int, String): void` |
-| **`gui.BanHangPOSPanel`** | `+ chonTabPOS(): void`<br>`- xuLyQuetBarcode(String): void`<br>`- themSanPhamVaoGio(SanPhamCatalogItem): boolean`<br>`- focusOQuetBarcode(): void` |
+| **`gui.BanHangPOSPanel`** | `+ chonTabPOS(): void`<br>`- xuLyQuetBarcode(String): void`<br>`- themSanPhamVaoGio(CatalogItem): boolean`<br>`- focusOQuetBarcode(): void` |
 | **`gui.ChonDonViTinhDialog`** | `+ windowOpened` tự focus `tblDonVi` hỗ trợ chọn bằng phím |
 | **`dao.SanPhamDAO`** | `+ getSanPhamById(String): SanPham` (`LEFT JOIN DanhMucHang`)<br>`+ findByMaVachHoacMaSP(String): SanPham` (`LTRIM(RTRIM(maVach))`)<br>`+ layDanhSachSanPhamCatalogPOS(): List<SanPhamCatalogItem>` |
-| **`bus.KhoLoHangBus`** | `+ capNhatSanPham(SanPham): void`<br>`+ xoaSanPham(String): void`<br>`+ xuatBangTemHtml(Path): Path` (tự gọi sau Thêm/Sửa/Xóa SP) |
-| **`gui.KhoLoHangPanel`** | Nút & handler: `Sửa SP`, `Xóa SP`, `Bảng tem HTML`, `moDialogSuaSanPham()`, `xuLyXoaSanPham()` |
+| **`bus.KhoLoHangBus`** | `+ capNhatSanPham(SanPham): boolean`<br>`+ xoaSanPham(String): boolean`<br>`+ xuatBangTemHtml(Path): Path` (tự gọi sau Thêm/Sửa/Xóa SP) |
+| **`gui.KhoLoHangPanel`** | Nút & handler: `Sửa SP`, `Xóa SP`, `Bảng tem HTML`, `xoaSanPhamDangChon()` |
 | **`gui.ThietLapQuyDoiDialog`** | `QuyDoiItem.maQuyDoi`, fallback ĐVT cơ sở `tyLe <= 1`, `+ xuLyXoaQuyDoi(): void` |
 | **`bus.ThuCungBus`** | `+ layThuCungById(String): ThuCung`<br>`+ capNhatThuCung(ThuCung): boolean`<br>`+ xoaThuCung(String): boolean` (soft-delete `trangThaiNuoi`) |
 | **`gui.ThuCungDichVuPanel`** | Nút & handler: `Sửa Thú cưng` (`moDialogSuaThuCung`), `Ngừng theo dõi / Xóa` (`xuLyXoaThuCung`) |
