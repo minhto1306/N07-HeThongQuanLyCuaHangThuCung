@@ -412,60 +412,101 @@ public class KhoLoHangBus {
                 : java.nio.file.Path.of("docs", "BANG_TEM_MA_VACH_50_SP.html");
         try {
             List<SanPham> ds = sanPhamDAO.getAllSanPham();
-            StringBuilder cards = new StringBuilder();
-            java.text.DecimalFormat df = new java.text.DecimalFormat("#,### đ");
+            java.util.Map<String, String> catLabels = new java.util.TreeMap<>();
+            java.util.Map<String, List<SanPham>> grouped = new java.util.TreeMap<>();
             for (SanPham sp : ds) {
-                String ma = sp.getMaSanPham() != null ? sp.getMaSanPham() : "";
-                String ten = sp.getTenSanPham() != null ? sp.getTenSanPham() : "";
-                String mv = sp.getMaVach() != null ? sp.getMaVach().trim() : "";
-                String dm = sp.getDanhMucHang() != null && sp.getDanhMucHang().getMaDanhMuc() != null
-                        ? sp.getDanhMucHang().getMaDanhMuc() : "";
-                long gia = sp.getGiaBanCoSo() != null ? sp.getGiaBanCoSo().longValue() : 0L;
-                String search = escapeHtml((ma + " " + ten + " " + mv).toLowerCase());
-                String barcodeSvg = laMaEan8HopLe(mv)
-                        ? renderEan8Svg(mv)
-                        : ("<div style='padding:18px 0;font-family:Consolas,monospace;font-weight:700'>"
-                            + escapeHtml(mv.isEmpty() ? ma : mv) + "</div>");
-                cards.append("    <div class=\"card\" data-search=\"").append(search).append("\">\n")
-                        .append("      <div class=\"meta\"><span>").append(escapeHtml(ma))
-                        .append(dm.isEmpty() ? "" : " · " + escapeHtml(dm))
-                        .append("</span><span class=\"price\">").append(escapeHtml(df.format(gia)))
-                        .append("</span></div>\n")
-                        .append("      <div class=\"name\">").append(escapeHtml(ten)).append("</div>\n")
-                        .append("      <div class=\"barcode\">").append(barcodeSvg).append("</div>\n")
-                        .append("    </div>\n");
+                String maDM = sp.getDanhMucHang() != null && sp.getDanhMucHang().getMaDanhMuc() != null
+                        ? sp.getDanhMucHang().getMaDanhMuc().trim() : "KHAC";
+                String tenDM = sp.getDanhMucHang() != null && sp.getDanhMucHang().getTenDanhMuc() != null
+                        ? sp.getDanhMucHang().getTenDanhMuc().trim() : "Chưa phân loại";
+                catLabels.putIfAbsent(maDM, maDM.equals("KHAC") ? tenDM : (maDM + " — " + tenDM));
+                grouped.computeIfAbsent(maDM, k -> new java.util.ArrayList<>()).add(sp);
             }
+
+            StringBuilder catOptions = new StringBuilder();
+            catOptions.append("<option value=\"\">Tất cả danh mục (").append(ds.size()).append(")</option>");
+            StringBuilder sections = new StringBuilder();
+            java.text.DecimalFormat df = new java.text.DecimalFormat("#,### đ");
+
+            for (java.util.Map.Entry<String, List<SanPham>> entry : grouped.entrySet()) {
+                String maDM = entry.getKey();
+                List<SanPham> items = entry.getValue();
+                String label = catLabels.get(maDM);
+                catOptions.append("<option value=\"").append(escapeHtml(maDM)).append("\">")
+                        .append(escapeHtml(label)).append(" (").append(items.size()).append(")</option>");
+
+                sections.append("  <section class=\"cat-section\" data-cat=\"").append(escapeHtml(maDM)).append("\">\n")
+                        .append("    <h3 class=\"cat-title\"><span>").append(escapeHtml(label))
+                        .append("</span><span class=\"cat-count\">").append(items.size()).append(" sản phẩm</span></h3>\n")
+                        .append("    <div class=\"grid\">\n");
+                for (SanPham sp : items) {
+                    String ma = sp.getMaSanPham() != null ? sp.getMaSanPham() : "";
+                    String ten = sp.getTenSanPham() != null ? sp.getTenSanPham() : "";
+                    String mv = sp.getMaVach() != null ? sp.getMaVach().trim() : "";
+                    String tenDM = sp.getDanhMucHang() != null && sp.getDanhMucHang().getTenDanhMuc() != null
+                            ? sp.getDanhMucHang().getTenDanhMuc().trim() : "";
+                    long gia = sp.getGiaBanCoSo() != null ? sp.getGiaBanCoSo().longValue() : 0L;
+                    String search = escapeHtml((ma + " " + ten + " " + mv + " " + maDM + " " + tenDM).toLowerCase());
+                    String barcodeSvg = laMaEan8HopLe(mv)
+                            ? renderEan8Svg(mv)
+                            : ("<div style='padding:18px 0;font-family:Consolas,monospace;font-weight:700'>"
+                                + escapeHtml(mv.isEmpty() ? ma : mv) + "</div>");
+                    sections.append("      <div class=\"card\" data-search=\"").append(search).append("\">\n")
+                            .append("        <div class=\"meta\"><span>").append(escapeHtml(ma))
+                            .append(maDM.isEmpty() ? "" : " · " + escapeHtml(maDM))
+                            .append("</span><span class=\"price\">").append(escapeHtml(df.format(gia)))
+                            .append("</span></div>\n")
+                            .append("        <div class=\"name\">").append(escapeHtml(ten)).append("</div>\n")
+                            .append("        <div class=\"barcode\">").append(barcodeSvg).append("</div>\n")
+                            .append("      </div>\n");
+                }
+                sections.append("    </div>\n  </section>\n");
+            }
+
             String html = "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n<meta charset=\"UTF-8\">\n"
                     + "<title>Bảng Tem Mã Vạch EAN-8 — " + ds.size() + " Sản Phẩm (N07 Pet Shop)</title>\n"
                     + "<style>\n"
                     + "  body { font-family: \"Segoe UI\", Arial, sans-serif; margin: 20px; background: #f8fafc; color: #0f172a; }\n"
                     + "  .toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; }\n"
-                    + "  .toolbar input { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; width: 320px; font-size: 14px; }\n"
+                    + "  .toolbar input, .toolbar select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #fff; }\n"
+                    + "  .toolbar input { width: 280px; }\n"
                     + "  .toolbar button { padding: 8px 16px; background: #0f766e; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }\n"
+                    + "  .cat-section { margin-bottom: 24px; }\n"
+                    + "  .cat-title { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px 0; padding: 8px 12px; background: #e2e8f0; border-left: 4px solid #0f766e; border-radius: 6px; font-size: 15px; }\n"
+                    + "  .cat-count { font-size: 12px; font-weight: 600; color: #0f766e; background: #ccfbf1; padding: 2px 8px; border-radius: 999px; }\n"
                     + "  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }\n"
                     + "  .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; break-inside: avoid; }\n"
                     + "  .meta { display: flex; justify-content: space-between; font-size: 11px; color: #475569; margin-bottom: 4px; }\n"
                     + "  .price { font-weight: 700; color: #0f766e; }\n"
                     + "  .name { font-size: 13px; font-weight: 600; min-height: 36px; margin-bottom: 6px; }\n"
                     + "  .barcode { text-align: center; }\n"
-                    + "  @media print { .toolbar { display: none; } body { background: #fff; margin: 8px; } }\n"
+                    + "  @media print { .toolbar { display: none; } body { background: #fff; margin: 8px; } .cat-title { background: #f1f5f9; } }\n"
                     + "</style>\n</head>\n<body>\n"
                     + "  <div class=\"toolbar\">\n"
                     + "    <div>\n"
                     + "      <h2 style=\"margin:0 0 4px 0\">Bảng Tem Mã Vạch Nội Bộ EAN-8 (DKSSSSSC) — " + ds.size() + " Sản Phẩm</h2>\n"
                     + "      <small style=\"color:#475569\">Quét trực tiếp bằng iPhone Shortcuts, máy quét USB hoặc gõ tay tại ô POS [F2]</small>\n"
                     + "    </div>\n"
-                    + "    <div style=\"display:flex;gap:8px\">\n"
-                    + "      <input id=\"q\" type=\"search\" placeholder=\"Tìm mã SP, tên SP hoặc EAN-8...\" oninput=\"filterCards(this.value)\">\n"
+                    + "    <div style=\"display:flex;gap:8px;flex-wrap:wrap\">\n"
+                    + "      <select id=\"cat\" onchange=\"filterCards()\">" + catOptions + "</select>\n"
+                    + "      <input id=\"q\" type=\"search\" placeholder=\"Tìm mã SP, tên SP, danh mục, EAN-8...\" oninput=\"filterCards()\">\n"
                     + "      <button onclick=\"window.print()\">In bảng tem</button>\n"
                     + "    </div>\n"
                     + "  </div>\n"
-                    + "  <div class=\"grid\">\n" + cards + "  </div>\n"
+                    + sections
                     + "  <script>\n"
-                    + "    function filterCards(q) {\n"
-                    + "      q = q.trim().toLowerCase();\n"
-                    + "      document.querySelectorAll('.card').forEach(c => {\n"
-                    + "        c.style.display = !q || c.dataset.search.includes(q) ? '' : 'none';\n"
+                    + "    function filterCards() {\n"
+                    + "      const q = document.getElementById('q').value.trim().toLowerCase();\n"
+                    + "      const cat = document.getElementById('cat').value;\n"
+                    + "      document.querySelectorAll('.cat-section').forEach(sec => {\n"
+                    + "        const matchCat = !cat || sec.dataset.cat === cat;\n"
+                    + "        let visibleCount = 0;\n"
+                    + "        sec.querySelectorAll('.card').forEach(c => {\n"
+                    + "          const show = matchCat && (!q || c.dataset.search.includes(q));\n"
+                    + "          c.style.display = show ? '' : 'none';\n"
+                    + "          if (show) visibleCount++;\n"
+                    + "        });\n"
+                    + "        sec.style.display = visibleCount > 0 ? '' : 'none';\n"
                     + "      });\n"
                     + "    }\n"
                     + "  </script>\n</body>\n</html>\n";
