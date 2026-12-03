@@ -169,3 +169,26 @@ sequenceDiagram
    - `HoSoThuCung`: `(maHoSo PK, maKhachHang FK, maThuCung FK, soMicrochip, ngayDangKy, trangThaiNuoi DEFAULT N'Đang nuôi')` — khi xóa thú cưng trên UI sẽ cập nhật mềm `trangThaiNuoi` để bảo toàn lịch sử khám/dịch vụ.
 5. **Bảng `HoaDon` (L578–595):**
    - `maHoaDon PK`, `maKhachHang FK (NULL)`, `maNhanVien FK`, `giamGia >= 0`, `tienDoiDiem >= 0`, `tienBuTruDoiTra >= 0`, `phuongThucThanhToan`, `trangThaiHoaDon`.
+
+---
+
+## 6. Danh Sách Sơ Đồ Cần Vẽ (Bỏ Phần Phụ) & Bí Quyết In A4 Rõ Chữ
+
+### 6.1. Danh sách sơ đồ trọng tâm cần vẽ
+1. **Use Case Tổng Quát (Hình 1):** 4 tác nhân (`NVQL`, `NVTN`, `NVBH`, `NVCS`), chỉ giữ các UC nghiệp vụ cốt lõi (POS & Quét EAN-8, Đổi trả 7 ngày, Kho FEFO & Bảng tem, Spa 4 bước, Pet Hotel, Khách VIP & Thú cưng, Bàn giao ca K80, Phân ca & Báo biểu). *Bỏ Đăng xuất, Đổi mật khẩu.*
+2. **Activity + Sequence POS (Hình 2, 3):** Vẽ theo Mục 2 & 3 phía trên (có `F2` USB + iPhone HTTP `:8765`, `ChonDonViTinhDialog`, check tồn cơ sở, Tiền mặt / VietQR SePay / EMVCo Offline).
+3. **Activity + Sequence Đổi trả 7 ngày → POS (Hình 6):** Hoàn tiền tại chỗ hoặc đẩy phần bù `tienBuTruDoiTra` sang `BanHangPOSPanel` + hoàn tồn kho.
+4. **Activity + Sequence Kho FEFO, Sinh EAN-8 & Bảng tem HTML:** `KhoLoHangPanel` (`Thêm SP & Lô` / `Sửa SP` / `Xóa SP`) → `KhoLoHangBus` → tự động gọi `xuatBangTemHtml` cập nhật `BANG_TEM_MA_VACH_50_SP.html`.
+5. **Activity Spa 4 bước & Check-out Pet Hotel sang POS.**
+6. **Activity + Sequence Bàn giao ca bất đồng bộ & Duyệt K80 (Hình 8, 9).**
+7. **Class Diagram (tách 4 hình theo phân hệ — không nhồi 1 hình):**
+   - **Hình 14a (POS & Đổi trả):** `BanHangPOSPanel`, `ChonDonViTinhDialog`, `VietQRDialog`, `BanHangBus`, `DoiTraBus`, `SanPhamDAO`, `HoaDonDAO`, `HoaDon`, `ChiTietHoaDon`.
+   - **Hình 14b (Kho FEFO, EAN-8 & Quy đổi ĐVT):** `KhoLoHangPanel`, `NhapSanPhamVaLoHangDialog`, `ThietLapQuyDoiDialog`, `KhoLoHangBus`, `SanPhamDAO`, `LoHangDAO`, `SanPham`, `QuyDoiDonVi`, `LoHang`.
+   - **Hình 14c (Thú cưng, Spa & Pet Hotel):** `ThuCungDichVuPanel`, `LichHenSpaPanel`, `PetHotelPanel`, `ThuCungBus`, `LichHenBus`, `KhachHang`, `ThuCung`, `HoSoThuCung`, `LichHen`, `PhongLuuTru`.
+   - **Hình 14d (Nhân sự, Giao ca & Báo cáo):** `QuanLyNhanVienPanel`, `PhanCaTuanPanel`, `DuyetGiaoCaPanel`, `NhanVienBus`, `GiaoCaBus`, `NhanVien`, `BangGiaoCa`.
+8. **EER & Lược đồ CSDL quan hệ (Hình 15, 16):** Đối chiếu theo Mục 5.
+
+### 6.2. Mẹo vẽ Class Diagram bằng AI & in A4 không bị mờ
+- Dùng **PlantUML** (`skinparam linetype ortho`, `skinparam dpi 300`, `top to bottom direction`) xuất **SVG hoặc PNG >= 2400px**.
+- **Ẩn toàn bộ** `getter/setter`, constructor mặc định và biến UI (`JButton`, `JTextField`), chỉ giữ thuộc tính nghiệp vụ + hàm `public` chính.
+- Đổi các trang chứa Class Diagram và EER sang khổ **A4 Ngang (Landscape)** trong Word (`Layout → Breaks → Next Page`).
