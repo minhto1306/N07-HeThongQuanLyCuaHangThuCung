@@ -61,7 +61,9 @@ public class SanPhamDAO {
         int safeLimit = Math.max(0, Math.min(limit, 1000));
         String topClause = safeLimit > 0 ? "TOP (" + safeLimit + ") " : "";
         String sql = "SELECT " + topClause + "s.*, d.tenDanhMuc, d.moTa AS moTaDM " +
-                     "FROM SanPham s JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc ORDER BY s.maSanPham ASC";
+                     "FROM SanPham s LEFT JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc " +
+                     "WHERE ISNULL(s.trangThai, N'Đang kinh doanh') = N'Đang kinh doanh' " +
+                     "ORDER BY s.maSanPham ASC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -84,6 +86,7 @@ public class SanPhamDAO {
             sql = "WITH TopSP AS ( " +
                     "    SELECT TOP (" + safeLimit + ") maSanPham, tenSanPham, maDanhMuc, donViCoSo, giaBanCoSo, moTa " +
                     "    FROM SanPham " +
+                    "    WHERE ISNULL(trangThai, N'Đang kinh doanh') = N'Đang kinh doanh' " +
                     "    ORDER BY maSanPham ASC " +
                     ") " +
                     "SELECT sp.maSanPham, sp.tenSanPham, ISNULL(dm.tenDanhMuc, N'Hàng hóa') AS tenDanhMuc, " +
@@ -106,6 +109,7 @@ public class SanPhamDAO {
                     "LEFT JOIN DanhMucHang dm ON sp.maDanhMuc = dm.maDanhMuc " +
                     "LEFT JOIN QuyDoiDonVi qd ON sp.maSanPham = qd.maSanPham " +
                     "LEFT JOIN DonViTinh dvt ON qd.maDonVi = dvt.maDonVi " +
+                    "WHERE ISNULL(sp.trangThai, N'Đang kinh doanh') = N'Đang kinh doanh' " +
                     "ORDER BY sp.maSanPham ASC, qd.tyLeQuyDoi ASC";
         }
         try (Connection conn = DBConnection.getConnection();
@@ -156,7 +160,8 @@ public class SanPhamDAO {
         String kw = keyword.trim();
         String sql = "SELECT s.*, d.tenDanhMuc, d.moTa AS moTaDM " +
                      "FROM SanPham s LEFT JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc " +
-                     "WHERE LTRIM(RTRIM(s.maVach)) = ? OR s.maSanPham = ?";
+                     "WHERE ISNULL(s.trangThai, N'Đang kinh doanh') = N'Đang kinh doanh' " +
+                     "AND (LTRIM(RTRIM(s.maVach)) = ? OR s.maSanPham = ?)";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, kw);
@@ -240,6 +245,18 @@ public class SanPhamDAO {
             ps.setBigDecimal(5, sp.getGiaBanCoSo());
             ps.setString(6, sp.getMoTa());
             ps.setString(7, sp.getMaSanPham());
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /**
+     * Xóa mềm sản phẩm (Ngừng kinh doanh) khi đã phát sinh lô hàng/hóa đơn.
+     */
+    public boolean ngungKinhDoanhSanPham(String maSanPham) throws SQLException {
+        String sql = "UPDATE SanPham SET trangThai = N'Ngừng kinh doanh' WHERE maSanPham = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maSanPham);
             return ps.executeUpdate() > 0;
         }
     }
@@ -482,6 +499,7 @@ public class SanPhamDAO {
                 "LEFT JOIN DanhMucHang dm ON sp.maDanhMuc = dm.maDanhMuc " +
                 "INNER JOIN QuyDoiDonVi qd ON sp.maSanPham = qd.maSanPham " +
                 "INNER JOIN DonViTinh dvt ON qd.maDonVi = dvt.maDonVi " +
+                "WHERE ISNULL(sp.trangThai, N'Đang kinh doanh') = N'Đang kinh doanh' " +
                 "ORDER BY sp.maSanPham ASC, qd.tyLeQuyDoi ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sqlSP);

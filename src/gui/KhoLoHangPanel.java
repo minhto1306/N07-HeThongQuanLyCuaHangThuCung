@@ -579,7 +579,7 @@ public class KhoLoHangPanel extends JPanel {
         String tenSP = String.valueOf(modelSanPham.getValueAt(modelRow, 1)).trim();
 
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Xác nhận xóa sản phẩm [" + maSP + " - " + tenSP + "]?\n(Chỉ xóa được nếu sản phẩm chưa phát sinh lô hàng hoặc hóa đơn).",
+                "Xác nhận xóa / ngừng kinh doanh sản phẩm [" + maSP + " - " + tenSP + "]?\n(Xóa hẳn nếu chưa phát sinh giao dịch; tự chuyển Ngừng kinh doanh nếu đã có lô hàng/hóa đơn).",
                 "Xác nhận xóa sản phẩm", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) return;
 
@@ -588,7 +588,7 @@ public class KhoLoHangPanel extends JPanel {
                 dongBoLoHangTuDatabase();
                 lamMoiBangSanPhamTuDatabase();
                 BanHangPOSPanel.dongBoToanBoCatalogVaGiaoDien();
-                JOptionPane.showMessageDialog(this, "Đã xóa sản phẩm [" + maSP + "] và cập nhật bảng tem HTML!",
+                JOptionPane.showMessageDialog(this, "Đã xóa / ngừng kinh doanh sản phẩm [" + maSP + "] và cập nhật bảng tem HTML!",
                         "Thành công", JOptionPane.INFORMATION_MESSAGE);
             }
         } catch (Exception ex) {

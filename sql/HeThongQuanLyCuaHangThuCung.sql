@@ -477,6 +477,7 @@ BEGIN
         donViCoSo NVARCHAR(30) NOT NULL DEFAULT N'Đơn vị',
         giaBanCoSo DECIMAL(18,2) NOT NULL DEFAULT 0 CHECK (giaBanCoSo >= 0),
         moTa NVARCHAR(255),
+        trangThai NVARCHAR(30) NOT NULL CONSTRAINT DF_SanPham_TrangThai DEFAULT N'Đang kinh doanh',
         CONSTRAINT FK_SanPham_DanhMuc FOREIGN KEY (maDanhMuc) REFERENCES DanhMucHang(maDanhMuc)
     );
     CREATE UNIQUE NONCLUSTERED INDEX UQ_SanPham_MaVach
@@ -484,6 +485,8 @@ BEGIN
 END
 ELSE
 BEGIN
+    IF COL_LENGTH(N'dbo.SanPham', N'trangThai') IS NULL
+        ALTER TABLE dbo.SanPham ADD trangThai NVARCHAR(30) NOT NULL CONSTRAINT DF_SanPham_TrangThai DEFAULT N'Đang kinh doanh';
     -- SQL Server coi hai NULL là trùng nhau trong UNIQUE constraint.
     -- Nâng cấp DB cũ trước khi tạo filtered index, không xóa dữ liệu sản phẩm.
     DECLARE @uqMaVachName sysname;

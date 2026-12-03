@@ -378,7 +378,16 @@ public class KhoLoHangBus {
             return ok;
         } catch (SQLException e) {
             if (e.getErrorCode() == 547 || (e.getMessage() != null && e.getMessage().contains("REFERENCE"))) {
-                throw new IllegalStateException("Sản phẩm [" + maSanPham + "] đã có lô hàng hoặc hóa đơn liên quan, không thể xóa!");
+                try {
+                    boolean softOk = sanPhamDAO.ngungKinhDoanhSanPham(maSanPham.trim());
+                    if (softOk) {
+                        xuatBangTemHtml(null);
+                    }
+                    return softOk;
+                } catch (SQLException ex2) {
+                    System.err.println("[KhoLoHangBus] Lỗi ngungKinhDoanhSanPham: " + ex2.getMessage());
+                    throw new IllegalStateException("Không thể ngừng kinh doanh sản phẩm: " + ex2.getMessage(), ex2);
+                }
             }
             System.err.println("[KhoLoHangBus] Lỗi xoaSanPham: " + e.getMessage());
             throw new IllegalStateException("Không thể xóa sản phẩm: " + e.getMessage(), e);
