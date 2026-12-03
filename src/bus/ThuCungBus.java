@@ -142,6 +142,38 @@ public class ThuCungBus {
         }
     }
 
+    public ThuCung layThuCungById(String maThuCung) {
+        if (maThuCung == null || maThuCung.isBlank()) return null;
+        try {
+            return thuCungDAO.getThuCungById(maThuCung.trim());
+        } catch (SQLException e) {
+            System.err.println("[ThuCungBus] Lỗi layThuCungById: " + e.getMessage());
+            return null;
+        }
+    }
+
+    public boolean capNhatThuCung(ThuCung tc) {
+        if (!validateThuCung(tc)) return false;
+        try {
+            return thuCungDAO.updateThuCung(tc);
+        } catch (SQLException e) {
+            System.err.println("[ThuCungBus] Lỗi cập nhật thú cưng: " + e.getMessage());
+            throw new IllegalStateException("Không thể cập nhật thú cưng: " + e.getMessage(), e);
+        }
+    }
+
+    public boolean xoaThuCung(String maThuCung) {
+        if (maThuCung == null || maThuCung.isBlank()) {
+            throw new IllegalArgumentException("Mã thú cưng cần xóa không được để trống!");
+        }
+        try {
+            return thuCungDAO.deleteThuCung(maThuCung.trim());
+        } catch (SQLException e) {
+            System.err.println("[ThuCungBus] Lỗi xóa thú cưng: " + e.getMessage());
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
     // Lấy lịch sử khám, tiêm chủng và theo dõi thể trạng định kỳ của các bé cưng
     public List<HoSoSucKhoe> layDanhSachHoSoSucKhoe() {
         return layDanhSachHoSoSucKhoe(10);

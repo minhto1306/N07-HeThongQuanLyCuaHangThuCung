@@ -39,6 +39,7 @@ public class ThietLapQuyDoiDialog extends JDialog {
     private JTextField txtGiaBanMoi;
 
     public static class QuyDoiItem {
+        String maQuyDoi;
         String maSP;
         String tenSP;
         String donVi;
@@ -47,6 +48,11 @@ public class ThietLapQuyDoiDialog extends JDialog {
         long giaBan;
 
         public QuyDoiItem(String maSP, String tenSP, String donVi, int tyLe, boolean laCoSo, long giaBan) {
+            this(null, maSP, tenSP, donVi, tyLe, laCoSo, giaBan);
+        }
+
+        public QuyDoiItem(String maQuyDoi, String maSP, String tenSP, String donVi, int tyLe, boolean laCoSo, long giaBan) {
+            this.maQuyDoi = maQuyDoi;
             this.maSP = maSP;
             this.tenSP = tenSP;
             this.donVi = donVi;
@@ -82,8 +88,20 @@ public class ThietLapQuyDoiDialog extends JDialog {
             if (dsSP != null && !dsSP.isEmpty()) {
                 for (entity.SanPham sp : dsSP) {
                     List<entity.QuyDoiDonVi> listQd = khoBus.layQuyDoiBySanPham(sp.getMaSanPham());
+                    if (listQd == null || listQd.isEmpty()) {
+                        dsQuyDoi.add(new QuyDoiItem(
+                                sp.getMaSanPham(),
+                                sp.getTenSanPham(),
+                                sp.getDonViCoSo() != null && !sp.getDonViCoSo().isBlank() ? sp.getDonViCoSo() : "Đơn vị",
+                                1,
+                                true,
+                                sp.getGiaBanCoSo() != null ? sp.getGiaBanCoSo().longValue() : 0L
+                        ));
+                        continue;
+                    }
                     for (entity.QuyDoiDonVi qd : listQd) {
                         dsQuyDoi.add(new QuyDoiItem(
+                                qd.getMaQuyDoi(),
                                 sp.getMaSanPham(),
                                 sp.getTenSanPham(),
                                 qd.getDonViTinh() != null ? qd.getDonViTinh().getTenDonVi() : "Đơn vị",
@@ -275,10 +293,67 @@ public class ThietLapQuyDoiDialog extends JDialog {
         tblQuyDoi.getColumnModel().getColumn(1).setCellRenderer(center);
         tblQuyDoi.getColumnModel().getColumn(2).setCellRenderer(center);
 
+        JButton btnXoaQuyDoi = ThemeColors.createSecondaryButton("Xóa quy cách đang chọn",
+                IconHelper.getIcon(IconHelper.TRASH, 14, ThemeColors.DANGER));
+        btnXoaQuyDoi.setForeground(ThemeColors.DANGER);
+        btnXoaQuyDoi.addActionListener(e -> xuLyXoaQuyDoi());
+        JPanel pnlBottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        pnlBottom.setOpaque(false);
+        pnlBottom.add(btnXoaQuyDoi);
+
         pnl.add(lblSec, BorderLayout.NORTH);
         pnl.add(new JScrollPane(tblQuyDoi), BorderLayout.CENTER);
+        pnl.add(pnlBottom, BorderLayout.SOUTH);
 
         return pnl;
+    }
+
+    private void xuLyXoaQuyDoi() {
+        int row = tblQuyDoi.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một quy cách trong bảng để xóa!", "Nhắc nhở", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        String sel = (String) cboSanPham.getSelectedItem();
+        if (sel == null || !sel.contains(" - ")) return;
+        String maSP = sel.substring(0, sel.indexOf(" - ")).trim();
+        String tenDvt = String.valueOf(modelQuyDoi.getValueAt(row, 0));
+
+        QuyDoiItem target = null;
+        for (QuyDoiItem item : dsQuyDoi) {
+            if (item.maSP.equals(maSP) && item.donVi != null && item.donVi.equalsIgnoreCase(tenDvt)) {
+                target = item;
+                break;
+            }
+        }
+        if (target == null) return;
+        if (target.laCoSo) {
+            JOptionPane.showMessageDialog(this, "Không thể xóa đơn vị tính cơ sở của sản phẩm!", "Bị chặn", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Xác nhận xóa quy cách [" + target.donVi + "] của sản phẩm [" + maSP + "]?",
+                "Xác nhận xóa quy đổi", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        try {
+            if (target.maQuyDoi == null || target.maQuyDoi.isBlank()) {
+                JOptionPane.showMessageDialog(this, "Không xác định được mã quy đổi trong CSDL!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            if (!new bus.KhoLoHangBus().xoaQuyDoi(target.maQuyDoi)) {
+                JOptionPane.showMessageDialog(this, "Không thể xóa (quy cách này có thể đã phát sinh trong hóa đơn)!", "Không thể xóa", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            dsQuyDoi.remove(target);
+            capNhatBangTheoSanPham();
+            if (listener != null) {
+                listener.onQuyDoiAdded(maSP, target.tenSP, target.donVi, target.tyLe, target.giaBan);
+            }
+            JOptionPane.showMessageDialog(this, "Đã xóa quy cách [" + target.donVi + "]!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể xóa", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private void capNhatBangTheoSanPham() {
@@ -291,13 +366,7 @@ public class ThietLapQuyDoiDialog extends JDialog {
         }
         String maSP = sel.substring(0, sel.indexOf(" - ")).trim();
 
-        QuyDoiItem coSo = null;
-        for (QuyDoiItem item : dsQuyDoi) {
-            if (item.maSP.equals(maSP) && item.laCoSo) {
-                coSo = item;
-                break;
-            }
-        }
+        QuyDoiItem coSo = timDonViCoSo(maSP);
 
         if (coSo != null) {
             lblDvtGoc.setText(coSo.donVi + " (Tỷ lệ: 1)");
@@ -326,6 +395,21 @@ public class ThietLapQuyDoiDialog extends JDialog {
         }
     }
     
+    private QuyDoiItem timDonViCoSo(String maSP) {
+        QuyDoiItem fallback = null;
+        for (QuyDoiItem item : dsQuyDoi) {
+            if (item.maSP.equals(maSP)) {
+                if (item.laCoSo) {
+                    return item;
+                }
+                if (fallback == null && item.tyLe <= 1) {
+                    fallback = item;
+                }
+            }
+        }
+        return fallback;
+    }
+
 //    tính giá tự động chiếc khấu 5% khi mua số lượng lớn -- cập nhật thêm
     private void tinhToanGiaTuDong() {
         if (cboSanPham == null || txtGiaBanMoi == null || spnTyLe == null) return;
@@ -336,13 +420,7 @@ public class ThietLapQuyDoiDialog extends JDialog {
         }
         String maSP = sel.substring(0, sel.indexOf(" - ")).trim();
 
-        QuyDoiItem coSo = null;
-        for (QuyDoiItem item : dsQuyDoi) {
-            if (item.maSP.equals(maSP) && item.laCoSo) {
-                coSo = item;
-                break;
-            }
-        }
+        QuyDoiItem coSo = timDonViCoSo(maSP);
 
         if (coSo != null) {
             int tyLe = (int) spnTyLe.getValue();
@@ -418,14 +496,17 @@ public class ThietLapQuyDoiDialog extends JDialog {
                     }
                 }
                 entity.SanPham sp = new entity.SanPham(maSP, null, tenSP, "");
+                String maQd = utils.MaTuSinhHelper.sinhMaQuyDoi();
                 entity.QuyDoiDonVi qd = new entity.QuyDoiDonVi(
-                        utils.MaTuSinhHelper.sinhMaQuyDoi(),
+                        maQd,
                         sp, dvt, tyLe, false, java.math.BigDecimal.valueOf(giaBan)
                 );
                 if (!khoBus.themQuyDoi(qd)) {
                     JOptionPane.showMessageDialog(this, "Không thể lưu quy cách mới vào CSDL!", "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
+                QuyDoiItem newItem = new QuyDoiItem(maQd, maSP, tenSP, tenDvt, tyLe, false, giaBan);
+                dsQuyDoi.add(newItem);
             } catch (IllegalArgumentException | SecurityException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Không hợp lệ", JOptionPane.WARNING_MESSAGE);
                 return;
@@ -434,9 +515,6 @@ public class ThietLapQuyDoiDialog extends JDialog {
                 JOptionPane.showMessageDialog(this, "Không thể lưu quy cách mới vào CSDL: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
                 return;
             }
-
-            QuyDoiItem newItem = new QuyDoiItem(maSP, tenSP, tenDvt, tyLe, false, giaBan);
-            dsQuyDoi.add(newItem);
 
             capNhatBangTheoSanPham();
 

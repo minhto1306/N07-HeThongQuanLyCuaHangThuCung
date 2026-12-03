@@ -134,7 +134,7 @@ public class SanPhamDAO {
      */
     public SanPham getSanPhamById(String maSanPham) throws SQLException {
         String sql = "SELECT s.*, d.tenDanhMuc, d.moTa AS moTaDM " +
-                     "FROM SanPham s JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc WHERE s.maSanPham = ?";
+                     "FROM SanPham s LEFT JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc WHERE s.maSanPham = ?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -155,8 +155,8 @@ public class SanPhamDAO {
         if (keyword == null || keyword.trim().isEmpty()) return null;
         String kw = keyword.trim();
         String sql = "SELECT s.*, d.tenDanhMuc, d.moTa AS moTaDM " +
-                     "FROM SanPham s JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc " +
-                     "WHERE s.maVach = ? OR s.maSanPham = ?";
+                     "FROM SanPham s LEFT JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc " +
+                     "WHERE LTRIM(RTRIM(s.maVach)) = ? OR s.maSanPham = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, kw);
@@ -489,8 +489,11 @@ public class SanPhamDAO {
             while (rs.next()) {
                 java.math.BigDecimal giaBan = rs.getBigDecimal("giaBan");
                 String maVach = rs.getString("maVach");
-                if (maVach != null && maVach.trim().isEmpty()) {
-                    maVach = null;
+                if (maVach != null) {
+                    maVach = maVach.trim();
+                    if (maVach.isEmpty()) {
+                        maVach = null;
+                    }
                 }
                 list.add(new Object[]{
                         rs.getString("maSanPham"),

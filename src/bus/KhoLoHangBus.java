@@ -318,11 +318,196 @@ public class KhoLoHangBus {
             throw new SecurityException("Chỉ Quản lý (NVQL) mới có quyền thực hiện nghiệp vụ nhập kho!");
         }
         try {
-            return nhapKhoDAO.nhapSanPhamVaLoHang(sp, qd, lo);
+            boolean ok = nhapKhoDAO.nhapSanPhamVaLoHang(sp, qd, lo);
+            if (ok && qd != null) {
+                xuatBangTemHtml(null);
+            }
+            return ok;
         } catch (SQLException e) {
             System.err.println("[KhoLoHangBus] Transaction nhập kho thất bại: " + e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Cập nhật thông tin sản phẩm (tên, danh mục, mã vạch, đơn vị cơ sở, giá bán cơ sở, mô tả) và đồng bộ bảng tem HTML.
+     */
+    public boolean capNhatSanPham(SanPham sp) {
+        if (!utils.UserSession.isQuanLy()) {
+            throw new SecurityException("Chỉ Quản lý (NVQL) mới có quyền sửa thông tin sản phẩm!");
+        }
+        if (sp == null || sp.getMaSanPham() == null || sp.getMaSanPham().isBlank()
+                || sp.getTenSanPham() == null || sp.getTenSanPham().isBlank()
+                || sp.getGiaBanCoSo() == null || sp.getGiaBanCoSo().signum() < 0) {
+            throw new IllegalArgumentException("Thông tin sản phẩm cập nhật không hợp lệ!");
+        }
+        try {
+            String mv = sp.getMaVach() != null ? sp.getMaVach().trim() : "";
+            if (!mv.isEmpty()) {
+                String ownerSp = sanPhamDAO.findMaSanPhamByMaVach(mv);
+                if (ownerSp != null && !ownerSp.equalsIgnoreCase(sp.getMaSanPham().trim())) {
+                    throw new IllegalArgumentException("Mã vạch [" + mv + "] đã thuộc về sản phẩm [" + ownerSp + "]!");
+                }
+            }
+            boolean ok = sanPhamDAO.updateSanPham(sp);
+            if (ok) {
+                xuatBangTemHtml(null);
+            }
+            return ok;
+        } catch (SQLException e) {
+            System.err.println("[KhoLoHangBus] Lỗi capNhatSanPham: " + e.getMessage());
+            throw new IllegalStateException("Lỗi cập nhật sản phẩm: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Xóa sản phẩm chưa phát sinh lô hàng/hóa đơn và đồng bộ bảng tem HTML.
+     */
+    public boolean xoaSanPham(String maSanPham) {
+        if (!utils.UserSession.isQuanLy()) {
+            throw new SecurityException("Chỉ Quản lý (NVQL) mới có quyền xóa sản phẩm!");
+        }
+        if (maSanPham == null || maSanPham.isBlank()) {
+            throw new IllegalArgumentException("Mã sản phẩm cần xóa không được để trống!");
+        }
+        try {
+            boolean ok = sanPhamDAO.deleteSanPham(maSanPham.trim());
+            if (ok) {
+                xuatBangTemHtml(null);
+            }
+            return ok;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 547 || (e.getMessage() != null && e.getMessage().contains("REFERENCE"))) {
+                throw new IllegalStateException("Sản phẩm [" + maSanPham + "] đã có lô hàng hoặc hóa đơn liên quan, không thể xóa!");
+            }
+            System.err.println("[KhoLoHangBus] Lỗi xoaSanPham: " + e.getMessage());
+            throw new IllegalStateException("Không thể xóa sản phẩm: " + e.getMessage(), e);
+        }
+    }
+
+    private static final String[] EAN8_L = {
+            "0001101", "0011001", "0010011", "0111101", "0100011",
+            "0110001", "0101111", "0111011", "0110111", "0001011"
+    };
+    private static final String[] EAN8_R = {
+            "1110010", "1100110", "1101100", "1000010", "1011100",
+            "1001110", "1010000", "1000100", "1001000", "1110100"
+    };
+
+    /**
+     * Xuất/cập nhật bảng tem mã vạch HTML từ toàn bộ sản phẩm hiện có trong SQL Server.
+     */
+    public java.nio.file.Path xuatBangTemHtml(java.nio.file.Path outputPath) {
+        java.nio.file.Path target = outputPath != null
+                ? outputPath
+                : java.nio.file.Path.of("docs", "BANG_TEM_MA_VACH_50_SP.html");
+        try {
+            List<SanPham> ds = sanPhamDAO.getAllSanPham();
+            StringBuilder cards = new StringBuilder();
+            java.text.DecimalFormat df = new java.text.DecimalFormat("#,### đ");
+            for (SanPham sp : ds) {
+                String ma = sp.getMaSanPham() != null ? sp.getMaSanPham() : "";
+                String ten = sp.getTenSanPham() != null ? sp.getTenSanPham() : "";
+                String mv = sp.getMaVach() != null ? sp.getMaVach().trim() : "";
+                String dm = sp.getDanhMucHang() != null && sp.getDanhMucHang().getMaDanhMuc() != null
+                        ? sp.getDanhMucHang().getMaDanhMuc() : "";
+                long gia = sp.getGiaBanCoSo() != null ? sp.getGiaBanCoSo().longValue() : 0L;
+                String search = escapeHtml((ma + " " + ten + " " + mv).toLowerCase());
+                String barcodeSvg = laMaEan8HopLe(mv)
+                        ? renderEan8Svg(mv)
+                        : ("<div style='padding:18px 0;font-family:Consolas,monospace;font-weight:700'>"
+                            + escapeHtml(mv.isEmpty() ? ma : mv) + "</div>");
+                cards.append("    <div class=\"card\" data-search=\"").append(search).append("\">\n")
+                        .append("      <div class=\"meta\"><span>").append(escapeHtml(ma))
+                        .append(dm.isEmpty() ? "" : " · " + escapeHtml(dm))
+                        .append("</span><span class=\"price\">").append(escapeHtml(df.format(gia)))
+                        .append("</span></div>\n")
+                        .append("      <div class=\"name\">").append(escapeHtml(ten)).append("</div>\n")
+                        .append("      <div class=\"barcode\">").append(barcodeSvg).append("</div>\n")
+                        .append("    </div>\n");
+            }
+            String html = "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n<meta charset=\"UTF-8\">\n"
+                    + "<title>Bảng Tem Mã Vạch EAN-8 — " + ds.size() + " Sản Phẩm (N07 Pet Shop)</title>\n"
+                    + "<style>\n"
+                    + "  body { font-family: \"Segoe UI\", Arial, sans-serif; margin: 20px; background: #f8fafc; color: #0f172a; }\n"
+                    + "  .toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; }\n"
+                    + "  .toolbar input { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; width: 320px; font-size: 14px; }\n"
+                    + "  .toolbar button { padding: 8px 16px; background: #0f766e; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }\n"
+                    + "  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }\n"
+                    + "  .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; break-inside: avoid; }\n"
+                    + "  .meta { display: flex; justify-content: space-between; font-size: 11px; color: #475569; margin-bottom: 4px; }\n"
+                    + "  .price { font-weight: 700; color: #0f766e; }\n"
+                    + "  .name { font-size: 13px; font-weight: 600; min-height: 36px; margin-bottom: 6px; }\n"
+                    + "  .barcode { text-align: center; }\n"
+                    + "  @media print { .toolbar { display: none; } body { background: #fff; margin: 8px; } }\n"
+                    + "</style>\n</head>\n<body>\n"
+                    + "  <div class=\"toolbar\">\n"
+                    + "    <div>\n"
+                    + "      <h2 style=\"margin:0 0 4px 0\">Bảng Tem Mã Vạch Nội Bộ EAN-8 (DKSSSSSC) — " + ds.size() + " Sản Phẩm</h2>\n"
+                    + "      <small style=\"color:#475569\">Quét trực tiếp bằng iPhone Shortcuts, máy quét USB hoặc gõ tay tại ô POS [F2]</small>\n"
+                    + "    </div>\n"
+                    + "    <div style=\"display:flex;gap:8px\">\n"
+                    + "      <input id=\"q\" type=\"search\" placeholder=\"Tìm mã SP, tên SP hoặc EAN-8...\" oninput=\"filterCards(this.value)\">\n"
+                    + "      <button onclick=\"window.print()\">In bảng tem</button>\n"
+                    + "    </div>\n"
+                    + "  </div>\n"
+                    + "  <div class=\"grid\">\n" + cards + "  </div>\n"
+                    + "  <script>\n"
+                    + "    function filterCards(q) {\n"
+                    + "      q = q.trim().toLowerCase();\n"
+                    + "      document.querySelectorAll('.card').forEach(c => {\n"
+                    + "        c.style.display = !q || c.dataset.search.includes(q) ? '' : 'none';\n"
+                    + "      });\n"
+                    + "    }\n"
+                    + "  </script>\n</body>\n</html>\n";
+            if (target.getParent() != null) {
+                java.nio.file.Files.createDirectories(target.getParent());
+            }
+            java.nio.file.Files.writeString(target, html, java.nio.charset.StandardCharsets.UTF_8);
+            return target;
+        } catch (Exception e) {
+            System.err.println("[KhoLoHangBus] Không thể xuất bảng tem HTML: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static boolean laMaEan8HopLe(String code) {
+        if (code == null || !code.matches("\\d{8}")) return false;
+        int sum = 0;
+        for (int i = 0; i < 7; i++) {
+            int d = code.charAt(i) - '0';
+            sum += (i % 2 == 0) ? (d * 3) : d;
+        }
+        return (code.charAt(7) - '0') == ((10 - (sum % 10)) % 10);
+    }
+
+    private static String renderEan8Svg(String code) {
+        StringBuilder bits = new StringBuilder(67).append("101");
+        for (int i = 0; i < 4; i++) bits.append(EAN8_L[code.charAt(i) - '0']);
+        bits.append("01010");
+        for (int i = 4; i < 8; i++) bits.append(EAN8_R[code.charAt(i) - '0']);
+        bits.append("101");
+        double mw = 2.4, qz = 10 * mw, w = qz * 2 + 67 * mw;
+        StringBuilder rects = new StringBuilder();
+        for (int i = 0; i < bits.length(); i++) {
+            if (bits.charAt(i) == '1') {
+                boolean guard = (i < 3) || (i >= 31 && i < 36) || (i >= 64);
+                int h = guard ? 62 : 52;
+                rects.append(String.format(java.util.Locale.US,
+                        "<rect x=\"%.1f\" y=\"4\" width=\"%.1f\" height=\"%d\"/>", qz + i * mw, mw, h));
+            }
+        }
+        return String.format(java.util.Locale.US,
+                "<svg viewBox=\"0 0 %.1f 78\" width=\"190\" height=\"72\" xmlns=\"http://www.w3.org/2000/svg\" style=\"background:#fff\">"
+                        + "<g fill=\"#000\">%s</g>"
+                        + "<text x=\"%.1f\" y=\"74\" text-anchor=\"middle\" font-family=\"Consolas,monospace\" font-size=\"12\" font-weight=\"700\" letter-spacing=\"2\">%s %s</text>"
+                        + "</svg>",
+                w, rects, w / 2.0, code.substring(0, 4), code.substring(4));
+    }
+
+    private static String escapeHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
     /**

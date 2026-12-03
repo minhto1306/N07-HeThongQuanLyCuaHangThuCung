@@ -277,6 +277,12 @@ public class ChonDonViTinhDialog extends JDialog {
             tblDonVi.setRowSelectionInterval(initRow, initRow);
         }
         capNhatTrangThaiNutXacNhan();
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent e) {
+                tblDonVi.requestFocusInWindow();
+            }
+        });
     }
 
     private void capNhatTrangThaiNutXacNhan() {

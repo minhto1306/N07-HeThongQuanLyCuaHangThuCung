@@ -293,13 +293,15 @@ public class QuanLyNhanVienPanel extends JPanel {
         pnlBody.add(pnlStatusRow);
 
         // 3. Phía dưới thẻ: Bộ nút thao tác nhanh
-        JPanel pnlActions = new JPanel(new GridLayout(1, 3, 6, 0));
+        JPanel pnlActions = new JPanel(new GridLayout(1, 4, 6, 0));
         pnlActions.setOpaque(false);
 
-        JButton btnDoiVaiTro = ThemeColors.createSecondaryButton("Đổi vai trò", null);
-        JButton btnResetPass = ThemeColors.createSecondaryButton("Cấp lại MK", null);
+        JButton btnSua = ThemeColors.createSecondaryButton("Sửa", null);
+        JButton btnDoiVaiTro = ThemeColors.createSecondaryButton("Vai trò", null);
+        JButton btnResetPass = ThemeColors.createSecondaryButton("Đổi MK", null);
         JButton btnKhoa = ThemeColors.createSecondaryButton(hoatDong ? "Khóa TK" : "Mở khóa", null);
 
+        btnSua.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         btnDoiVaiTro.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         btnResetPass.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         btnKhoa.setFont(new Font("Segoe UI", Font.PLAIN, 11));
@@ -310,10 +312,12 @@ public class QuanLyNhanVienPanel extends JPanel {
             btnKhoa.setForeground(ThemeColors.DANGER);
         }
 
+        btnSua.addActionListener(e -> moDialogSuaNhanVien(nv));
         btnDoiVaiTro.addActionListener(e -> moDialogDoiVaiTro(nv));
         btnResetPass.addActionListener(e -> moDialogResetMatKhau(nv));
         btnKhoa.addActionListener(e -> xuLyKhoaTaiKhoan(nv));
 
+        pnlActions.add(btnSua);
         pnlActions.add(btnDoiVaiTro);
         pnlActions.add(btnResetPass);
         pnlActions.add(btnKhoa);
@@ -441,6 +445,38 @@ public class QuanLyNhanVienPanel extends JPanel {
                         "Đã thêm mới nhân viên [" + ten + "] thành công!\nMã nhân viên: " + maMoi + "\nĐăng nhập bằng SĐT: " + sdt,
                         "Thông báo", JOptionPane.INFORMATION_MESSAGE);
             }
+        }
+    }
+
+    private void moDialogSuaNhanVien(NhanVien nv) {
+        JTextField txtHoTen = new JTextField(nv.getHoTen() != null ? nv.getHoTen() : "");
+        JTextField txtChucVu = new JTextField(nv.getChucVu() != null ? nv.getChucVu() : "");
+        JTextField txtSDT = new JTextField(nv.getSoDienThoai() != null ? nv.getSoDienThoai() : "");
+        JTextField txtEmail = new JTextField(nv.getEmail() != null ? nv.getEmail() : "");
+
+        JPanel pnl = new JPanel(new GridLayout(0, 2, 8, 8));
+        pnl.add(new JLabel("Mã nhân viên:")); pnl.add(new JLabel(nv.getMaNhanVien()));
+        pnl.add(new JLabel("Họ tên (*):")); pnl.add(txtHoTen);
+        pnl.add(new JLabel("Chức vụ:")); pnl.add(txtChucVu);
+        pnl.add(new JLabel("Số điện thoại (*):")); pnl.add(txtSDT);
+        pnl.add(new JLabel("Email:")); pnl.add(txtEmail);
+
+        int opt = JOptionPane.showConfirmDialog(this, pnl, "SỬA THÔNG TIN NHÂN VIÊN - " + nv.getMaNhanVien(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (opt != JOptionPane.OK_OPTION) return;
+
+        try {
+            nv.setHoTen(txtHoTen.getText().trim());
+            nv.setChucVu(txtChucVu.getText().trim());
+            nv.setSoDienThoai(txtSDT.getText().trim());
+            nv.setEmail(txtEmail.getText().trim());
+            if (controller.capNhatThongTinNhanVien(nv)) {
+                taiDuLieuNhanVien();
+                JOptionPane.showMessageDialog(this, "Đã cập nhật thông tin nhân viên [" + nv.getMaNhanVien() + "]!",
+                        "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể cập nhật", JOptionPane.WARNING_MESSAGE);
         }
     }
 

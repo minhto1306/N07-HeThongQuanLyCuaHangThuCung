@@ -955,4 +955,66 @@ public class BanHangBus {
 		java.math.BigDecimal net = tong.subtract(giam).subtract(doiDiem).subtract(buTru);
 		return net.compareTo(java.math.BigDecimal.ZERO) < 0 ? java.math.BigDecimal.ZERO : net;
 	}
+
+	// HttpServer nội bộ nhận mã vạch offline từ điện thoại (iPhone Shortcuts / LAN)
+	public static final int BARCODE_HTTP_PORT = 8765;
+	private static volatile java.util.function.Consumer<String> barcodeScanHandler;
+	private static com.sun.net.httpserver.HttpServer barcodeHttpServer;
+
+	public static synchronized void dangKyNhanBarcodeTuXa(java.util.function.Consumer<String> handler) {
+		barcodeScanHandler = handler;
+		if (barcodeHttpServer != null) {
+			return;
+		}
+		try {
+			com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer
+					.create(new java.net.InetSocketAddress(BARCODE_HTTP_PORT), 0);
+			server.createContext("/scan", exchange -> {
+				String code = trichXuatMaQuet(exchange.getRequestURI().getRawQuery());
+				if (code == null || code.isEmpty()) {
+					guiPhanHoiHttp(exchange, 400, "{\"ok\":false,\"error\":\"missing code\"}");
+					return;
+				}
+				java.util.function.Consumer<String> h = barcodeScanHandler;
+				if (h != null) {
+					h.accept(code);
+				}
+				guiPhanHoiHttp(exchange, 200, "{\"ok\":true,\"code\":\"" + code.replace("\"", "") + "\"}");
+			});
+			server.setExecutor(java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+				Thread t = new Thread(r, "pos-barcode-http");
+				t.setDaemon(true);
+				return t;
+			}));
+			server.start();
+			barcodeHttpServer = server;
+			System.out.println("[BanHangBus] Barcode HTTP receiver listening on port " + BARCODE_HTTP_PORT);
+		} catch (Exception e) {
+			System.err.println("[BanHangBus] Không thể mở cổng nhận barcode " + BARCODE_HTTP_PORT + ": " + e.getMessage());
+		}
+	}
+
+	private static String trichXuatMaQuet(String rawQuery) {
+		if (rawQuery == null || rawQuery.isEmpty()) {
+			return null;
+		}
+		for (String pair : rawQuery.split("&")) {
+			int eq = pair.indexOf('=');
+			if (eq > 0 && "code".equalsIgnoreCase(pair.substring(0, eq))) {
+				String val = java.net.URLDecoder.decode(pair.substring(eq + 1), java.nio.charset.StandardCharsets.UTF_8);
+				return val.replaceAll("[\\r\\n\\t]", "").trim();
+			}
+		}
+		return null;
+	}
+
+	private static void guiPhanHoiHttp(com.sun.net.httpserver.HttpExchange exchange, int status, String body)
+			throws java.io.IOException {
+		byte[] bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+		exchange.sendResponseHeaders(status, bytes.length);
+		try (java.io.OutputStream os = exchange.getResponseBody()) {
+			os.write(bytes);
+		}
+	}
 }

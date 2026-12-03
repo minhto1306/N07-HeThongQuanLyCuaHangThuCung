@@ -588,6 +588,11 @@ public class BanHangPOSPanel extends JPanel {
 		capNhatGiaoDienDonCho();
 		locVaHienThiCards();
 		capNhatTongTien();
+
+		bus.BanHangBus.dangKyNhanBarcodeTuXa(code -> SwingUtilities.invokeLater(() -> {
+			chonTabPOS();
+			xuLyQuetBarcode(code);
+		}));
 	}
 
 	public void chonTabPOS() {
@@ -833,6 +838,7 @@ public class BanHangPOSPanel extends JPanel {
 
 		// Đăng ký phím tắt F2 để nhảy vào ô Barcode
 		registerKeyboardAction(e -> {
+			chonTabPOS();
 			if (txtQuetBarcode != null) {
 				txtQuetBarcode.requestFocusInWindow();
 				txtQuetBarcode.selectAll();
@@ -1086,9 +1092,11 @@ public class BanHangPOSPanel extends JPanel {
 	}
 
 	private void xuLyQuetBarcode(String barcodeOrMa) {
-		if (barcodeOrMa == null || barcodeOrMa.trim().isEmpty())
+		if (barcodeOrMa == null)
 			return;
-		String code = barcodeOrMa.trim();
+		String code = barcodeOrMa.replaceAll("[\\r\\n\\t]", "").trim();
+		if (code.isEmpty())
+			return;
 		CatalogItem found = timTrongCatalogTheoBarcode(code);
 		if (found == null) {
 			// Tự đồng bộ lại catalog phòng trường hợp vừa nhập sản phẩm mới bên Kho
@@ -1099,28 +1107,35 @@ public class BanHangPOSPanel extends JPanel {
 		if (found != null) {
 			found = chonDonViNeuNhieuDonVi(found, code);
 			if (found == null) { // thu ngân bấm Hủy ở popup chọn ĐVT
-				if (txtQuetBarcode != null) {
-					txtQuetBarcode.selectAll();
-					txtQuetBarcode.requestFocusInWindow();
-				}
+				focusOQuetBarcode(false);
 				return;
 			}
-			themSanPhamVaoGio(found);
-			try {
-				Toolkit.getDefaultToolkit().beep();
-			} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
-			if (txtQuetBarcode != null) {
-				txtQuetBarcode.setText("");
-				txtQuetBarcode.requestFocusInWindow();
+			boolean added = themSanPhamVaoGio(found);
+			if (added) {
+				try {
+					Toolkit.getDefaultToolkit().beep();
+				} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
 			}
+			focusOQuetBarcode(added);
 		} else {
 			JOptionPane.showMessageDialog(this, "Không tìm thấy sản phẩm có mã vạch hoặc mã SP: [" + code + "]",
 					"Không tìm thấy sản phẩm", JOptionPane.WARNING_MESSAGE);
-			if (txtQuetBarcode != null) {
-				txtQuetBarcode.selectAll();
-				txtQuetBarcode.requestFocusInWindow();
-			}
+			focusOQuetBarcode(false);
 		}
+	}
+
+	private void focusOQuetBarcode(boolean clearText) {
+		if (txtQuetBarcode == null) {
+			return;
+		}
+		SwingUtilities.invokeLater(() -> {
+			if (clearText) {
+				txtQuetBarcode.setText("");
+			} else {
+				txtQuetBarcode.selectAll();
+			}
+			txtQuetBarcode.requestFocusInWindow();
+		});
 	}
 
 	private CatalogItem timTrongCatalogTheoBarcode(String code) {
@@ -1482,9 +1497,9 @@ public class BanHangPOSPanel extends JPanel {
 //        capNhatTongTien();
 //    }
 
-	private void themSanPhamVaoGio(CatalogItem item) {
+	private boolean themSanPhamVaoGio(CatalogItem item) {
 		if (!kiemTraVaCanhBaoDiUng(item)) {
-			return;
+			return false;
 		}
 
 		// R3: kiểm tồn theo tổng đơn vị cơ sở của cùng mã SP (gộp mọi ĐVT trong giỏ)
@@ -1497,7 +1512,7 @@ public class BanHangPOSPanel extends JPanel {
 								+ (coSoDangTrongGio + Math.max(1, item.tyLe))
 								+ " đơn vị cơ sở, vượt quá tồn kho khả dụng (" + tonCoSo + " đơn vị cơ sở).",
 						"Cảnh báo vượt tồn kho", JOptionPane.WARNING_MESSAGE);
-				return; // Chặn lại, không cho phép thêm vào giỏ
+				return false; // Chặn lại, không cho phép thêm vào giỏ
 			}
 		}
 
@@ -1512,7 +1527,7 @@ public class BanHangPOSPanel extends JPanel {
 				if (donGiaDaChon != item.donGia) {
 					JOptionPane.showMessageDialog(this, "Quy cách đã có trong giỏ với giá khác. Hãy kiểm tra lại giá trước khi thêm.",
 							"Giá quy cách đã thay đổi", JOptionPane.WARNING_MESSAGE);
-					return;
+					return false;
 				}
 				int sl = (int) modelGioHang.getValueAt(i, 4);
 				int slMoi = sl + 1;
@@ -1520,7 +1535,7 @@ public class BanHangPOSPanel extends JPanel {
 				modelGioHang.setValueAt(slMoi, i, 4);
 				modelGioHang.setValueAt(df.format(slMoi * item.donGia), i, 6);
 				capNhatTongTien();
-				return;
+				return true;
 			}
 		}
 
@@ -1528,6 +1543,7 @@ public class BanHangPOSPanel extends JPanel {
 		modelGioHang.addRow(new Object[] { stt, item.ma, item.ten, item.dvt, 1, df.format(item.donGia),
 				df.format(item.donGia), "—", null, item.maQuyDoi, item.maQuyDoi == null ? null : item.tyLe });
 		capNhatTongTien();
+		return true;
 	}
 
 	// Hàm phụ trợ tính tổng số lượng sản phẩm đang có sẵn trong giỏ hàng theo (mã

@@ -126,6 +126,23 @@ public class NhanVienBus {
         return false;
     }
 
+    public boolean capNhatThongTinNhanVien(NhanVien nv) {
+        if (!utils.UserSession.isQuanLy()) {
+            throw new SecurityException("Chỉ Quản lý (NVQL) mới có quyền sửa thông tin nhân viên!");
+        }
+        if (nv == null || nv.getMaNhanVien() == null || nv.getMaNhanVien().isBlank()
+                || nv.getHoTen() == null || nv.getHoTen().isBlank()
+                || nv.getSoDienThoai() == null || nv.getSoDienThoai().isBlank()) {
+            throw new IllegalArgumentException("Họ tên và số điện thoại nhân viên không được để trống!");
+        }
+        try {
+            return nhanVienDAO.updateNhanVien(nv);
+        } catch (SQLException e) {
+            System.err.println("[NhanVienBus] Lỗi cập nhật thông tin nhân viên: " + e.getMessage());
+            throw new IllegalStateException("Không thể cập nhật nhân viên (kiểm tra trùng SĐT/Email): " + e.getMessage(), e);
+        }
+    }
+
     /**
      * Lấy danh sách kỹ thuật viên chăm sóc đang hoạt động (cho ComboBox chỉ định KTV).
      */

@@ -143,10 +143,17 @@ public class ThuCungDichVuPanel extends JPanel {
         txtSearch.setBorder(ThemeColors.createInputBorder());
 
         JButton btnThem = ThemeColors.createPrimaryButton("Đăng ký Thú cưng mới", IconHelper.getIcon(IconHelper.PLUS, 14, Color.WHITE));
+        JButton btnSuaTC = ThemeColors.createSecondaryButton("Sửa Thú cưng", IconHelper.getIcon(IconHelper.EDIT, 14, ThemeColors.TEXT_SECONDARY));
+        JButton btnXoaTC = ThemeColors.createSecondaryButton("Ngừng theo dõi / Xóa", IconHelper.getIcon(IconHelper.TRASH, 14, ThemeColors.DANGER));
         JButton btnLamMoi = ThemeColors.createSecondaryButton("Làm mới", IconHelper.getIcon(IconHelper.REFRESH, 14, ThemeColors.TEXT_SECONDARY));
-        btnThem.setEnabled(utils.UserSession.canAccessNhom3CapNhatSucKhoeBe());
+        boolean duocCapNhatTC = utils.UserSession.canAccessNhom3CapNhatSucKhoeBe();
+        btnThem.setEnabled(duocCapNhatTC);
+        btnSuaTC.setEnabled(duocCapNhatTC);
+        btnXoaTC.setEnabled(duocCapNhatTC);
 
         btnThem.addActionListener(e -> moDialogDangKyThuCung());
+        btnSuaTC.addActionListener(e -> moDialogSuaThuCung());
+        btnXoaTC.addActionListener(e -> xuLyXoaThuCung());
         btnLamMoi.addActionListener(e -> {
             txtSearch.setText("");
             napDuLieuHoSoThuCung("");
@@ -163,6 +170,8 @@ public class ThuCungDichVuPanel extends JPanel {
         pnlToolbar.add(new JLabel("Từ khóa:"));
         pnlToolbar.add(txtSearch);
         pnlToolbar.add(btnThem);
+        pnlToolbar.add(btnSuaTC);
+        pnlToolbar.add(btnXoaTC);
         pnlToolbar.add(btnLamMoi);
 
         // Bảng danh sách
@@ -206,6 +215,81 @@ public class ThuCungDichVuPanel extends JPanel {
                     chip,
                     hs.getTrangThaiNuoi()
             });
+        }
+    }
+
+    private void moDialogSuaThuCung() {
+        int row = tblHoSo != null ? tblHoSo.getSelectedRow() : -1;
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn thú cưng cần sửa!", "Nhắc nhở", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        String maTC = String.valueOf(modelHoSo.getValueAt(row, 0)).trim();
+        ThuCung tc = controller.layThuCungById(maTC);
+        if (tc == null) {
+            JOptionPane.showMessageDialog(this, "Không tìm thấy hồ sơ thú cưng [" + maTC + "]!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        JTextField txtTen = new JTextField(tc.getTenThuCung() != null ? tc.getTenThuCung() : "");
+        JTextField txtGiong = new JTextField(tc.getGiongLoai() != null ? tc.getGiongLoai() : "");
+        JTextField txtNgaySinh = new JTextField(tc.getNgaySinh() != null ? tc.getNgaySinh().toString() : "");
+        JComboBox<String> cboGioi = new JComboBox<>(new String[]{"Đực", "Cái"});
+        if (tc.getGioiTinh() != null) cboGioi.setSelectedItem(tc.getGioiTinh());
+
+        JPanel pnl = new JPanel(new GridLayout(0, 2, 8, 8));
+        pnl.add(new JLabel("Mã thú cưng:")); pnl.add(new JLabel(maTC));
+        pnl.add(new JLabel("Tên thú cưng (*):")); pnl.add(txtTen);
+        pnl.add(new JLabel("Giống loài (*):")); pnl.add(txtGiong);
+        pnl.add(new JLabel("Ngày sinh (yyyy-MM-dd):")); pnl.add(txtNgaySinh);
+        pnl.add(new JLabel("Giới tính:")); pnl.add(cboGioi);
+
+        int res = JOptionPane.showConfirmDialog(this, pnl, "SỬA THÔNG TIN THÚ CƯNG - " + maTC,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (res != JOptionPane.OK_OPTION) return;
+
+        try {
+            String tenMoi = txtTen.getText().trim();
+            String giongMoi = txtGiong.getText().trim();
+            if (tenMoi.isEmpty() || giongMoi.isEmpty()) {
+                throw new IllegalArgumentException("Tên và giống loài thú cưng không được để trống!");
+            }
+            String nsRaw = txtNgaySinh.getText().trim();
+            java.time.LocalDate nsMoi = nsRaw.isEmpty() ? tc.getNgaySinh() : java.time.LocalDate.parse(nsRaw);
+            tc.setTenThuCung(tenMoi);
+            tc.setGiongLoai(giongMoi);
+            tc.setNgaySinh(nsMoi);
+            tc.setGioiTinh(String.valueOf(cboGioi.getSelectedItem()));
+            if (controller.capNhatThuCung(tc)) {
+                napDuLieuHoSoThuCung();
+                JOptionPane.showMessageDialog(this, "Đã cập nhật hồ sơ thú cưng [" + maTC + "]!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (java.time.format.DateTimeParseException ex) {
+            JOptionPane.showMessageDialog(this, "Ngày sinh phải đúng định dạng yyyy-MM-dd!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể cập nhật", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void xuLyXoaThuCung() {
+        int row = tblHoSo != null ? tblHoSo.getSelectedRow() : -1;
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn thú cưng cần ngừng theo dõi / xóa!", "Nhắc nhở", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        String maTC = String.valueOf(modelHoSo.getValueAt(row, 0)).trim();
+        String tenTC = String.valueOf(modelHoSo.getValueAt(row, 1)).trim();
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Xác nhận ngừng theo dõi / xóa thú cưng [" + maTC + " - " + tenTC + "]?",
+                "Xác nhận", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+        try {
+            if (controller.xoaThuCung(maTC)) {
+                napDuLieuHoSoThuCung();
+                JOptionPane.showMessageDialog(this, "Đã chuyển trạng thái ngừng theo dõi / xóa [" + maTC + "]!",
+                        "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể xóa", JOptionPane.WARNING_MESSAGE);
         }
     }
 

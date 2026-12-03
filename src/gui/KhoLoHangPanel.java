@@ -283,23 +283,34 @@ public class KhoLoHangPanel extends JPanel {
         txtSearch.setBorder(ThemeColors.createInputBorder());
 
         JButton btnSearch = ThemeColors.createSecondaryButton("Lọc", IconHelper.getIcon(IconHelper.SEARCH, 14, ThemeColors.TEXT_SECONDARY));
-        JButton btnThemSP = ThemeColors.createPrimaryButton("Thêm Sản phẩm & Lô mới", IconHelper.getIcon(IconHelper.PLUS, 14, Color.WHITE));
-        JButton btnQuyDoi = ThemeColors.createSecondaryButton("Thiết lập Quy đổi ĐVT", IconHelper.getIcon(IconHelper.SETTINGS, 14, ThemeColors.TEXT_SECONDARY));
+        JButton btnThemSP = ThemeColors.createPrimaryButton("Thêm SP & Lô", IconHelper.getIcon(IconHelper.PLUS, 14, Color.WHITE));
+        JButton btnSuaSP = ThemeColors.createSecondaryButton("Sửa SP", IconHelper.getIcon(IconHelper.EDIT, 14, ThemeColors.TEXT_SECONDARY));
+        JButton btnXoaSP = ThemeColors.createSecondaryButton("Xóa SP", IconHelper.getIcon(IconHelper.TRASH, 14, ThemeColors.DANGER));
+        JButton btnQuyDoi = ThemeColors.createSecondaryButton("Quy đổi ĐVT", IconHelper.getIcon(IconHelper.SETTINGS, 14, ThemeColors.TEXT_SECONDARY));
         JButton btnInTem = ThemeColors.createSecondaryButton("Tem mã vạch", IconHelper.getIcon(IconHelper.SEARCH, 14, ThemeColors.TEXT_SECONDARY));
+        JButton btnBangTemHtml = ThemeColors.createSecondaryButton("Bảng tem HTML", IconHelper.getIcon(IconHelper.FILE_TEXT, 14, ThemeColors.PRIMARY_ACTIVE));
         boolean duocCapNhatKho = UserSession.canAccessNhom3CapNhatNhapKho();
         btnThemSP.setEnabled(duocCapNhatKho);
+        btnSuaSP.setEnabled(duocCapNhatKho);
+        btnXoaSP.setEnabled(duocCapNhatKho);
         btnQuyDoi.setEnabled(duocCapNhatKho);
 
         btnThemSP.addActionListener(e -> moDialogNhapHang());
+        btnSuaSP.addActionListener(e -> suaSanPhamDangChon());
+        btnXoaSP.addActionListener(e -> xoaSanPhamDangChon());
         btnQuyDoi.addActionListener(e -> moDialogQuyDoi());
         btnInTem.addActionListener(e -> moTemBarcodeSanPhamDangChon());
+        btnBangTemHtml.addActionListener(e -> xuatVaMoBangTemHtml());
 
         pnlToolbar.add(new JLabel("Tìm kiếm:"));
         pnlToolbar.add(txtSearch);
         pnlToolbar.add(btnSearch);
         pnlToolbar.add(btnThemSP);
+        pnlToolbar.add(btnSuaSP);
+        pnlToolbar.add(btnXoaSP);
         pnlToolbar.add(btnQuyDoi);
         pnlToolbar.add(btnInTem);
+        pnlToolbar.add(btnBangTemHtml);
 
         String[] cols = {"Mã SP", "Tên sản phẩm", "Danh mục hàng", "Đơn vị tính", "Tỷ lệ quy đổi", "Là ĐVT cơ sở", "Giá bán niêm yết", "Mô tả"};
         modelSanPham = new DefaultTableModel(cols, 0) {
@@ -470,6 +481,119 @@ public class KhoLoHangPanel extends JPanel {
         String maVach = (sp != null && !sp.getMaVach().trim().isEmpty()) ? sp.getMaVach().trim() : maSP;
         long giaBan = (sp != null && sp.getGiaBanCoSo() != null) ? sp.getGiaBanCoSo().longValue() : 0L;
         NhapSanPhamVaLoHangDialog.hienThiDialogTemBarcode(this, maVach, tenSP, giaBan);
+    }
+
+    private void xuatVaMoBangTemHtml() {
+        java.nio.file.Path out = new bus.KhoLoHangBus().xuatBangTemHtml(null);
+        if (out == null) {
+            JOptionPane.showMessageDialog(this, "Không thể xuất bảng tem HTML!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        try {
+            if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().browse(out.toUri());
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Đã cập nhật bảng tem tại:\n" + out.toAbsolutePath(),
+                    "Xuất bảng tem HTML", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void suaSanPhamDangChon() {
+        int viewRow = (tblSanPham != null) ? tblSanPham.getSelectedRow() : -1;
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một sản phẩm trong bảng để sửa!", "Nhắc nhở", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        int modelRow = tblSanPham.convertRowIndexToModel(viewRow);
+        String maSP = String.valueOf(modelSanPham.getValueAt(modelRow, 0)).trim();
+        bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
+        entity.SanPham sp = khoBus.laySanPhamById(maSP);
+        if (sp == null) {
+            JOptionPane.showMessageDialog(this, "Không tìm thấy sản phẩm [" + maSP + "] trong CSDL!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        java.util.List<entity.DanhMucHang> dsDM = khoBus.layDanhSachDanhMuc();
+        JComboBox<String> cboDM = new JComboBox<>();
+        int selIdx = 0;
+        for (int i = 0; i < dsDM.size(); i++) {
+            cboDM.addItem(dsDM.get(i).getMaDanhMuc() + " - " + dsDM.get(i).getTenDanhMuc());
+            if (sp.getDanhMucHang() != null && dsDM.get(i).getMaDanhMuc().equals(sp.getDanhMucHang().getMaDanhMuc())) {
+                selIdx = i;
+            }
+        }
+        if (cboDM.getItemCount() > 0) cboDM.setSelectedIndex(selIdx);
+
+        JTextField txtTen = new JTextField(sp.getTenSanPham() != null ? sp.getTenSanPham() : "");
+        JTextField txtMaVach = new JTextField(sp.getMaVach() != null ? sp.getMaVach() : "");
+        JTextField txtGia = new JTextField(sp.getGiaBanCoSo() != null ? String.valueOf(sp.getGiaBanCoSo().longValue()) : "0");
+        JTextField txtMoTa = new JTextField(sp.getMoTa() != null ? sp.getMoTa() : "");
+
+        JPanel pnlForm = new JPanel(new GridLayout(0, 2, 8, 8));
+        pnlForm.add(new JLabel("Mã sản phẩm:")); pnlForm.add(new JLabel(maSP));
+        pnlForm.add(new JLabel("Danh mục (*):")); pnlForm.add(cboDM);
+        pnlForm.add(new JLabel("Tên sản phẩm (*):")); pnlForm.add(txtTen);
+        pnlForm.add(new JLabel("Mã vạch (EAN-8):")); pnlForm.add(txtMaVach);
+        pnlForm.add(new JLabel("Giá bán cơ sở (đ):")); pnlForm.add(txtGia);
+        pnlForm.add(new JLabel("Mô tả:")); pnlForm.add(txtMoTa);
+
+        int res = JOptionPane.showConfirmDialog(this, pnlForm, "SỬA THÔNG TIN SẢN PHẨM - " + maSP,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (res != JOptionPane.OK_OPTION) return;
+
+        try {
+            String tenMoi = txtTen.getText().trim();
+            if (tenMoi.isEmpty()) throw new IllegalArgumentException("Tên sản phẩm không được để trống!");
+            long giaMoi = Long.parseLong(txtGia.getText().replace(",", "").replace(".", "").trim());
+            if (giaMoi < 0) throw new IllegalArgumentException("Giá bán không được âm!");
+
+            entity.DanhMucHang dmMoi = dsDM.isEmpty() ? sp.getDanhMucHang() : dsDM.get(cboDM.getSelectedIndex());
+            sp.setDanhMucHang(dmMoi);
+            sp.setTenSanPham(tenMoi);
+            sp.setMaVach(txtMaVach.getText().trim());
+            sp.setGiaBanCoSo(java.math.BigDecimal.valueOf(giaMoi));
+            sp.setMoTa(txtMoTa.getText().trim());
+
+            if (khoBus.capNhatSanPham(sp)) {
+                dongBoLoHangTuDatabase();
+                lamMoiBangSanPhamTuDatabase();
+                BanHangPOSPanel.dongBoToanBoCatalogVaGiaoDien();
+                JOptionPane.showMessageDialog(this, "Đã cập nhật sản phẩm [" + maSP + "] và đồng bộ bảng tem HTML!",
+                        "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Giá bán phải là số nguyên hợp lệ!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể cập nhật", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void xoaSanPhamDangChon() {
+        int viewRow = (tblSanPham != null) ? tblSanPham.getSelectedRow() : -1;
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một sản phẩm trong bảng để xóa!", "Nhắc nhở", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        int modelRow = tblSanPham.convertRowIndexToModel(viewRow);
+        String maSP = String.valueOf(modelSanPham.getValueAt(modelRow, 0)).trim();
+        String tenSP = String.valueOf(modelSanPham.getValueAt(modelRow, 1)).trim();
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Xác nhận xóa sản phẩm [" + maSP + " - " + tenSP + "]?\n(Chỉ xóa được nếu sản phẩm chưa phát sinh lô hàng hoặc hóa đơn).",
+                "Xác nhận xóa sản phẩm", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        try {
+            if (new bus.KhoLoHangBus().xoaSanPham(maSP)) {
+                dongBoLoHangTuDatabase();
+                lamMoiBangSanPhamTuDatabase();
+                BanHangPOSPanel.dongBoToanBoCatalogVaGiaoDien();
+                JOptionPane.showMessageDialog(this, "Đã xóa sản phẩm [" + maSP + "] và cập nhật bảng tem HTML!",
+                        "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể xóa sản phẩm", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     public void moDialogNhapHang() {
