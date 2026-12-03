@@ -141,10 +141,10 @@ sequenceDiagram
 | **`gui.ChonDonViTinhDialog`** | `+ windowOpened` tự focus `tblDonVi` hỗ trợ chọn bằng phím |
 | **`dao.SanPhamDAO`** | `+ getSanPhamById(String): SanPham` (`LEFT JOIN DanhMucHang`)<br>`+ findByMaVachHoacMaSP(String): SanPham` (`LTRIM(RTRIM(maVach))`)<br>`+ layDanhSachSanPhamCatalogPOS(): List<SanPhamCatalogItem>` |
 | **`bus.KhoLoHangBus`** | `+ capNhatSanPham(SanPham): boolean`<br>`+ xoaSanPham(String): boolean`<br>`+ xuatBangTemHtml(Path): Path` (tự gọi sau Thêm/Sửa/Xóa SP) |
-| **`gui.KhoLoHangPanel`** | Nút & handler: `Sửa SP`, `Xóa SP`, `Bảng tem HTML`, `xoaSanPhamDangChon()` |
-| **`gui.ThietLapQuyDoiDialog`** | `QuyDoiItem.maQuyDoi`, fallback ĐVT cơ sở `tyLe <= 1`, `+ xuLyXoaQuyDoi(): void` |
+| **`gui.KhoLoHangPanel`** | Nút & handler: `Thêm SP & Lô` (`moDialogNhapHang()`), `Sửa SP` (`suaSanPhamDangChon()`), `Xóa SP` (`xoaSanPhamDangChon()`), `Quy đổi ĐVT` (`moDialogQuyDoi()`), `Tem mã vạch` (`moTemBarcodeSanPhamDangChon()`), `Bảng tem HTML` (`xuatVaMoBangTemHtml()`) |
+| **`gui.ThietLapQuyDoiDialog`** | `QuyDoiItem.maQuyDoi`, fallback ĐVT cơ sở `tyLe <= 1`, `+ xuLyThemQuyDoi(): void` (`Thêm Quy đổi này`), `+ xuLyXoaQuyDoi(): void` (`Xóa quy cách đang chọn`) |
 | **`bus.ThuCungBus`** | `+ layThuCungById(String): ThuCung`<br>`+ capNhatThuCung(ThuCung): boolean`<br>`+ xoaThuCung(String): boolean` (soft-delete `trangThaiNuoi`) |
-| **`gui.ThuCungDichVuPanel`** | Nút & handler: `Sửa Thú cưng` (`moDialogSuaThuCung`), `Ngừng theo dõi / Xóa` (`xuLyXoaThuCung`) |
+| **`gui.ThuCungDichVuPanel`** | Nút & handler: `Đăng ký Thú cưng mới` (`moDialogDangKyThuCung()`), `Sửa Thú cưng` (`moDialogSuaThuCung()`), `Ngừng theo dõi / Xóa` (`xuLyXoaThuCung()`) |
 | **`bus.NhanVienBus`** | `+ capNhatThongTinNhanVien(NhanVien): boolean` (kiểm tra quyền `NVQL`) |
 | **`gui.QuanLyNhanVienPanel`** | Nút `Sửa` trên card nhân viên (`moDialogSuaNhanVien`) |
 

@@ -111,7 +111,7 @@ Hệ thống tuân thủ cấu trúc phân rã 6 nhóm chức năng với 19 yê
 
 | Tác nhân | Hệ thống |
 | :--- | :--- |
-| 1. Nhấn "Thêm Sản phẩm & Lô mới", nhập thông tin sản phẩm và lô hàng FEFO; nhấn nút sinh mã EAN-8 (DKSSSSSC). | 2. Tính toán Check Digit GS1 Modulo 10, hiển thị xem trước tem EAN-8 (67 modules) và kiểm tra tính hợp lệ (số lượng > 0, HSD > NSX, không trùng mã vạch). |
+| 1. Nhấn "Thêm SP & Lô", nhập thông tin sản phẩm và lô hàng FEFO; nhấn nút sinh mã EAN-8 (DKSSSSSC). | 2. Tính toán Check Digit GS1 Modulo 10, hiển thị xem trước tem EAN-8 (67 modules) và kiểm tra tính hợp lệ (số lượng > 0, HSD > NSX, không trùng mã vạch). |
 | 3. Nhấn "Lưu & Nhập kho". | 4. KhoLoHangBus mở Transaction lưu SanPham + QuyDoiDonVi cơ sở + LoHang, đồng thời tự động gọi xuatBangTemHtml(...) cập nhật file BANG_TEM_MA_VACH_50_SP.html và đồng bộ BanHangPOSPanel. |
 | 5. Chọn 1 sản phẩm trên bảng và nhấn "Sửa SP", chỉnh sửa tên, giá hoặc mã vạch rồi Lưu. | 6. KhoLoHangBus.capNhatSanPham kiểm tra quyền NVQL và chống trùng maVach, cập nhật SQL Server và tự động chạy lại xuatBangTemHtml(...). |
 | 7. Nhấn nút "Bảng tem HTML" trên thanh công cụ. | 8. Xuất mới nhất danh sách tem EAN-8 SVG ra file docs/BANG_TEM_MA_VACH_50_SP.html và mở/thông báo đường dẫn để in hoặc quét thử. |
@@ -138,8 +138,8 @@ Hệ thống tuân thủ cấu trúc phân rã 6 nhóm chức năng với 19 yê
 
 | Tác nhân | Hệ thống |
 | :--- | :--- |
-| 1. Chọn sản phẩm và nhấn "Thiết lập Quy đổi ĐVT". | 2. Mở ThietLapQuyDoiDialog, nạp danh sách QuyDoiDonVi (nếu rỗng tự fallback về ĐVT cơ sở với tỷ lệ <= 1). |
-| 3. Nhập đơn vị quy đổi mới, tỷ lệ > 0, giá bán lẻ và nhấn "Lưu quy đổi". | 4. Kiểm tra hợp lệ và ghi nhận vào QuyDoiDonVi. |
+| 1. Chọn sản phẩm và nhấn "Quy đổi ĐVT". | 2. Mở ThietLapQuyDoiDialog, nạp danh sách QuyDoiDonVi (nếu rỗng tự fallback về ĐVT cơ sở với tỷ lệ <= 1). |
+| 3. Nhập đơn vị quy đổi mới, tỷ lệ > 0, giá bán lẻ và nhấn "Thêm Quy đổi này". | 4. Kiểm tra hợp lệ và ghi nhận vào QuyDoiDonVi. |
 | 5. Chọn một quy cách đóng gói phụ trong danh sách và nhấn "Xóa quy cách đang chọn". | 6. Xác nhận và gọi KhoLoHangBus.xoaQuyDoi(maQuyDoi) để xóa khỏi CSDL, sau đó làm mới danh sách. |
 
 **Luồng sự kiện phụ / Ngoại lệ (Alternative flows):**
