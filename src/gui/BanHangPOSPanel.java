@@ -848,6 +848,13 @@ public class BanHangPOSPanel extends JPanel {
 
 		pnlBarcode.add(txtQuetBarcode, BorderLayout.CENTER);
 
+		JButton btnKetNoiBarcode = ThemeColors.createSecondaryButton("Quét ĐT", null);
+		btnKetNoiBarcode.setPreferredSize(new Dimension(90, 38));
+		btnKetNoiBarcode.setFont(new Font("Segoe UI", Font.BOLD, 12));
+		btnKetNoiBarcode.setToolTipText("Xem URL kết nối iPhone Shortcuts & mở cổng Firewall " + BanHangBus.BARCODE_HTTP_PORT);
+		btnKetNoiBarcode.addActionListener(e -> hienThiHopThoaiKetNoiBarcode());
+		pnlBarcode.add(btnKetNoiBarcode, BorderLayout.EAST);
+
 		JPanel pnlQuickNav = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
 		pnlQuickNav.setOpaque(false);
 
@@ -1137,6 +1144,76 @@ public class BanHangPOSPanel extends JPanel {
 			}
 			txtQuetBarcode.requestFocusInWindow();
 		});
+	}
+
+	private void hienThiHopThoaiKetNoiBarcode() {
+		boolean dangChay = BanHangBus.isBarcodeReceiverRunning();
+		java.util.List<String> urls = BanHangBus.layDanhSachUrlQuetBarcode();
+		JPanel pnl = new JPanel(new BorderLayout(8, 8));
+		pnl.setPreferredSize(new Dimension(470, 210));
+
+		String statusHtml = "<html><b>Trạng thái cổng " + BanHangBus.BARCODE_HTTP_PORT + ":</b> "
+				+ (dangChay ? "<span style='color:#0f766e'>Đang lắng nghe</span>"
+						: "<span style='color:#dc2626'>Chưa mở</span>")
+				+ "<br><small>Trên iPhone Shortcuts: dùng URL bên dưới (ưu tiên .local khi dùng Hotspot; đổi sang IPv4 nếu Wi-Fi chặn mDNS).</small></html>";
+		pnl.add(new JLabel(statusHtml), BorderLayout.NORTH);
+
+		javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<>();
+		for (String u : urls) {
+			model.addElement(u);
+		}
+		javax.swing.JList<String> lstUrls = new javax.swing.JList<>(model);
+		lstUrls.setFont(new Font("Consolas", Font.PLAIN, 12));
+		if (!urls.isEmpty()) {
+			lstUrls.setSelectedIndex(0);
+		}
+		pnl.add(new JScrollPane(lstUrls), BorderLayout.CENTER);
+
+		JPanel pnlBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+		JButton btnCopy = ThemeColors.createSecondaryButton("Copy URL", null);
+		btnCopy.addActionListener(ev -> {
+			String sel = lstUrls.getSelectedValue();
+			if (sel != null) {
+				Toolkit.getDefaultToolkit().getSystemClipboard()
+						.setContents(new java.awt.datatransfer.StringSelection(sel), null);
+				JOptionPane.showMessageDialog(pnl, "Đã copy: " + sel, "Thành công", JOptionPane.INFORMATION_MESSAGE);
+			}
+		});
+		JButton btnFirewall = ThemeColors.createPrimaryButton("Mở cổng Firewall (1-click)", null);
+		btnFirewall.addActionListener(ev -> {
+			btnFirewall.setEnabled(false);
+			btnFirewall.setText("Đang chờ UAC...");
+			new javax.swing.SwingWorker<Boolean, Void>() {
+				@Override
+				protected Boolean doInBackground() {
+					return BanHangBus.moCongFirewallBarcode();
+				}
+
+				@Override
+				protected void done() {
+					btnFirewall.setEnabled(true);
+					btnFirewall.setText("Mở cổng Firewall (1-click)");
+					try {
+						boolean ok = get();
+						JOptionPane.showMessageDialog(pnl,
+								ok ? "Đã mở cổng Firewall " + BanHangBus.BARCODE_HTTP_PORT
+										+ " cho mọi mạng (Public/Private)!"
+										: "Chưa mở được cổng (bạn đã hủy UAC hoặc không phải Windows).",
+								ok ? "Thành công" : "Thông báo",
+								ok ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
+					} catch (Exception ex) {
+						JOptionPane.showMessageDialog(pnl, "Lỗi: " + ex.getMessage(), "Lỗi",
+								JOptionPane.ERROR_MESSAGE);
+					}
+				}
+			}.execute();
+		});
+		pnlBtns.add(btnCopy);
+		pnlBtns.add(btnFirewall);
+		pnl.add(pnlBtns, BorderLayout.SOUTH);
+
+		JOptionPane.showMessageDialog(this, pnl, "Kết nối Quét Barcode từ Điện thoại",
+				JOptionPane.INFORMATION_MESSAGE);
 	}
 
 	private CatalogItem timTrongCatalogTheoBarcode(String code) {

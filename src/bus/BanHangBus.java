@@ -1017,4 +1017,65 @@ public class BanHangBus {
 			os.write(bytes);
 		}
 	}
+
+	public static boolean isBarcodeReceiverRunning() {
+		return barcodeHttpServer != null;
+	}
+
+	public static List<String> layDanhSachUrlQuetBarcode() {
+		List<String> urls = new ArrayList<>();
+		try {
+			String host = java.net.InetAddress.getLocalHost().getHostName();
+			if (host != null && !host.isBlank()) {
+				urls.add("http://" + host.trim() + ".local:" + BARCODE_HTTP_PORT + "/scan?code=");
+			}
+		} catch (Exception ignored) {
+		}
+		try {
+			java.util.Enumeration<java.net.NetworkInterface> nics = java.net.NetworkInterface.getNetworkInterfaces();
+			while (nics != null && nics.hasMoreElements()) {
+				java.net.NetworkInterface nic = nics.nextElement();
+				if (!nic.isUp() || nic.isLoopback() || nic.isVirtual()) {
+					continue;
+				}
+				String name = (nic.getDisplayName() + " " + nic.getName()).toLowerCase();
+				if (name.contains("wsl") || name.contains("vethernet") || name.contains("hyper-v")
+						|| name.contains("vmware") || name.contains("virtualbox")) {
+					continue;
+				}
+				java.util.Enumeration<java.net.InetAddress> addrs = nic.getInetAddresses();
+				while (addrs.hasMoreElements()) {
+					java.net.InetAddress addr = addrs.nextElement();
+					if (addr instanceof java.net.Inet4Address && addr.isSiteLocalAddress()) {
+						urls.add("http://" + addr.getHostAddress() + ":" + BARCODE_HTTP_PORT + "/scan?code=");
+					}
+				}
+			}
+		} catch (Exception ignored) {
+		}
+		return urls;
+	}
+
+	public static boolean moCongFirewallBarcode() {
+		String os = System.getProperty("os.name", "").toLowerCase();
+		if (!os.contains("win")) {
+			return false;
+		}
+		String ruleName = "N07 PetShop Barcode " + BARCODE_HTTP_PORT;
+		String psInner = "Remove-NetFirewallRule -DisplayName '" + ruleName + "' -ErrorAction SilentlyContinue; "
+				+ "New-NetFirewallRule -DisplayName '" + ruleName + "' -Direction Inbound -Protocol TCP -LocalPort "
+				+ BARCODE_HTTP_PORT + " -Action Allow -Profile Any | Out-Null";
+		String psOuter = "$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden "
+				+ "-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command',\"" + psInner.replace("\"", "`\"")
+				+ "\"; exit $p.ExitCode";
+		try {
+			Process proc = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+					psOuter).redirectErrorStream(true).start();
+			int code = proc.waitFor();
+			return code == 0;
+		} catch (Exception e) {
+			System.err.println("[BanHangBus] Không thể mở cổng Firewall: " + e.getMessage());
+			return false;
+		}
+	}
 }
