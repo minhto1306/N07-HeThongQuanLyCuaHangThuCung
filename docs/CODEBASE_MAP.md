@@ -2,7 +2,7 @@
 
 > **FOR ALL AI AGENTS:** Read this map and `CHECKPOINT.json` BEFORE opening raw `.java` files.
 > Use `StartLine-EndLine` targeted reads (`L<n>`) and run `python scripts/codebase_map.py --estimate <files>` before large reads.
-> **Generated:** 2026-12-03T14:09:49 | **Files:** 101 Java (39,552 LOC, ~497,446 raw tokens) + 35 SQL tables.
+> **Generated:** 2026-12-03T14:38:30 | **Files:** 101 Java (39,552 LOC, ~497,446 raw tokens) + 35 SQL tables.
 
 ## 1. Architectural Alerts (Auto-Detected)
 

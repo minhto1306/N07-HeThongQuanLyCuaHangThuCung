@@ -1,18 +1,16 @@
 # Trạng thái xử lý lỗi & bàn giao
 
-> Tổng hợp từ `develop` tại `ea5f677` (đã gộp PR #25 `wip/g04` @ `3a7036d` và đồng bộ `TestDbHarness`).
+> Tổng hợp từ `develop` tại `bcee4fd` (đã gộp PR #25 `wip/g04`, đồng bộ `TestDbHarness`, và gộp còn 1 file SQL `Ctrl+A -> F5`).
 > Mốc lịch sử cũ nằm ở các mục bên dưới; danh sách task 4 nhóm xem tại [checkpoint phát hành](parallel-work/BASELINE_CHECKPOINT.md) và [backlog đã đối chiếu](parallel-work/MASTER_BACKLOG.md).
 
-## 0. Chốt phiên mới nhất (2026-12-03 — `ea5f677`)
+## 0. Chốt phiên mới nhất (2026-12-03 — `bcee4fd`)
 
 - **Đã xong & gộp vào `origin/develop`:**
-  - PR #25 (`wip/g04` → `develop` tại `3a7036d`): guard SQL preflight (`@InstanceDich`, `@DatabaseDich`, `SET NOEXEC ON`) và duyệt ca độc lập (`UC018`: `maQuanLyDuyet <> maNhanVien`).
-  - `ThuCungBus` chặn ngày sinh thú cưng ở tương lai (`c585ad6`).
-  - `TestDbHarness.java` (`ea5f677`) truyền đủ tham số guard SQL mới.
-  - Biên dịch sạch `101 src + 9 test` và `run_e2e_test.ps1 -Tier all` đạt **22/22 PASS** trên `QuanLyCuaHangThuCung_Test`.
+  - Gộp còn **1 file SQL duy nhất** `sql/HeThongQuanLyCuaHangThuCung.sql` (xóa `SETUP_CHAY_NGAY_CTRL_A_F5.sql`), mở SSMS bấm `Ctrl+A -> F5` tự tạo DB/nạp mẫu nếu trống và giữ nguyên dữ liệu nếu DB đã có data (`sqlcmd` DB trống/lặp/`master` đều pass).
+  - Làm mới DB chính `QuanLyCuaHangThuCung` đồng bộ 35 bảng + tài khoản demo (`Admin@123`); **Smoke Test 21/21 PASS**, **E2E 22/22 PASS** trên `QuanLyCuaHangThuCung_Test`.
 - **Việc tiếp theo cho tab mới:**
-  1. Kiểm tra & xử lý triệt để luồng **quét Barcode** (`PEND-11`: `BanHangPOSPanel.xuLyQuetBarcode`, `ChonDonViTinhDialog`, `SanPhamDAO`, `ThietLapQuyDoiDialog` — mã lạ, mất focus ô quét, cùng SKU nhiều ĐVT, tồn cơ sở tổng).
-  2. Chạy tổng kiểm thử lần cuối trên `develop` (và cập nhật `G02/CHECKPOINT.md`, `G03/CHECKPOINT.md` nếu cần) trước khi merge **PR #24 (`develop` → `main`)**.
+  1. Kiểm tra & xử lý luồng **quét Barcode** (`PEND-11`: `BanHangPOSPanel.xuLyQuetBarcode`, `ChonDonViTinhDialog`, `SanPhamDAO`, `ThietLapQuyDoiDialog`; cân nhắc đồng bộ 50 SP mẫu sang chuẩn 8 số EAN-8 và xuất bảng tem HTML).
+  2. Chạy tổng kiểm thử lần cuối trên `develop` trước khi merge **PR #24 (`develop` → `main`)**.
 
 ---
 
