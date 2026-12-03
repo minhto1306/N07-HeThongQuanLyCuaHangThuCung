@@ -9,8 +9,6 @@
 
 ## 👥 THÀNH VIÊN NHÓM VÀ PHÂN CÔNG NHIỆM VỤ
 
-Quyền sửa theo file, checkpoint và hướng dẫn bốn nhóm dùng chung `develop` được quản lý tại [Phân công và tích hợp](docs/parallel-work/README.md). Thành viên dùng checkout local riêng và điều phối lượt push.
-
 <table border="1" style="border-collapse: collapse; width: 100%; border: 1px solid #cbd5e1;">
   <thead>
     <tr style="background-color: #f1f5f9;">
@@ -29,7 +27,7 @@ Quyền sửa theo file, checkpoint và hướng dẫn bốn nhóm dùng chung `
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><i>(Trưởng nhóm)</i></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>Leader / Fullstack</b></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1;">Bán hàng POS, Đổi trả hàng hóa &amp; Hoàn kho, In hóa đơn K80, Email biên nhận, VietQR/SePay &amp; VNPay Sandbox</td>
-      <td style="padding: 8px; border: 1px solid #cbd5e1;"><a href="docs/parallel-work/G01/TASKS.md">G01</a></td>
+      <td style="padding: 8px; border: 1px solid #cbd5e1;">G01</td>
     </tr>
     <tr>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>2</b></td>
@@ -37,7 +35,7 @@ Quyền sửa theo file, checkpoint và hướng dẫn bốn nhóm dùng chung `
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><i>(Thành viên)</i></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>Developer</b></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1;">Quản lý Kho hàng, Danh mục sản phẩm, Lô hàng cận date (FEFO), Thiết lập bảng quy đổi ĐVT đa cấp, Mã vạch nội bộ EAN-8</td>
-      <td style="padding: 8px; border: 1px solid #cbd5e1;"><a href="docs/parallel-work/G02/TASKS.md">G02</a></td>
+      <td style="padding: 8px; border: 1px solid #cbd5e1;">G02</td>
     </tr>
     <tr>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>3</b></td>
@@ -45,7 +43,7 @@ Quyền sửa theo file, checkpoint và hướng dẫn bốn nhóm dùng chung `
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><i>(Thành viên)</i></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>Developer</b></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1;">Hồ sơ thú cưng, Sổ sức khỏe &amp; tiêm phòng, Đặt lịch hẹn Spa &amp; Grooming, Spa Pass, Khách sạn lưu trú (Pet Hotel)</td>
-      <td style="padding: 8px; border: 1px solid #cbd5e1;"><a href="docs/parallel-work/G03/TASKS.md">G03</a></td>
+      <td style="padding: 8px; border: 1px solid #cbd5e1;">G03</td>
     </tr>
     <tr>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>4</b></td>
@@ -53,7 +51,7 @@ Quyền sửa theo file, checkpoint và hướng dẫn bốn nhóm dùng chung `
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><i>(Thành viên)</i></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;"><b>Developer</b></td>
       <td style="padding: 8px; border: 1px solid #cbd5e1;">Quản lý Nhân sự, Đăng nhập &amp; Bảo mật khóa tạm, Phân quyền RBAC 4 vai trò, Ma trận phân ca tuần, Bàn giao ca &amp; Két tiền, Dashboard &amp; 7 Báo biểu</td>
-      <td style="padding: 8px; border: 1px solid #cbd5e1;"><a href="docs/parallel-work/G04/TASKS.md">G04</a></td>
+      <td style="padding: 8px; border: 1px solid #cbd5e1;">G04</td>
     </tr>
   </tbody>
 </table>
@@ -234,17 +232,10 @@ N07-HeThongQuanLyCuaHangThuCung/
 │   ├── flatlaf-3.5.4.jar                    # Giao diện phẳng FlatLaf
 │   └── mssql-jdbc-12.8.1.jre11.jar          # Driver JDBC Microsoft SQL Server
 │
-├── docs/                                    # Tài liệu kiến trúc & quy trình
-│   ├── ARCHITECTURE_CLASS_MAPPING.md        # Mapping 1-1 N-Tier & Mermaid Class Diagrams (34 bảng SQL)
-│   ├── WORKFLOW_BARCODE.md                  # Cơ chế EAN-8 (DKSSSSSC) & quy trình R3 chọn ĐVT khi quét mã
-│   ├── CODEBASE_MAP.md                      # Chỉ mục file, hàm & số dòng cho tra cứu nhanh
-│   └── CHECKPOINT.json                      # Trạng thái kiểm chứng & hash các file
-│
-├── scripts/                                 # Công cụ kiểm tra biên dịch, smoke test & map
-│   ├── check_pr.ps1                         # Biên dịch toàn bộ src/ và kiểm tra phạm vi PR
-│   ├── run_smoke_test.ps1                   # Chạy SmokeTest kết nối & kiểm thử nhanh
-│   ├── SmokeTest.java                       # Kịch bản kiểm thử tự động các DAO & BUS lõi
-│   └── codebase_map.py                      # Sinh lại CODEBASE_MAP.md & CHECKPOINT.json
+├── docs/                                    # Tài liệu quy trình & bảng tem mã vạch
+│   ├── BANG_TEM_MA_VACH_50_SP.html          # Bảng tem mã vạch EAN-8 phân nhóm theo danh mục
+│   ├── WORKFLOW_BARCODE.md                  # Cơ chế EAN-8 (DKSSSSSC) & quy trình quét mã qua iPhone/USB
+│   └── WORKFLOW_VIETQR_SEPAY.md             # Quy trình thanh toán chuyển khoản VietQR / SePay
 │
 ├── resources/                               # Tài nguyên ảnh sản phẩm / giao diện
 └── src/                                     # Mã nguồn Java 17 (Kiến trúc N-Tier)
@@ -282,15 +273,9 @@ N07-HeThongQuanLyCuaHangThuCung/
   4. Tham số JVM `-Dpetshop.db.config=<đường_dẫn_file>` (dùng để trỏ riêng sang DB test khi chạy kiểm thử cô lập).
 - Các khóa trong [`config/database.properties`](config/database.properties): `db.host`, `db.port`, `db.name`, `db.instance`, `db.user`, `db.password`, `db.timeout`.
 
-### 4. Biên dịch, Kiểm thử & Khởi chạy (PowerShell)
+### 4. Biên dịch & Khởi chạy (PowerShell)
 ```powershell
-# 1. Kiểm tra biên dịch toàn bộ mã nguồn Java
-powershell -ExecutionPolicy Bypass -File scripts/check_pr.ps1
-
-# 2. Chạy Smoke Test kết nối CSDL & các luồng DAO/BUS cốt lõi
-powershell -ExecutionPolicy Bypass -File scripts/run_smoke_test.ps1
-
-# 3. Biên dịch ra thư mục bin/ và khởi chạy ứng dụng chính (run.Main)
+# Biên dịch ra thư mục bin/ và khởi chạy ứng dụng chính (run.Main)
 New-Item -ItemType Directory -Force bin | Out-Null
 Get-ChildItem -Recurse src -Filter *.java | % { $_.FullName } | Out-File bin\sources.txt -Encoding ascii
 javac -encoding UTF-8 -cp "lib/*" -d bin "@bin\sources.txt"
@@ -366,9 +351,9 @@ Hệ thống kiểm soát truy cập chặt chẽ theo **4 vai trò chính thứ
 
 ## 📑 TÀI LIỆU KỸ THUẬT LIÊN QUAN
 
-- **[`docs/ARCHITECTURE_CLASS_MAPPING.md`](docs/ARCHITECTURE_CLASS_MAPPING.md):** Bản đồ kiến trúc N-Tier, bảng ánh xạ 34 bảng SQL và sơ đồ Mermaid Class Diagrams chuẩn hóa.
 - **[`docs/WORKFLOW_BARCODE.md`](docs/WORKFLOW_BARCODE.md):** Quy ước mã vạch nội bộ EAN-8 (`DKSSSSSC`) và quy trình quét mã chọn đơn vị tính đa cấp tại POS/Đổi trả.
-- **[`docs/CODEBASE_MAP.md`](docs/CODEBASE_MAP.md):** Chỉ mục toàn bộ lớp/hàm và số dòng lệnh trong mã nguồn.
+- **[`docs/WORKFLOW_VIETQR_SEPAY.md`](docs/WORKFLOW_VIETQR_SEPAY.md):** Quy trình thanh toán chuyển khoản VietQR và đối soát SePay.
+- **[`docs/BANG_TEM_MA_VACH_50_SP.html`](docs/BANG_TEM_MA_VACH_50_SP.html):** Bảng tem mã vạch EAN-8 phân nhóm theo danh mục phục vụ in ấn và quét demo.
 
 ---
 *© 2026 - Nhóm 07 - Đề tài môn học Phát Triển Ứng Dụng (AD) - Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP.HCM (IUH).*
