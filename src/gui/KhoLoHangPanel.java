@@ -194,7 +194,13 @@ public class KhoLoHangPanel extends JPanel {
                 lo.soLuongTon += soLuongHoan;
                 try { khoBus.congTonKho(lo.soLo, soLuongHoan); } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
                 if ("ĐÃ HẾT TỒN LÔ".equalsIgnoreCase(lo.trangThaiFEFO)) {
-                    lo.trangThaiFEFO = "AN TOÀN (> 6 tháng)";
+                    java.time.LocalDate hsd = null;
+                    if (lo.hanSD != null && !lo.hanSD.isBlank()) {
+                        try {
+                            hsd = java.time.LocalDate.parse(lo.hanSD.trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                        } catch (Exception ignored) {}
+                    }
+                    lo.trangThaiFEFO = xacDinhTrangThaiFEFO(hsd, lo.soLuongTon);
                 }
                 break;
             }

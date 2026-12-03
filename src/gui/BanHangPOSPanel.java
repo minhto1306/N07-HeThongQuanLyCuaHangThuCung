@@ -519,6 +519,7 @@ public class BanHangPOSPanel extends JPanel {
 	private JTextField txtTienKhachDua;
 	private JLabel lblTienThoiLai;
 	private JComboBox<String> cboPhuongThuc;
+	private JPanel pnlGoiY;
 
 	private int diemHienCo = 0;
 	private long tienDoiDiem = 0;
@@ -1998,7 +1999,11 @@ public class BanHangPOSPanel extends JPanel {
 		cboPhuongThuc.setFont(new Font("Segoe UI", Font.PLAIN, 11));
 		cboPhuongThuc.addActionListener(e -> {
 			String sel = (String) cboPhuongThuc.getSelectedItem();
-			if ("Chuyển khoản".equals(sel)) {
+			boolean laChuyenKhoan = "Chuyển khoản".equals(sel);
+			if (pnlGoiY != null) {
+				pnlGoiY.setVisible(!laChuyenKhoan);
+			}
+			if (laChuyenKhoan) {
 				if (txtTienKhachDua != null) {
 					txtTienKhachDua.setText(buTruDoiTraHienTai == null ? "" : String.valueOf(tienConPhaiThu(buTruDoiTraHienTai)));
 					txtTienKhachDua.setEnabled(false);
@@ -2050,7 +2055,7 @@ public class BanHangPOSPanel extends JPanel {
 
 		gbc.gridx = 1;
 		gbc.weightx = 0.58;
-		JPanel pnlGoiY = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
+		pnlGoiY = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
 		pnlGoiY.setOpaque(false);
 		JButton btnTienDu = taoNutGoiYTien("Đủ tiền", -1);
 		JButton btn100k = taoNutGoiYTien("100k", 100000);
@@ -2224,7 +2229,7 @@ public class BanHangPOSPanel extends JPanel {
 		btn.setBorder(new CompoundBorder(new LineBorder(ThemeColors.BORDER, 1, true), new EmptyBorder(1, 5, 1, 5)));
 		btn.addActionListener(e -> {
 			if (cboPhuongThuc != null && !"Tiền mặt".equals(cboPhuongThuc.getSelectedItem())) {
-				cboPhuongThuc.setSelectedItem("Tiền mặt");
+				return;
 			}
 			if (txtTienKhachDua != null) {
 				txtTienKhachDua.setEnabled(true);
@@ -2259,36 +2264,7 @@ public class BanHangPOSPanel extends JPanel {
 				slMoi = 1;
 			}
 
-			// Kiểm tra tồn kho nghiêm ngặt nếu là sản phẩm hàng hóa
-			String maMon = (String) modelGioHang.getValueAt(row, 1);
-			String dvtMon = modelGioHang.getValueAt(row, 3) != null ? modelGioHang.getValueAt(row, 3).toString() : "";
-			if (maMon != null && maMon.startsWith("SP")) {
-				for (CatalogItem item : allItems) {
-					if (maMon.equalsIgnoreCase(item.ma) && (dvtMon.isEmpty() || dvtMon.equalsIgnoreCase(item.dvt))) {
-						// R3: tồn còn lại cho dòng này = tồn cơ sở - cơ sở của các dòng khác cùng mã SP
-						int tyLeDong = Math.max(1, item.tyLe);
-						int coSoDongKhac = 0;
-						for (int r = 0; r < modelGioHang.getRowCount(); r++) {
-							if (r == row || !maMon.equalsIgnoreCase((String) modelGioHang.getValueAt(r, 1))) continue;
-							String dvtR = modelGioHang.getValueAt(r, 3) != null ? modelGioHang.getValueAt(r, 3).toString() : "";
-							try {
-								coSoDongKhac += Integer.parseInt(modelGioHang.getValueAt(r, 4).toString().replaceAll("\\D+", ""))
-										* tyLeTheoMaVaDvt(maMon, dvtR);
-							} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
-						}
-						int slToiDa = Math.max(0, (tonCoSoCua(item) - coSoDongKhac) / tyLeDong);
-						if (slMoi > slToiDa) {
-							JOptionPane.showMessageDialog(this,
-									"Số lượng nhập (" + slMoi + ") vượt quá tồn kho khả dụng của sản phẩm [" + item.ten
-											+ "] (tối đa " + slToiDa + " " + item.dvt + " sau khi trừ các dòng cùng mã trong giỏ)!\n"
-											+ "Hệ thống đã tự động điều chỉnh về mức tồn kho tối đa cho phép.",
-									"Cảnh báo tồn kho", JOptionPane.WARNING_MESSAGE);
-							slMoi = Math.max(1, slToiDa);
-						}
-						break;
-					}
-				}
-			}
+			slMoi = gioiHanSoLuongTheoTonKho(row, slMoi);
 
 			modelGioHang.setValueAt(slMoi, row, 4);
 			String donGiaStr = ((String) modelGioHang.getValueAt(row, 5)).replaceAll("[^0-9]", "").trim();
@@ -2541,6 +2517,39 @@ public class BanHangPOSPanel extends JPanel {
 		}
 	}
 
+	private int gioiHanSoLuongTheoTonKho(int row, int slMoi) {
+		String maMon = (String) modelGioHang.getValueAt(row, 1);
+		String dvtMon = modelGioHang.getValueAt(row, 3) != null ? modelGioHang.getValueAt(row, 3).toString() : "";
+		if (maMon != null && maMon.startsWith("SP")) {
+			for (CatalogItem item : allItems) {
+				if (maMon.equalsIgnoreCase(item.ma) && (dvtMon.isEmpty() || dvtMon.equalsIgnoreCase(item.dvt))) {
+					// R3: tồn còn lại cho dòng này = tồn cơ sở - cơ sở của các dòng khác cùng mã SP
+					int tyLeDong = Math.max(1, item.tyLe);
+					int coSoDongKhac = 0;
+					for (int r = 0; r < modelGioHang.getRowCount(); r++) {
+						if (r == row || !maMon.equalsIgnoreCase((String) modelGioHang.getValueAt(r, 1))) continue;
+						String dvtR = modelGioHang.getValueAt(r, 3) != null ? modelGioHang.getValueAt(r, 3).toString() : "";
+						try {
+							coSoDongKhac += Integer.parseInt(modelGioHang.getValueAt(r, 4).toString().replaceAll("\\D+", ""))
+									* tyLeTheoMaVaDvt(maMon, dvtR);
+						} catch (Exception ignored) { System.err.println("[BanHangPOSPanel] " + ignored.getMessage()); }
+					}
+					int slToiDa = Math.max(0, (tonCoSoCua(item) - coSoDongKhac) / tyLeDong);
+					if (slMoi > slToiDa) {
+						JOptionPane.showMessageDialog(this,
+								"Số lượng (" + slMoi + ") vượt quá tồn kho khả dụng của sản phẩm [" + item.ten
+										+ "] (tối đa " + slToiDa + " " + item.dvt + " sau khi trừ các dòng cùng mã trong giỏ)!\n"
+										+ "Hệ thống đã tự động điều chỉnh về mức tồn kho tối đa cho phép.",
+								"Cảnh báo vượt tồn kho", JOptionPane.WARNING_MESSAGE);
+						return Math.max(1, slToiDa);
+					}
+					break;
+				}
+			}
+		}
+		return slMoi;
+	}
+
 	private void thayDoiSoLuong(int delta) {
 		int row = tblGioHang.getSelectedRow();
 		if (row < 0) {
@@ -2557,6 +2566,9 @@ public class BanHangPOSPanel extends JPanel {
 				modelGioHang.removeRow(row);
 				danhLaiSTT();
 			} else {
+				if (delta > 0) {
+					slMoi = gioiHanSoLuongTheoTonKho(row, slMoi);
+				}
 				modelGioHang.setValueAt(slMoi, row, 4);
 				String donGiaStr = ((String) modelGioHang.getValueAt(row, 5)).replaceAll("[^0-9]", "").trim();
 				long donGia = Long.parseLong(donGiaStr);

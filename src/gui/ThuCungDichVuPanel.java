@@ -480,12 +480,22 @@ public class ThuCungDichVuPanel extends JPanel {
             }
             entity.NhanVien nvKiemTra = cur;
 
+            BigDecimal canNang;
+            BigDecimal nhietDo;
+            try {
+                canNang = parseSoThapPhanDuong(txtCanNang.getText(), "Cân nặng (kg)");
+                nhietDo = parseSoThapPhanDuong(txtNhietDo.getText(), "Nhiệt độ (°C)");
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Dữ liệu không hợp lệ", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
             HoSoSucKhoe sk = new HoSoSucKhoe(
                     maSK,
                     selectedTC, // Truyền đúng thú cưng đã chọn (mang mã và tên thật)
                     nvKiemTra,
-                    new BigDecimal(txtCanNang.getText().trim()),
-                    new BigDecimal(txtNhietDo.getText().trim()),
+                    canNang,
+                    nhietDo,
                     txtVeRan.getText().trim(),
                     chkTiemPhong.isSelected(),
                     txtGhiChu.getText().trim(),
@@ -499,6 +509,22 @@ public class ThuCungDichVuPanel extends JPanel {
             } else {
                 JOptionPane.showMessageDialog(this, "Không thể lưu hồ sơ sức khỏe vào CSDL!", "Lỗi lưu trữ", JOptionPane.ERROR_MESSAGE);
             }
+        }
+    }
+
+    private BigDecimal parseSoThapPhanDuong(String raw, String tenTruong) {
+        String normalized = raw == null ? "" : raw.trim().replace(',', '.');
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException(tenTruong + " không được để trống! Vui lòng nhập số hợp lệ (vd: 4.5 hoặc 4,5).");
+        }
+        try {
+            BigDecimal val = new BigDecimal(normalized);
+            if (val.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException(tenTruong + " phải lớn hơn 0!");
+            }
+            return val;
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(tenTruong + " không hợp lệ: [" + raw.trim() + "].\nVui lòng chỉ nhập số (vd: 4.5 hoặc 4,5).");
         }
     }
 
