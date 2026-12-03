@@ -263,21 +263,33 @@ public final class TestDbHarness {
             rawSql = rawSql.substring(1);
         }
 
-        String sqlToRun = rawSql;
+        String serverName;
+        String actualDb;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT CONVERT(NVARCHAR(128), SERVERPROPERTY(N'ServerName')), DB_NAME()");
+             ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) {
+                throw new SQLException("Cannot resolve SQL Server instance and database name");
+            }
+            serverName = rs.getString(1);
+            actualDb = rs.getString(2);
+        }
+        if (!EXPECTED_TEST_DB.equals(actualDb) || serverName == null || serverName.isBlank()) {
+            throw new IllegalStateException(
+                    "ABORT: Refusing to seed unexpected target [" + serverName + "/" + actualDb + "]");
+        }
+        String escapedServer = serverName.replace("'", "''");
+        String sqlToRun = rawSql
+                .replace("DECLARE @InstanceDich SYSNAME = NULL;",
+                         "DECLARE @InstanceDich SYSNAME = N'" + escapedServer + "';")
+                .replace("DECLARE @DatabaseDich SYSNAME = NULL;",
+                         "DECLARE @DatabaseDich SYSNAME = N'" + EXPECTED_TEST_DB + "';");
         if (demoMode) {
-            // In-memory only override so Batch 2 does not reset CheDo back to SCHEMA_ONLY
-            sqlToRun = rawSql.replace(
-                    "DECLARE @CheDoChay NVARCHAR(50) = N'SCHEMA_ONLY';",
-                    "DECLARE @CheDoChay NVARCHAR(50) = N'DEMO_DATA';");
-            try (Statement st = conn.createStatement()) {
-                st.execute("EXEC sys.sp_set_session_context @key=N'CheDo', @value=N'DEMO_DATA'; "
-                        + "EXEC sys.sp_set_session_context @key=N'XacNhanDemo', @value=N'PETSHOP_MIO_DEMO_FRESH_ONLY';");
-            }
-        } else {
-            try (Statement st = conn.createStatement()) {
-                st.execute("EXEC sys.sp_set_session_context @key=N'CheDo', @value=N'SCHEMA_ONLY'; "
-                        + "EXEC sys.sp_set_session_context @key=N'XacNhanDemo', @value=NULL;");
-            }
+            sqlToRun = sqlToRun
+                    .replace("DECLARE @CheDoChay NVARCHAR(50) = N'SCHEMA_ONLY';",
+                             "DECLARE @CheDoChay NVARCHAR(50) = N'DEMO_DATA';")
+                    .replace("DECLARE @XacNhanDemo NVARCHAR(100) = NULL;",
+                             "DECLARE @XacNhanDemo NVARCHAR(100) = N'PETSHOP_MIO_DEMO_FRESH_ONLY';");
         }
 
         String[] batches = GO_BATCH_SPLITTER.split(sqlToRun);
