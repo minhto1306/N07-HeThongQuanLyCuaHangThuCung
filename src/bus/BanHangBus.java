@@ -1065,9 +1065,11 @@ public class BanHangBus {
 		String psInner = "Remove-NetFirewallRule -DisplayName '" + ruleName + "' -ErrorAction SilentlyContinue; "
 				+ "New-NetFirewallRule -DisplayName '" + ruleName + "' -Direction Inbound -Protocol TCP -LocalPort "
 				+ BARCODE_HTTP_PORT + " -Action Allow -Profile Any | Out-Null";
+		String b64 = java.util.Base64.getEncoder()
+				.encodeToString(psInner.getBytes(java.nio.charset.StandardCharsets.UTF_16LE));
 		String psOuter = "$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden "
-				+ "-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command',\"" + psInner.replace("\"", "`\"")
-				+ "\"; exit $p.ExitCode";
+				+ "-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','" + b64
+				+ "'; exit $p.ExitCode";
 		try {
 			Process proc = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
 					psOuter).redirectErrorStream(true).start();
