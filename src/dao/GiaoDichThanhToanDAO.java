@@ -74,6 +74,17 @@ public final class GiaoDichThanhToanDAO {
         }
     }
 
+    /** Xóa bản ghi KHOI_TAO chưa xác nhận tiền khi thu ngân hủy popup VietQR hoặc đổi món/phương thức. */
+    public boolean huyKhoiTao(String maHoaDon) throws SQLException {
+        if (maHoaDon == null || maHoaDon.isBlank()) return false;
+        String sql = "DELETE FROM GiaoDichThanhToan "
+                + "WHERE maGiaoDich=? AND trangThai=N'KHOI_TAO' AND maHoaDon IS NULL";
+        try (Connection conn = DBConnection.getNewConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, "VIETQR:" + maHoaDon);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
     static void kiemTraHoaDonChoDoiSoat(Connection conn, String maHoaDon, String maGiaoDich) throws SQLException {
         GiaoDich giaoDich = tim(conn, maHoaDon, true);
         if (giaoDich != null && !giaoDich.ma().equals(maGiaoDich)) {

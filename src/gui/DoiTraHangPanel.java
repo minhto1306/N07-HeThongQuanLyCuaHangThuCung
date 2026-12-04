@@ -854,7 +854,7 @@ public class DoiTraHangPanel extends JPanel {
             }
 
             data.addMonMoi(new DoiTraTransferData.MonDoiMoi(
-                    spMoi.maSP, spMoi.tenSP, spMoi.dvt, slMoi, spMoi.donGia
+                    spMoi.maSP, spMoi.tenSP, spMoi.dvt, slMoi, spMoi.donGia, spMoi.maQuyDoi, spMoi.tyLe
             ));
 
             Container top = getTopLevelAncestor();

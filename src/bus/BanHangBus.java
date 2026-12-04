@@ -260,6 +260,21 @@ public class BanHangBus {
 				item.thoiLuongPhut = dv.getThoiLuongPhut();
 				result.add(item);
 			}
+
+			for (entity.GoiSpaPass goi : new dao.GoiSpaPassDAO().getAllGoiSpaPass()) {
+				CatalogItem item = new CatalogItem();
+				item.ma = goi.getMaGoi();
+				item.ten = goi.getTenGoi();
+				item.moTa = "Gói Spa Pass " + goi.getSoBuoi() + " buổi (" + goi.getThoiHanNgay() + " ngày)";
+				item.gia = goi.getDonGiaGoi() != null ? goi.getDonGiaGoi().longValue() : 0L;
+				item.dvt = goi.getSoBuoi() + " buổi";
+				item.tyLe = 1;
+				item.tonCoSo = 999;
+				item.tonTheoQuyCach = 999;
+				item.tenHienThi = item.ten;
+				item.laDichVu = true;
+				result.add(item);
+			}
 		} catch (SQLException e) {
 			System.err.println("[BanHangBus] Lỗi đọc danh mục hàng hóa POS: " + e.getMessage());
 		}
