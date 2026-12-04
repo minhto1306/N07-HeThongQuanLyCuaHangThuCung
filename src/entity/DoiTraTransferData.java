@@ -103,16 +103,30 @@ public class DoiTraTransferData implements Serializable {
         private String dvt;
         private int soLuong;
         private long donGia;
+        private String maQuyDoi;
+        private int tyLe = 1;
 
         public MonDoiMoi() {}
 
         public MonDoiMoi(String maSP, String tenSP, String dvt, int soLuong, long donGia) {
+            this(maSP, tenSP, dvt, soLuong, donGia, null, 1);
+        }
+
+        public MonDoiMoi(String maSP, String tenSP, String dvt, int soLuong, long donGia, String maQuyDoi, int tyLe) {
             this.maSP = maSP;
             this.tenSP = tenSP;
             this.dvt = dvt;
             this.soLuong = soLuong;
             this.donGia = donGia;
+            this.maQuyDoi = maQuyDoi;
+            this.tyLe = Math.max(1, tyLe);
         }
+
+        public String getMaQuyDoi() { return maQuyDoi; }
+        public void setMaQuyDoi(String maQuyDoi) { this.maQuyDoi = maQuyDoi; }
+
+        public int getTyLe() { return tyLe; }
+        public void setTyLe(int tyLe) { this.tyLe = Math.max(1, tyLe); }
 
         public String getMaSP() { return maSP; }
         public void setMaSP(String maSP) { this.maSP = maSP; }
