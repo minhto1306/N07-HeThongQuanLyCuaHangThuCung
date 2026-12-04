@@ -85,9 +85,10 @@ public class ThietLapQuyDoiDialog extends JDialog {
         try {
             bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
             List<entity.SanPham> dsSP = khoBus.layDanhSachSanPham();
+            java.util.Map<String, List<entity.QuyDoiDonVi>> mapQuyDoi = khoBus.layTatCaQuyDoiTheoSanPham();
             if (dsSP != null && !dsSP.isEmpty()) {
                 for (entity.SanPham sp : dsSP) {
-                    List<entity.QuyDoiDonVi> listQd = khoBus.layQuyDoiBySanPham(sp.getMaSanPham());
+                    List<entity.QuyDoiDonVi> listQd = mapQuyDoi.get(sp.getMaSanPham());
                     if (listQd == null || listQd.isEmpty()) {
                         dsQuyDoi.add(new QuyDoiItem(
                                 sp.getMaSanPham(),

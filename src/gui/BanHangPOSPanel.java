@@ -1714,21 +1714,26 @@ public class BanHangPOSPanel extends JPanel {
 		btnTraCuuKhach.setToolTipText("Nhấn để mở danh sách gợi ý Khách cũ (VIP/Vàng) hoặc tìm theo từ khóa");
 		btnTraCuuKhach.addActionListener(e -> hienThiPopupGoiYKhachHang(btnTraCuuKhach));
 
-		txtSdtKhachHang.addActionListener(e -> traCuuKhachHang());
+		final javax.swing.Timer timerTraCuuKhach = new javax.swing.Timer(250, ev -> traCuuKhachHang());
+		timerTraCuuKhach.setRepeats(false);
+		txtSdtKhachHang.addActionListener(e -> {
+			timerTraCuuKhach.stop();
+			traCuuKhachHang();
+		});
 		txtSdtKhachHang.getDocument().addDocumentListener(new DocumentListener() {
 			@Override
 			public void insertUpdate(DocumentEvent e) {
-				traCuuKhachHang();
+				if (!dangCapNhatKhach) timerTraCuuKhach.restart();
 			}
 
 			@Override
 			public void removeUpdate(DocumentEvent e) {
-				traCuuKhachHang();
+				if (!dangCapNhatKhach) timerTraCuuKhach.restart();
 			}
 
 			@Override
 			public void changedUpdate(DocumentEvent e) {
-				traCuuKhachHang();
+				if (!dangCapNhatKhach) timerTraCuuKhach.restart();
 			}
 		});
 
@@ -2532,13 +2537,15 @@ public class BanHangPOSPanel extends JPanel {
 					lblThuCungDangChon.setForeground(ThemeColors.TEXT_MUTED);
 				}
 			} else {
+				boolean duSdt = sdt.matches("\\d{9,11}");
 				KhachHang kh = null;
-				try {
-					kh = new dao.KhachHangDAO().findBySoDienThoai(sdt);
-				} catch (Exception ignored) {
-					kh = controller.timKhachHang(sdt);
-				}
-				if (kh == null && !sdt.matches("\\d{9,11}")) {
+				if (duSdt) {
+					try {
+						kh = new dao.KhachHangDAO().findBySoDienThoai(sdt);
+					} catch (Exception ignored) {
+						kh = controller.timKhachHang(sdt);
+					}
+				} else if (sdt.length() >= 3) {
 					kh = controller.timKhachHang(sdt);
 				}
 				if (kh != null) {
@@ -2566,8 +2573,9 @@ public class BanHangPOSPanel extends JPanel {
 					}
 				}
 
-				// Cập nhật Thẻ Spa Pass (Mô hình 1: Punch Card)
-				theSpaPassHienTai = SpaPassBus.timTheKhaDung(sdt);
+				// Cập nhật Thẻ Spa Pass (Mô hình 1: Punch Card) - chỉ query DB khi đủ SĐT hoặc đã khớp khách
+				String sdtTraCuuPhu = (kh != null && kh.getSoDienThoai() != null) ? kh.getSoDienThoai() : sdt;
+				theSpaPassHienTai = (duSdt || kh != null) ? SpaPassBus.timTheKhaDung(sdtTraCuuPhu) : null;
 				if (theSpaPassHienTai != null) {
 					if (lblSpaPassStatus != null) {
 						lblSpaPassStatus
@@ -2588,10 +2596,13 @@ public class BanHangPOSPanel extends JPanel {
 					}
 				}
 
-				// Cập nhật Thú cưng & Dị ứng (Mô hình 3: Allergy Guard - truy vấn động từ CSDL)
+				// Cập nhật Thú cưng & Dị ứng (Mô hình 3: Allergy Guard - chỉ query DB khi đủ SĐT hoặc đã khớp khách)
 				if (lblThuCungDangChon != null) {
-					dao.ThuCungDAO tcDao = new dao.ThuCungDAO();
-					String thongTinDiUng = tcDao.getThongTinDiUngTheoSoDienThoai(sdt);
+					String thongTinDiUng = null;
+					if (duSdt || kh != null) {
+						dao.ThuCungDAO tcDao = new dao.ThuCungDAO();
+						thongTinDiUng = tcDao.getThongTinDiUngTheoSoDienThoai(sdtTraCuuPhu);
+					}
 					if (thongTinDiUng != null) {
 						lblThuCungDangChon.setText(thongTinDiUng);
 						String upper = thongTinDiUng.toUpperCase();

@@ -303,6 +303,39 @@ public class SanPhamDAO {
     /**
      * Lấy danh sách quy đổi đơn vị tính & giá bán của một sản phẩm
      */
+    private QuyDoiDonVi mapQuyDoiRow(ResultSet rs) throws SQLException {
+        DonViTinh dvt = new DonViTinh(rs.getString("maDonVi"), rs.getString("tenDonVi"));
+        SanPham spRef = new SanPham();
+        spRef.setMaSanPham(rs.getString("maSanPham"));
+        QuyDoiDonVi qd = new QuyDoiDonVi();
+        qd.setMaQuyDoi(rs.getString("maQuyDoi"));
+        qd.setSanPham(spRef);
+        qd.setDonViTinh(dvt);
+        qd.setTyLeQuyDoi(rs.getInt("tyLeQuyDoi"));
+        qd.setLaDonViCoSo(rs.getBoolean("laDonViCoSo"));
+        qd.setGiaBan(rs.getBigDecimal("giaBan"));
+        return qd;
+    }
+
+    /**
+     * Lấy toàn bộ quy đổi đơn vị gom nhóm theo maSanPham trong 1 truy vấn duy nhất.
+     */
+    public java.util.Map<String, List<QuyDoiDonVi>> getAllQuyDoiMap() throws SQLException {
+        java.util.Map<String, List<QuyDoiDonVi>> map = new java.util.HashMap<>();
+        String sql = "SELECT q.*, dv.tenDonVi " +
+                     "FROM QuyDoiDonVi q JOIN DonViTinh dv ON q.maDonVi = dv.maDonVi " +
+                     "ORDER BY q.maSanPham ASC, q.tyLeQuyDoi ASC";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                QuyDoiDonVi qd = mapQuyDoiRow(rs);
+                map.computeIfAbsent(qd.getSanPham().getMaSanPham(), k -> new ArrayList<>()).add(qd);
+            }
+        }
+        return map;
+    }
+
     public List<QuyDoiDonVi> getQuyDoiBySanPham(String maSanPham) throws SQLException {
         List<QuyDoiDonVi> list = new ArrayList<>();
         String sql = "SELECT q.*, dv.tenDonVi " +
@@ -314,17 +347,7 @@ public class SanPhamDAO {
             ps.setString(1, maSanPham);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    DonViTinh dvt = new DonViTinh(rs.getString("maDonVi"), rs.getString("tenDonVi"));
-                    SanPham spRef = new SanPham();
-                    spRef.setMaSanPham(rs.getString("maSanPham"));
-                    QuyDoiDonVi qd = new QuyDoiDonVi();
-                    qd.setMaQuyDoi(rs.getString("maQuyDoi"));
-                    qd.setSanPham(spRef);
-                    qd.setDonViTinh(dvt);
-                    qd.setTyLeQuyDoi(rs.getInt("tyLeQuyDoi"));
-                    qd.setLaDonViCoSo(rs.getBoolean("laDonViCoSo"));
-                    qd.setGiaBan(rs.getBigDecimal("giaBan"));
-                    list.add(qd);
+                    list.add(mapQuyDoiRow(rs));
                 }
             }
         }
