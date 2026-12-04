@@ -102,6 +102,18 @@ public class KhoLoHangBus {
     }
 
     /**
+     * Lấy toàn bộ quy đổi đơn vị gom theo mã sản phẩm trong 1 truy vấn.
+     */
+    public java.util.Map<String, List<QuyDoiDonVi>> layTatCaQuyDoiTheoSanPham() {
+        try {
+            return sanPhamDAO.getAllQuyDoiMap();
+        } catch (SQLException e) {
+            System.err.println("[KhoLoHangBus] Lỗi layTatCaQuyDoiTheoSanPham: " + e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    /**
      * Lấy sản phẩm theo mã.
      */
     public SanPham laySanPhamById(String maSP) {
