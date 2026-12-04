@@ -73,7 +73,7 @@ Hệ thống được thiết kế chuyên biệt cho mô hình cửa hàng thú
      - **Tích điểm mới:** Cộng thưởng **`100.000 VNĐ = 1 điểm`** trên số tiền thực thanh toán.
      - Nếu khách có thú cưng, ComboBox thú cưng tự động nạp danh sách bé cưng để gắn vào dòng dịch vụ.
   2. **Thêm món & Quét mã vạch đa đơn vị tính (R3):**
-     - *Hàng hóa & Quét mã vạch (`F2`):* Mỗi `SanPham` giữ **1 mã sản phẩm / 1 mã vạch (`EAN-8` hoặc mã hãng)**. Khi quét mã vạch hoặc bấm chọn sản phẩm có từ **2 đơn vị tính quy đổi (`QuyDoiDonVi`) trở lên**, hệ thống mở hộp thoại **`ChonDonViTinhDialog`** để chọn đơn vị (Lon / Túi / Khay / Thùng...), tự quy đổi về đơn vị cơ sở (`tyLeQuyDoi`) và kiểm tra tổng tồn kho khả dụng không hết hạn trên toàn bộ các dòng cùng sản phẩm trong giỏ. Chi tiết xem [`docs/WORKFLOW_BARCODE.md`](docs/WORKFLOW_BARCODE.md).
+     - *Hàng hóa & Quét mã vạch (`F2`):* Mỗi `SanPham` giữ **1 mã sản phẩm / 1 mã vạch (`EAN-8` hoặc mã hãng)**. Khi quét mã vạch hoặc bấm chọn sản phẩm có từ **2 đơn vị tính quy đổi (`QuyDoiDonVi`) trở lên**, hệ thống mở hộp thoại **`ChonDonViTinhDialog`** để chọn đơn vị (Lon / Túi / Khay / Thùng...), tự quy đổi về đơn vị cơ sở (`tyLeQuyDoi`) và kiểm tra tổng tồn kho khả dụng không hết hạn trên toàn bộ các dòng cùng sản phẩm trong giỏ.
      - *Dịch vụ Spa:* Nhấn vào thẻ dịch vụ → mở `ChonDichVuDialog` chọn cân nặng thú cưng (áp phụ thu theo size: `< 5kg`, `5–10kg +20%`, `> 10kg +40%`) và phân công Kỹ thuật viên (`NVCS`).
   3. **Gợi ý bán kèm thông minh (Smart Cross-Sell):** Khi giỏ hàng có dịch vụ Spa hoặc thức ăn hạt, thanh gợi ý đề xuất sản phẩm bán kèm giảm 10% (ví dụ `SP004` Xịt trị ve rận Bio-Care hoặc `SP008`/`SP002` Pate Whiskas) và kiểm tra tồn kho khả dụng trước khi thêm.
   4. **Tính toán & Tiền khách đưa:** Hiển thị `Tổng tiền hàng` → `Giảm giá / Đổi điểm / Bù trừ đổi trả` → `TỔNG THANH TOÁN`. Các nút tiền nhanh (`[Đủ tiền]`, `[50k]`, `[100k]`, `[200k]`, `[500k]`) tự động tính tiền thối lại.
@@ -232,10 +232,8 @@ N07-HeThongQuanLyCuaHangThuCung/
 │   ├── flatlaf-3.5.4.jar                    # Giao diện phẳng FlatLaf
 │   └── mssql-jdbc-12.8.1.jre11.jar          # Driver JDBC Microsoft SQL Server
 │
-├── docs/                                    # Tài liệu quy trình & bảng tem mã vạch
-│   ├── BANG_TEM_MA_VACH_50_SP.html          # Bảng tem mã vạch EAN-8 phân nhóm theo danh mục
-│   ├── WORKFLOW_BARCODE.md                  # Cơ chế EAN-8 (DKSSSSSC) & quy trình quét mã qua iPhone/USB
-│   └── WORKFLOW_VIETQR_SEPAY.md             # Quy trình thanh toán chuyển khoản VietQR / SePay
+├── docs/                                    # Bảng tem mã vạch
+│   └── BANG_TEM_MA_VACH_50_SP.html          # Bảng tem mã vạch EAN-8 phân nhóm theo danh mục
 │
 ├── resources/                               # Tài nguyên ảnh sản phẩm / giao diện
 └── src/                                     # Mã nguồn Java 17 (Kiến trúc N-Tier)
@@ -351,8 +349,6 @@ Hệ thống kiểm soát truy cập chặt chẽ theo **4 vai trò chính thứ
 
 ## 📑 TÀI LIỆU KỸ THUẬT LIÊN QUAN
 
-- **[`docs/WORKFLOW_BARCODE.md`](docs/WORKFLOW_BARCODE.md):** Quy ước mã vạch nội bộ EAN-8 (`DKSSSSSC`) và quy trình quét mã chọn đơn vị tính đa cấp tại POS/Đổi trả.
-- **[`docs/WORKFLOW_VIETQR_SEPAY.md`](docs/WORKFLOW_VIETQR_SEPAY.md):** Quy trình thanh toán chuyển khoản VietQR và đối soát SePay.
 - **[`docs/BANG_TEM_MA_VACH_50_SP.html`](docs/BANG_TEM_MA_VACH_50_SP.html):** Bảng tem mã vạch EAN-8 phân nhóm theo danh mục phục vụ in ấn và quét demo.
 
 ---
