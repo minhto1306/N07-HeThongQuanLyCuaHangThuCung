@@ -80,11 +80,23 @@ import utils.UserSession;
  * đơn đã thanh toán (Bảng JTable đối soát, bộ lọc ngày, In lại HĐ, Xuất Excel).
  */
 /*
- * MỤC LỤC CHỨC NĂNG — BanHangPOSPanel
- * - Dựng Tab & Giao diện POS      : taoTabPosBanHang(), taoTabHangHoaBanLe(), taoTabDichVuSpa()
- * - Đồng bộ dữ liệu & Tồn kho     : dongBoToanBoCatalogVaGiaoDien(), dongBoTonKhoCatalogTuDatabase(), dongBoLichSuHoaDonTuDatabase()
- * - Thanh toán & Tính tiền        : thucHienThanhToan() -> BanHangBus -> HoaDonDAO
- * - Mở Dialog con                 : VietQRDialog, VNPayDialog, HoaDonPreviewDialog, EmailPreviewDialog
+ * ========================================================================================================
+ * MỤC LỤC INDEX & WORKFLOW CHI TIẾT — BanHangPOSPanel (G01: POS · Đơn chờ · Lịch sử · Thanh toán)
+ * Mẹo tìm nhanh khi demo/vấn đáp: Ctrl+F gõ "[PHẦN 01]" .. "[PHẦN 12]" hoặc Ctrl+L tới số dòng bên dưới.
+ * --------------------------------------------------------------------------------------------------------
+ * [PHẦN 01] [L119]  Model nội bộ & Thống kê HĐ trong ngày   : DonHangTam, HoaDonDaThanhToan, CatalogItem, dongBoLichSuHoaDonTuDatabase()
+ * [PHẦN 02] [L600]  Khởi tạo Panel, Phím tắt & Đồng bộ kho : BanHangPOSPanel(), chonTab*(), dongBoTonKhoCatalogTuDatabase()
+ * [PHẦN 03] [L834]  Tab 1 — Dựng UI Catalog & Danh mục     : taoTabPosBanHang(), taoPanelCatalogGrid(), taoTabHangHoaBanLe(), taoTabDichVuSpa()
+ * [PHẦN 04] [L1148] Quét mã vạch (USB/LAN), ĐVT & Thêm giỏ : xuLyQuetBarcode(), hienThiHopThoaiKetNoiBarcode(), chonDonViNeuNhieuDonVi(), themSanPhamVaoGio()
+ * [PHẦN 05] [L1700] Dựng khung Hóa đơn & Thanh toán (Phải) : taoPanelHoaDonVaThanhToan() (tblGioHang, Đổi điểm, VietQR/Tiền mặt, nút F9)
+ * [PHẦN 06] [L2604] Khách VIP, Đổi số lượng & Tính tổng    : traCuuKhachHang(), thayDoiSoLuong(), xoaMonDangChon(), capNhatTongTien(), tinhTienThoi()
+ * [PHẦN 07] [L3001] Xem K80, Tạo mới & Lưu tạm Đơn chờ     : xemTruocInHoaDonK80(), taoDonMoi(), luuTamDonHang(), chupDonTam()
+ * [PHẦN 08] [L3113] Tiếp nhận từ Hotel / Spa / Đổi trả     : tiepNhanDichVuPetHotel(), tiepNhanDichVuLichHen(), tiepNhanDoiTraHang()
+ * [PHẦN 09] [L3473] LUỒNG THANH TOÁN CHÍNH (ACID, BƯỚC 1-6): thucHienThanhToan() -> thucHienThanhToanInternal() -> BanHangBus.luuGiaoDichPosDayDu()
+ * [PHẦN 10] [L4006] Dị ứng, Bán kèm Cross-Sell & Spa Pass  : kiemTraVaCanhBaoDiUng(), capNhatThanhCrossSell(), suDungLuotSpaPass(), moDialogTraCuuSpaPass()
+ * [PHẦN 11] [L4341] Tab 2 — Đơn chờ (pos_don_tam.dat)      : taoTabDonChoGrid(), luuDsDonTamXuongDisk(), taiDsDonTamTuDisk(), khoiPhucDonTamVaoPos()
+ * [PHẦN 12] [L4957] Tab 3 — Lịch sử HĐ, Đổi trả & Excel   : taoTabLichSuHoaDon(), capNhatBangLichSu(), xuLyDoiTraTuLichSu(), xuLyInLaiHoaDon(), xuLyXuatExcel()
+ * ========================================================================================================
  */
 public class BanHangPOSPanel extends JPanel {
 
@@ -103,6 +115,9 @@ public class BanHangPOSPanel extends JPanel {
 	public static final String VIEW_DON_CHO = "VIEW_DON_CHO";
 	public static final String VIEW_LICH_SU = "VIEW_LICH_SU";
 
+	// ====================================================================================================
+	// [PHẦN 01] MODEL NỘI BỘ, CACHE LỊCH SỬ & THỐNG KÊ DOANH THU TRONG NGÀY
+	// ====================================================================================================
 	// DATA MODELS CHO ĐƠN CHỜ & LỊCH SỬ HÓA ĐƠN
 	private static final int COL_MA_LICH_HEN = 8;
 	private static final int COL_MA_QUY_DOI = 9;
@@ -581,6 +596,9 @@ public class BanHangPOSPanel extends JPanel {
 	private JComboBox<String> cboLocLoaiLichSu;
 	private final List<HoaDonDaThanhToan> dsLichSuHienThi = new ArrayList<>();
 
+	// ====================================================================================================
+	// [PHẦN 02] KHỞI TẠO PANEL POS, ĐIỀU HƯỚNG TAB & ĐỒNG BỘ CATALOG / TỒN KHO TỪ DB
+	// ====================================================================================================
 	public BanHangPOSPanel() {
 		if (!INSTANCES.contains(this)) {
 			INSTANCES.add(this);
@@ -812,6 +830,9 @@ public class BanHangPOSPanel extends JPanel {
 		}
 	}
 
+	// ====================================================================================================
+	// [PHẦN 03] TAB 1 — DỰNG GIAO DIỆN DANH MỤC CATALOG (HÀNG HÓA BÁN LẺ + DỊCH VỤ SPA)
+	// ====================================================================================================
 	// 1. TAB BÁN HÀNG POS CHÍNH (CATALOG + CART)
 	private JPanel taoTabPosBanHang() {
 		JPanel pnl = new JPanel(new GridBagLayout());
@@ -1123,6 +1144,9 @@ public class BanHangPOSPanel extends JPanel {
 		return pnl;
 	}
 
+	// ====================================================================================================
+	// [PHẦN 04] QUÉT MÃ VẠCH (USB WEDGE F2 & IPHONE LAN :8765), CHỌN ĐVT & THÊM VÀO GIỎ (KIỂM TỒN CƠ SỞ)
+	// ====================================================================================================
 	private void xuLyQuetBarcode(String barcodeOrMa) {
 		if (barcodeOrMa == null)
 			return;
@@ -1672,6 +1696,9 @@ public class BanHangPOSPanel extends JPanel {
 		return count;
 	}
 
+	// ====================================================================================================
+	// [PHẦN 05] DỰNG KHUNG HÓA ĐƠN & THANH TOÁN BÊN PHẢI (GIỎ HÀNG, ĐỔI ĐIỂM, MỆNH GIÁ, NÚT F9)
+	// ====================================================================================================
 	private JPanel taoPanelHoaDonVaThanhToan() {
 		JPanel pnl = new JPanel(new BorderLayout(0, 6));
 		pnl.setBackground(ThemeColors.SURFACE);
@@ -2573,6 +2600,9 @@ public class BanHangPOSPanel extends JPanel {
 		}
 	}
 
+	// ====================================================================================================
+	// [PHẦN 06] TRA CỨU KHÁCH VIP (DEBOUNCE 250MS), ĐỔI SỐ LƯỢNG, XÓA MÓN & TÍNH TIỀN TỔNG / TIỀN THỐI
+	// ====================================================================================================
 	private void traCuuKhachHang() {
 		if (dangCapNhatKhach)
 			return;
@@ -2967,6 +2997,9 @@ public class BanHangPOSPanel extends JPanel {
 		capNhatTongTien();
 	}
 
+	// ====================================================================================================
+	// [PHẦN 07] XEM TRƯỚC HÓA ĐƠN K80, TẠO ĐƠN MỚI & LƯU TẠM ĐƠN HÀNG (RAM + config/pos_don_tam.dat)
+	// ====================================================================================================
 	private void xemTruocInHoaDonK80() {
 		if (modelGioHang == null || modelGioHang.getRowCount() == 0) {
 			JOptionPane.showMessageDialog(this,
@@ -3022,6 +3055,7 @@ public class BanHangPOSPanel extends JPanel {
 			JOptionPane.showMessageDialog(this, "Đơn đã được lưu để đối soát chuyển khoản.");
 			return;
 		}
+		// Ghi snapshot vào danh sách RAM (dsDonTam) rồi serialize an toàn ra file config/pos_don_tam.dat
 		DonHangTam don = chupDonTam(false);
 		dsDonTam.add(0, don);
 		boolean diskOk = luuDsDonTamXuongDisk();
@@ -3075,6 +3109,9 @@ public class BanHangPOSPanel extends JPanel {
 		return don;
 	}
 
+	// ====================================================================================================
+	// [PHẦN 08] TIẾP NHẬN DỮ LIỆU TỪ PHÂN HỆ KHÁC: PET HOTEL (F6), LỊCH HẸN SPA & ĐỔI TRẢ HÀNG (F9)
+	// ====================================================================================================
 	public void tiepNhanDichVuPetHotel(entity.HotelCheckoutSnapshot snapshot) {
 		if (snapshot == null)
 			return;
@@ -3432,6 +3469,9 @@ public class BanHangPOSPanel extends JPanel {
 	}
 
 	// xử lý bấm nút thanh toán
+	// ====================================================================================================
+	// [PHẦN 09] LUỒNG THANH TOÁN TRỌNG TÂM (CHỐNG NHẤN ĐÚP, KIỂM ĐIỂM/VIETQR/TIỀN MẶT, COMMIT ACID)
+	// ====================================================================================================
 	private boolean dangThanhToan;
 	private LocalDateTime hanGiuHotelHienTai;
 	private final dao.GiaoDichThanhToanDAO giaoDichThanhToan = new dao.GiaoDichThanhToanDAO();
@@ -3449,6 +3489,7 @@ public class BanHangPOSPanel extends JPanel {
 	}
 
 	private void thucHienThanhToanInternal() {
+		// BƯỚC 1: Chặn giỏ trống & xác nhận lại nếu đang có món Pet Hotel đã quá hạn giữ chỗ
 		if (modelGioHang.getRowCount() == 0) {
 			JOptionPane.showMessageDialog(this,
 					"Giỏ hàng đang trống! Vui lòng chọn sản phẩm hoặc dịch vụ trước khi thanh toán.", "Thông báo",
@@ -3502,6 +3543,7 @@ public class BanHangPOSPanel extends JPanel {
 			}
 		}
 
+		// BƯỚC 2: Kiểm tra lại điểm tích lũy thực tế trong DB & tính bù trừ đổi trả (chống lệch dữ liệu cũ)
 		try {
 			if (spnDiemDung != null)
 				spnDiemDung.commitEdit();
@@ -3581,6 +3623,7 @@ public class BanHangPOSPanel extends JPanel {
 			JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể xác minh giao dịch", JOptionPane.ERROR_MESSAGE);
 			return;
 		}
+		// BƯỚC 3: Xác thực SĐT/tên khách; thu Tiền mặt (chặn thiếu tiền) hoặc đối soát Chuyển khoản VietQR
 		String sdt = txtSdtKhachHang.getText().trim();
 		String tenNhap = txtTenKhachHang.getText().trim();
 		if (!sdt.isEmpty() && !sdt.matches("^0\\d{9}$")) {
@@ -3698,6 +3741,7 @@ public class BanHangPOSPanel extends JPanel {
 			}
 
 
+			// BƯỚC 4: Đóng gói HoaDon + các dòng ChiTietXuatLo (Hàng hóa FEFO) / ChiTietDichVu (Dịch vụ + hoa hồng KTV 10%)
 			// 1. KIỂM TRA TỒN KHO KHẢ DỤNG FEFO VÀ KHỞI TẠO CHI TIẾT HÓA ĐƠN TRƯỚC
 			for (int i = 0; i < modelGioHang.getRowCount(); i++) {
 				String ma = (String) modelGioHang.getValueAt(i, 1);
@@ -3821,6 +3865,7 @@ public class BanHangPOSPanel extends JPanel {
 			String maTheSuDung = null;
 			entity.TheSpaPass theMoi = null;
 			List<entity.HotelCheckoutSnapshot> dsSnapshotsHotel = new ArrayList<>();
+			// BƯỚC 5: Gom liên kết Lịch hẹn, phòng Pet Hotel, kiểm thẻ Spa Pass dùng lượt & mua gói (không mua+dùng cùng HĐ)
 			for (int i = 0; i < modelGioHang.getRowCount(); i++) {
 				String ma = String.valueOf(modelGioHang.getValueAt(i, 1));
 				String ten = String.valueOf(modelGioHang.getValueAt(i, 2));
@@ -3866,6 +3911,7 @@ public class BanHangPOSPanel extends JPanel {
 						"Không thể vừa dùng lượt vừa kích hoạt Spa Pass mới trong cùng hóa đơn");
 			}
 
+			// BƯỚC 6: Gọi BanHangBus.luuGiaoDichPosDayDu() ghi toàn bộ xuống SQL Server trong 1 Transaction ACID
 			// 3. Hóa đơn, đổi trả, kho và Spa Pass cùng commit/rollback.
 			boolean okHD = busThanhToan.luuGiaoDichPosDayDu(hdReal, pdt, maTheSuDung, theMoi, dsMaPhongHotel,
 					dsSnapshotsHotel, diemDaDung, diemKhauTruDT, maLichHen, null,
@@ -3956,6 +4002,9 @@ public class BanHangPOSPanel extends JPanel {
 	 * hoặc khách xác nhận tự chọn mua. Trả về false nếu thu ngân chọn "Đổi sang món
 	 * khác".
 	 */
+	// ====================================================================================================
+	// [PHẦN 10] CẢNH BÁO DỊ ỨNG, GỢI Ý BÁN KÈM (CROSS-SELL) & QUẢN LÝ LƯỢT / GÓI THẺ SPA PASS TRÊN POS
+	// ====================================================================================================
 	public boolean kiemTraVaCanhBaoDiUng(CatalogItem item) {
 		if (lblThuCungDangChon == null || item == null)
 			return true;
@@ -4288,6 +4337,9 @@ public class BanHangPOSPanel extends JPanel {
 		dlg.setVisible(true);
 	}
 
+	// ====================================================================================================
+	// [PHẦN 11] TAB 2 — HÓA ĐƠN CHỜ PHỤC VỤ (PHÂN TRANG 30 ĐƠN/TRANG, FILE .DAT, KHÔI PHỤC & TIẾN ĐỘ 4 BƯỚC)
+	// ====================================================================================================
 	// 2. TAB HÓA ĐƠN CHỜ PHỤC VỤ (GRID CARDS 1 CHẠM)
 	private JPanel taoTabDonChoGrid() {
 		JPanel pnl = new JPanel(new BorderLayout(0, 12));
@@ -4901,6 +4953,9 @@ public class BanHangPOSPanel extends JPanel {
 		}
 	}
 
+	// ====================================================================================================
+	// [PHẦN 12] TAB 3 — LỊCH SỬ HÓA ĐƠN ĐÃ THANH TOÁN (LỌC REALTIME, XEM K80, ĐỔI TRẢ NHANH, XUẤT EXCEL)
+	// ====================================================================================================
 	// 3. TAB LỊCH SỬ HÓA ĐƠN ĐÃ THANH TOÁN (JTABLE)
 	private JPanel taoTabLichSuHoaDon() {
 		JPanel pnl = new JPanel(new BorderLayout(0, 12));
