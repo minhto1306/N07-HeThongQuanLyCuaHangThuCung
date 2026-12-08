@@ -162,6 +162,63 @@ public class TheSpaPassDAO {
         }
     }
 
+    public boolean updateTheSpaPassWithInvoice(TheSpaPass the, String maHoaDon) throws SQLException {
+        if (the == null || maHoaDon == null || maHoaDon.trim().isEmpty()) {
+            throw new SQLException("Nạp thêm buổi / gia hạn Thẻ Spa Pass yêu cầu mã hóa đơn đã thanh toán!");
+        }
+        String maHD = maHoaDon.trim();
+        String sqlCheckHd = "SELECT trangThaiHoaDon FROM HoaDon WITH (UPDLOCK, HOLDLOCK) WHERE maHoaDon = ?";
+        String sqlCheckDup = "SELECT 1 FROM TheSpaPass WITH (UPDLOCK, HOLDLOCK) WHERE maHoaDonKichHoat = ?";
+        String sql = "UPDATE TheSpaPass SET tongSoBuoi = ?, soBuoiDaDung = ?, ngayHetHan = ?, trangThai = ? WHERE maThe = ?";
+        Connection conn = null;
+        try {
+            conn = DBConnection.getConnection();
+            conn.setAutoCommit(false);
+            try (PreparedStatement psHd = conn.prepareStatement(sqlCheckHd)) {
+                psHd.setString(1, maHD);
+                try (ResultSet rs = psHd.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new SQLException("Không tìm thấy hóa đơn [" + maHD + "] trong CSDL!");
+                    }
+                    String ttHd = rs.getString("trangThaiHoaDon");
+                    if (ttHd == null || !"Đã thanh toán".equalsIgnoreCase(ttHd.trim())) {
+                        throw new SQLException("Hóa đơn [" + maHD + "] chưa ở trạng thái 'Đã thanh toán' (hiện tại: " + ttHd + ")!");
+                    }
+                }
+            }
+            try (PreparedStatement psDup = conn.prepareStatement(sqlCheckDup)) {
+                psDup.setString(1, maHD);
+                try (ResultSet rs = psDup.executeQuery()) {
+                    if (rs.next()) {
+                        throw new SQLException("Hóa đơn [" + maHD + "] đã được sử dụng cho thẻ Spa Pass trước đó!");
+                    }
+                }
+            }
+            boolean updated;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, the.getTongSoBuoi());
+                ps.setInt(2, the.getSoBuoiDaDung());
+                ps.setDate(3, Date.valueOf(the.getNgayHetHan() != null ? the.getNgayHetHan() : LocalDate.now().plusDays(90)));
+                String st = (the.getTrangThai() != null && !the.getTrangThai().isBlank()) ? the.getTrangThai() : "ĐANG HOẠT ĐỘNG";
+                if ("ĐÃ HẾT BUỔI".equalsIgnoreCase(st)) st = "ĐÃ HẾT LƯỢT";
+                ps.setString(4, st);
+                ps.setString(5, the.getMaThe());
+                updated = ps.executeUpdate() > 0;
+            }
+            conn.commit();
+            return updated;
+        } catch (SQLException e) {
+            if (conn != null) {
+                try { conn.rollback(); } catch (SQLException ignored) {}
+            }
+            throw e;
+        } finally {
+            if (conn != null) {
+                try { conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) {}
+            }
+        }
+    }
+
     public boolean suDungMotBuoi(String maThe, String maHoaDon, String maNhanVien, String ghiChu)
             throws SQLException {
         String sqlUpdate = "UPDATE TheSpaPass SET soBuoiDaDung = soBuoiDaDung + 1, "

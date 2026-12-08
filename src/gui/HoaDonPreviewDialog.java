@@ -50,6 +50,17 @@ public class HoaDonPreviewDialog extends JDialog {
         khoiTaoGiaoDien();
     }
 
+    private boolean laKhachVangLai() {
+        if (hoaDon == null) {
+            return true;
+        }
+        boolean khongCoSdt = hoaDon.sdt == null || hoaDon.sdt.isBlank() || "—".equals(hoaDon.sdt.trim());
+        boolean tenMacDinh = hoaDon.tenKhach == null
+                || hoaDon.tenKhach.isBlank()
+                || "Khách vãng lai".equalsIgnoreCase(hoaDon.tenKhach.trim());
+        return khongCoSdt || tenMacDinh;
+    }
+
     public static void hienThiHoaDon(Component parentComp, BanHangPOSPanel.HoaDonDaThanhToan hd,
                                      long tienDua, long tienThoi, int diemCong, int tongDiem) {
         Window win = SwingUtilities.getWindowAncestor(parentComp);
@@ -60,7 +71,8 @@ public class HoaDonPreviewDialog extends JDialog {
 
     // tạo giao diện popup xem bill k80
     private void khoiTaoGiaoDien() {
-        setSize(520, 720);
+        setSize(620, 720);
+        setMinimumSize(new Dimension(600, 560));
         setLocationRelativeTo(getParent());
         setLayout(new BorderLayout());
         getContentPane().setBackground(new Color(0xF1, 0xF5, 0xF9));
@@ -234,8 +246,8 @@ public class HoaDonPreviewDialog extends JDialog {
         pnlPaper.add(pnlTotals);
         pnlPaper.add(Box.createVerticalStrut(6));
 
-        // Dòng điểm thưởng thành viên
-        if (diemCongThem > 0 || tongDiemSauTT > 0) {
+        // Dòng điểm thưởng thành viên (ẩn với khách vãng lai)
+        if (!laKhachVangLai() && (diemCongThem > 0 || tongDiemSauTT > 0)) {
             JPanel pnlLoyalty = new JPanel(new BorderLayout());
             pnlLoyalty.setBackground(ThemeColors.PRIMARY_TINT);
             pnlLoyalty.setBorder(new CompoundBorder(
@@ -319,7 +331,7 @@ public class HoaDonPreviewDialog extends JDialog {
         pnlPaperWrapper.add(scrollPaper, BorderLayout.CENTER);
 
         // 6. THANH NÚT TÁC VỤ DƯỚI CÙNG
-        JPanel pnlBottomActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        JPanel pnlBottomActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 10));
         pnlBottomActions.setBackground(Color.WHITE);
         pnlBottomActions.setBorder(new MatteBorder(1, 0, 0, 0, ThemeColors.BORDER));
 
@@ -327,6 +339,13 @@ public class HoaDonPreviewDialog extends JDialog {
         JButton btnXuatHtmlPdf = ThemeColors.createSecondaryButton("Xuất HTML / In PDF", IconHelper.getIcon(IconHelper.FILE_TEXT, 14, ThemeColors.PRIMARY_ACTIVE));
         JButton btnXuatFile = ThemeColors.createSecondaryButton("Lưu phiếu (.txt)", IconHelper.getIcon(IconHelper.FILE_TEXT, 14, ThemeColors.TEXT_SECONDARY));
         JButton btnDong = ThemeColors.createSecondaryButton("Đóng (ESC)", null);
+
+        for (JButton b : new JButton[] { btnXuatHtmlPdf, btnXuatFile, btnInMayIn, btnDong }) {
+            b.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            if (b.getBorder() instanceof CompoundBorder cb) {
+                b.setBorder(new CompoundBorder(cb.getOutsideBorder(), new EmptyBorder(7, 11, 7, 11)));
+            }
+        }
 
         btnInMayIn.addActionListener(e -> inHoaDonMayIn80mm(btnInMayIn));
 
@@ -537,7 +556,7 @@ public class HoaDonPreviewDialog extends JDialog {
         blocks.add(kvBlock("Tiền khách đưa:", df.format(tienKhachDua), fBody, fmBody, fBody, fmBody, width));
         blocks.add(kvBlock("Tiền thối lại:", df.format(tienThoiLai), fBody, fmBody, fBodyBold, fmBodyBold, width));
 
-        if (diemCongThem > 0 || tongDiemSauTT > 0) {
+        if (!laKhachVangLai() && (diemCongThem > 0 || tongDiemSauTT > 0)) {
             blocks.add(spacerBlock(2));
             String loyalty = "Điểm +" + diemCongThem + (tongDiemSauTT > 0 ? " | Tổng điểm: " + tongDiemSauTT : "");
             blocks.add(centeredLineBlock(loyalty, fSub, fmSub));

@@ -331,9 +331,7 @@ public class KhoLoHangBus {
         }
         try {
             boolean ok = nhapKhoDAO.nhapSanPhamVaLoHang(sp, qd, lo);
-            if (ok && qd != null) {
-                xuatBangTemHtml(null);
-            }
+            // Bảng tem HTML xuất theo yêu cầu qua nút "Bảng tem HTML" để tránh treo EDT khi danh mục lớn
             return ok;
         } catch (SQLException e) {
             System.err.println("[KhoLoHangBus] Transaction nhập kho thất bại: " + e.getMessage());
@@ -361,11 +359,7 @@ public class KhoLoHangBus {
                     throw new IllegalArgumentException("Mã vạch [" + mv + "] đã thuộc về sản phẩm [" + ownerSp + "]!");
                 }
             }
-            boolean ok = sanPhamDAO.updateSanPham(sp);
-            if (ok) {
-                xuatBangTemHtml(null);
-            }
-            return ok;
+            return sanPhamDAO.updateSanPham(sp);
         } catch (SQLException e) {
             System.err.println("[KhoLoHangBus] Lỗi capNhatSanPham: " + e.getMessage());
             throw new IllegalStateException("Lỗi cập nhật sản phẩm: " + e.getMessage(), e);
@@ -383,19 +377,11 @@ public class KhoLoHangBus {
             throw new IllegalArgumentException("Mã sản phẩm cần xóa không được để trống!");
         }
         try {
-            boolean ok = sanPhamDAO.deleteSanPham(maSanPham.trim());
-            if (ok) {
-                xuatBangTemHtml(null);
-            }
-            return ok;
+            return sanPhamDAO.deleteSanPham(maSanPham.trim());
         } catch (SQLException e) {
             if (e.getErrorCode() == 547 || (e.getMessage() != null && e.getMessage().contains("REFERENCE"))) {
                 try {
-                    boolean softOk = sanPhamDAO.ngungKinhDoanhSanPham(maSanPham.trim());
-                    if (softOk) {
-                        xuatBangTemHtml(null);
-                    }
-                    return softOk;
+                    return sanPhamDAO.ngungKinhDoanhSanPham(maSanPham.trim());
                 } catch (SQLException ex2) {
                     System.err.println("[KhoLoHangBus] Lỗi ngungKinhDoanhSanPham: " + ex2.getMessage());
                     throw new IllegalStateException("Không thể ngừng kinh doanh sản phẩm: " + ex2.getMessage(), ex2);

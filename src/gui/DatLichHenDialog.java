@@ -10,6 +10,7 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -63,13 +64,18 @@ public class DatLichHenDialog extends JDialog {
         this.controller = controller;
         this.onSuccessCallback = onSuccessCallback;
 
-        setSize(840, 650);
+        Rectangle maxBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int w = Math.min(840, Math.max(600, maxBounds.width - 24));
+        int h = Math.min(650, Math.max(460, maxBounds.height - 24));
+        setSize(w, h);
         setLocationRelativeTo(parent);
-        setResizable(false);
+        setResizable(true);
         setLayout(new BorderLayout());
         getContentPane().setBackground(ThemeColors.SURFACE);
 
         initUI();
+        getRootPane().registerKeyboardAction(e -> dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
         capNhatSlotAvailability();
     }
 
@@ -102,7 +108,10 @@ public class DatLichHenDialog extends JDialog {
         pnlBody.add(taoCotTraiKhachHangVaThuCung());
         pnlBody.add(taoCotPhaiDichVuVaKhungGio());
 
-        add(pnlBody, BorderLayout.CENTER);
+        JScrollPane scrBody = new JScrollPane(pnlBody);
+        scrBody.setBorder(BorderFactory.createEmptyBorder());
+        scrBody.getVerticalScrollBar().setUnitIncrement(16);
+        add(scrBody, BorderLayout.CENTER);
 
         // 3. Footer
         JPanel pnlFooter = new JPanel(new BorderLayout());

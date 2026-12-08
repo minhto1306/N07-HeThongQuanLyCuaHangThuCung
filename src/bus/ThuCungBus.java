@@ -78,11 +78,18 @@ public class ThuCungBus {
         if (soDienThoai == null || soDienThoai.isBlank()) return Collections.emptyList();
         String sdt = soDienThoai.trim();
         List<HoSoThuCung> result = new ArrayList<>();
-        for (HoSoThuCung hs : layDanhSachHoSoThuCung()) {
-            if (hs.getKhachHang() != null && sdt.equals(hs.getKhachHang().getSoDienThoai())
-                    && "Đang nuôi".equalsIgnoreCase(hs.getTrangThaiNuoi())) {
-                result.add(hs);
+        try {
+            List<HoSoThuCung> candidates = thuCungDAO.timKiemHoSoThuCung(sdt, 200);
+            for (HoSoThuCung hs : candidates) {
+                String sdtKh = hs.getKhachHang() != null && hs.getKhachHang().getSoDienThoai() != null
+                        ? hs.getKhachHang().getSoDienThoai().trim()
+                        : "";
+                if (sdt.equals(sdtKh) && "Đang nuôi".equalsIgnoreCase(hs.getTrangThaiNuoi())) {
+                    result.add(hs);
+                }
             }
+        } catch (SQLException e) {
+            System.err.println("[ThuCungBus] Lỗi tìm HoSoThuCung theo SĐT: " + e.getMessage());
         }
         return result;
     }

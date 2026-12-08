@@ -175,10 +175,34 @@ public class SpaPassBus {
     }
 
     public static synchronized boolean napThemBuoiChoThe(String maThe, int soBuoi, int soNgayGiaHan) {
-        if (maThe == null || maThe.trim().isEmpty()) return false;
-        if (soBuoi <= 0 && soNgayGiaHan <= 0) return false;
+        lastError = "Bắt buộc phải nhập mã hóa đơn đã thanh toán tại POS để nạp thêm buổi / gia hạn Thẻ Spa Pass!";
+        System.err.println("[SpaPassBus] " + lastError);
+        return false;
+    }
+
+    public static synchronized boolean napThemBuoiChoThe(String maThe, int soBuoi, int soNgayGiaHan, String maHoaDon) {
+        lastError = "";
+        if (maThe == null || maThe.trim().isEmpty()) {
+            lastError = "Mã thẻ Spa Pass không được để trống!";
+            return false;
+        }
+        if (maHoaDon == null || maHoaDon.trim().isEmpty()) {
+            lastError = "Bắt buộc phải nhập mã hóa đơn đã thanh toán tại POS để nạp thêm buổi / gia hạn!";
+            return false;
+        }
+        if (soBuoi <= 0 && soNgayGiaHan <= 0) {
+            lastError = "Số buổi nạp thêm hoặc số ngày gia hạn phải lớn hơn 0!";
+            return false;
+        }
+        if (soBuoi < 0 || soNgayGiaHan < 0) {
+            lastError = "Số buổi hoặc số ngày gia hạn không được âm!";
+            return false;
+        }
         TheSpaPass the = timTheTheoMa(maThe);
-        if (the == null) return false;
+        if (the == null) {
+            lastError = "Không tìm thấy thẻ [" + maThe + "]!";
+            return false;
+        }
 
         int oldTongBuoi = the.getTongSoBuoi();
         java.time.LocalDate oldNgayHetHan = the.getNgayHetHan();
@@ -193,12 +217,14 @@ public class SpaPassBus {
         capNhatTrangThai(the);
 
         try {
-            boolean ok = dao.updateTheSpaPass(the);
+            boolean ok = dao.updateTheSpaPassWithInvoice(the, maHoaDon.trim());
             if (ok) {
                 dongBoDuLieuTuDatabase();
                 return true;
             }
+            lastError = "Không thể cập nhật Thẻ Spa Pass xuống CSDL!";
         } catch (Exception e) {
+            lastError = e.getMessage();
             System.err.println("[SpaPassBus] Lỗi cập nhật TheSpaPass: " + e.getMessage());
         }
 

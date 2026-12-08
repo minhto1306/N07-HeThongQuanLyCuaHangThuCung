@@ -10,6 +10,7 @@ import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,19 +66,44 @@ public class ThietLapQuyDoiDialog extends JDialog {
     private final List<QuyDoiItem> dsQuyDoi = new ArrayList<>();
 
     public ThietLapQuyDoiDialog(Frame parent, OnQuyDoiUpdatedListener listener) {
+        this(parent, null, listener);
+    }
+
+    public ThietLapQuyDoiDialog(Frame parent, String maSpMacDinh, OnQuyDoiUpdatedListener listener) {
         super(parent, "THIẾT LẬP ĐƠN VỊ TÍNH QUY ĐỔI (UNIT CONVERSION)", true);
         this.listener = listener;
 
-        setSize(780, 560);
+        Rectangle maxBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int w = Math.min(780, Math.max(560, maxBounds.width - 24));
+        int h = Math.min(560, Math.max(420, maxBounds.height - 24));
+        setSize(w, h);
         setLocationRelativeTo(parent);
-        setResizable(false);
+        setResizable(true);
         setLayout(new BorderLayout());
         getContentPane().setBackground(ThemeColors.SURFACE);
 
         dongBoDuLieuQuyDoiTuDatabase();
         initUI();
+        getRootPane().registerKeyboardAction(e -> dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        if (maSpMacDinh != null && !maSpMacDinh.isBlank()) {
+            chonSanPhamTheoMa(maSpMacDinh);
+        }
         capNhatBangTheoSanPham();
         tinhToanGiaTuDong();
+    }
+
+    public boolean chonSanPhamTheoMa(String maSP) {
+        if (maSP == null || maSP.isBlank() || cboSanPham == null) return false;
+        String key = maSP.trim();
+        for (int i = 0; i < cboSanPham.getItemCount(); i++) {
+            String item = cboSanPham.getItemAt(i);
+            if (item != null && item.toUpperCase().startsWith(key.toUpperCase() + " - ")) {
+                cboSanPham.setSelectedIndex(i);
+                return true;
+            }
+        }
+        return false;
     }
 
     private void dongBoDuLieuQuyDoiTuDatabase() {
@@ -148,7 +174,10 @@ public class ThietLapQuyDoiDialog extends JDialog {
         pnlBody.add(taoPanelTrai(), BorderLayout.WEST);
         pnlBody.add(taoPanelPhai(), BorderLayout.CENTER);
 
-        add(pnlBody, BorderLayout.CENTER);
+        JScrollPane scrBody = new JScrollPane(pnlBody);
+        scrBody.setBorder(BorderFactory.createEmptyBorder());
+        scrBody.getVerticalScrollBar().setUnitIncrement(16);
+        add(scrBody, BorderLayout.CENTER);
 
         // 3. Footer
         JPanel pnlFooter = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));

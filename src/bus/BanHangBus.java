@@ -287,13 +287,45 @@ public class BanHangBus {
 			return matches;
 		}
 		String kw = maInput.trim();
-		for (CatalogItem item : layDanhSachMatHangCatalog()) {
-			if (!item.laDichVu) {
-				if ((item.maVach != null && item.maVach.equalsIgnoreCase(kw))
-						|| (item.ma != null && item.ma.equalsIgnoreCase(kw))) {
-					matches.add(item);
-				}
+		try {
+			dao.SanPhamDAO spDao = new dao.SanPhamDAO();
+			SanPham sp = spDao.findByMaVachHoacMaSP(kw);
+			if (sp == null) {
+				return matches;
 			}
+			List<QuyDoiDonVi> conversions = spDao.getQuyDoiBySanPham(sp.getMaSanPham());
+			int tonCoSo = layTonCoSoKhaDung(sp.getMaSanPham());
+			String loaiHang = sp.getDanhMucHang() != null && sp.getDanhMucHang().getTenDanhMuc() != null
+					? sp.getDanhMucHang().getTenDanhMuc().trim()
+					: "Hàng hóa";
+			String maVach = sp.getMaVach() != null ? sp.getMaVach().trim() : null;
+			if (maVach != null && maVach.isEmpty()) {
+				maVach = null;
+			}
+			for (QuyDoiDonVi qd : conversions) {
+				CatalogItem item = new CatalogItem();
+				item.ma = asStr(sp.getMaSanPham());
+				item.ten = asStr(sp.getTenSanPham());
+				item.dvt = qd.getDonViTinh() != null ? asStr(qd.getDonViTinh().getTenDonVi()) : "Đơn vị";
+				if (item.dvt.isEmpty()) {
+					item.dvt = "Đơn vị";
+				}
+				BigDecimal giaBd = qd.getGiaBan() != null ? qd.getGiaBan() : sp.getGiaBanCoSo();
+				item.gia = giaBd != null ? giaBd.longValue() : 0L;
+				item.maQuyDoi = asStr(qd.getMaQuyDoi());
+				item.tyLe = Math.max(1, qd.getTyLeQuyDoi());
+				item.tonCoSo = Math.max(0, tonCoSo);
+				item.tonTheoQuyCach = item.tonCoSo / item.tyLe;
+				item.maVach = maVach;
+				item.laDonViCoSo = qd.isLaDonViCoSo();
+				item.loaiHang = loaiHang;
+				item.moTa = !loaiHang.isEmpty() ? loaiHang : "Sản phẩm chính hãng";
+				item.tenHienThi = item.tyLe > 1 ? (item.ten + " (" + item.dvt + ")") : item.ten;
+				item.laDichVu = false;
+				matches.add(item);
+			}
+		} catch (SQLException e) {
+			System.err.println("[BanHangBus] Lỗi tìm nhanh theo mã vạch/mã SP: " + e.getMessage());
 		}
 		matches.sort(Comparator.comparingInt(c -> Math.max(1, c.tyLe)));
 		return matches;
@@ -700,11 +732,13 @@ public class BanHangBus {
 			}
 		}
 
-		String tenMoi = (hoTen == null || hoTen.trim().isEmpty() || hoTen.trim().equalsIgnoreCase("Khách vãng lai"))
+		String rawTen = (hoTen == null) ? "" : hoTen.replace("<", "").replace(">", "").trim();
+		String tenMoi = (rawTen.isEmpty() || rawTen.equalsIgnoreCase("Khách vãng lai"))
 				? "Khách hàng mới"
-				: hoTen.trim();
+				: rawTen;
 		String maMoi = sinhMaKhachHangMoi();
-		KhachHang khMoi = new KhachHang(maMoi, tenMoi, sdt, Math.max(0, diemMoi), email, diaChi);
+		int initDiem = utils.UserSession.isQuanLy() ? Math.max(0, Math.min(5000, diemMoi)) : 0;
+		KhachHang khMoi = new KhachHang(maMoi, tenMoi, sdt, initDiem, email, diaChi);
 		try {
 			if (!STATIC_KH_DAO.insert(khMoi)) return null;
 			dongBoKhachHangTuDatabase(true); // cache is unmodifiable: reload from DB
@@ -857,26 +891,17 @@ public class BanHangBus {
 		if (maInput == null || maInput.trim().isEmpty()) {
 			return null;
 		}
-		String kw = maInput.trim();
-		List<CatalogItem> catalog = layDanhSachMatHangCatalog();
-		for (CatalogItem item : catalog) {
-			if (!item.laDichVu && item.tyLe == 1) {
-				if ((item.maVach != null && item.maVach.equalsIgnoreCase(kw))
-						|| (item.ma != null && item.ma.equalsIgnoreCase(kw))) {
-					return item;
-				}
+		List<CatalogItem> exact = timCacDonViTheoMaVachHoacMaSP(maInput);
+		for (CatalogItem item : exact) {
+			if (item.tyLe == 1) {
+				return item;
 			}
 		}
-		for (CatalogItem item : catalog) {
-			if (!item.laDichVu) {
-				if ((item.maVach != null && item.maVach.equalsIgnoreCase(kw))
-						|| (item.ma != null && item.ma.equalsIgnoreCase(kw))) {
-					return item;
-				}
-			}
+		if (!exact.isEmpty()) {
+			return exact.get(0);
 		}
-		String kwLower = kw.toLowerCase();
-		for (CatalogItem item : catalog) {
+		String kwLower = maInput.trim().toLowerCase();
+		for (CatalogItem item : layDanhSachMatHangCatalog()) {
 			if (!item.laDichVu) {
 				if ((item.maVach != null && item.maVach.toLowerCase().contains(kwLower))
 						|| (item.ma != null && item.ma.toLowerCase().contains(kwLower))

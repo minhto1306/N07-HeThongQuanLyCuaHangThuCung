@@ -736,18 +736,16 @@ public class QuanLyLichHenPanel extends JPanel {
             md.dieuHuongSangChucNang(MainDashboard.CARD_POS);
             BanHangPOSPanel pos = md.getBanHangPOSPanel();
             if (pos != null) {
-                pos.tiepNhanDichVuLichHen(maLH, khTen, sdt, thuCung, dvTen, ktv);
+                if (lhLive.getDsChiTiet() != null && !lhLive.getDsChiTiet().isEmpty()) {
+                    pos.tiepNhanDichVuLichHen(lhLive);
+                } else {
+                    pos.tiepNhanDichVuLichHen(maLH, khTen, sdt, thuCung, dvTen, ktv);
+                }
             }
         } else {
-            String msg = String.format(
-                    "ĐÃ CHUYỂN LỊCH HẸN SANG MÀN HÌNH BÁN HÀNG POS!\n\n" +
-                            "• Mã lịch hẹn: %s\n" +
-                            "• Khách hàng: %s (%s)\n" +
-                            "• Dịch vụ: %s\n\n" +
-                            "Thu ngân có thể kiểm tra giỏ hàng tại tab 'Bán hàng POS' để chốt thanh toán.",
-                    maLH, khTen, sdt, dvTen
-            );
-            JOptionPane.showMessageDialog(this, msg, "Chuyển Hóa đơn thành công", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this,
+                    "Không tìm thấy cửa sổ chính (MainDashboard) để chuyển lịch hẹn [" + maLH + "] sang màn hình Bán hàng POS.",
+                    "Không thể chuyển sang POS", JOptionPane.WARNING_MESSAGE);
         }
     }
 

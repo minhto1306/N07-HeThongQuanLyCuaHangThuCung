@@ -21,6 +21,7 @@ import javax.swing.border.MatteBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
@@ -67,10 +68,16 @@ public class BaoCaoThongKeDialog extends JDialog {
     }
 
     private void khoiTaoGiaoDien() {
-        setSize(1180, 740);
+        Rectangle maxBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int w = Math.min(1180, Math.max(760, maxBounds.width - 24));
+        int h = Math.min(740, Math.max(500, maxBounds.height - 24));
+        setSize(w, h);
+        setResizable(true);
         setLocationRelativeTo(getParent());
         setLayout(new BorderLayout());
         getContentPane().setBackground(ThemeColors.BACKGROUND);
+        getRootPane().registerKeyboardAction(e -> dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
 
         JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setBackground(ThemeColors.SURFACE);
