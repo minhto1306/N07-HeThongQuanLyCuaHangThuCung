@@ -169,9 +169,9 @@ public class TongQuanPanel extends JPanel {
         JPanel pnlPillBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         pnlPillBar.setOpaque(false);
 
-        btnModeOperational = taoNutChonMode("⚡ VẬN HÀNH (HẰNG NGÀY)");
-        btnModeStrategic = taoNutChonMode("🎯 CHIẾN LƯỢC (QUẢN TRỊ)");
-        btnModeAnalytical = taoNutChonMode("🔬 PHÂN TÍCH (CHUỖI CUNG ỨNG)");
+        btnModeOperational = taoNutChonMode("VẬN HÀNH (HẰNG NGÀY)");
+        btnModeStrategic = taoNutChonMode("CHIẾN LƯỢC (QUẢN TRỊ)");
+        btnModeAnalytical = taoNutChonMode("PHÂN TÍCH (CHUỖI CUNG ỨNG)");
 
         btnModeOperational.addActionListener(e -> switchMode(MODE_OPERATIONAL));
         btnModeStrategic.addActionListener(e -> switchMode(MODE_STRATEGIC));
@@ -181,7 +181,7 @@ public class TongQuanPanel extends JPanel {
         pnlPillBar.add(btnModeStrategic);
         pnlPillBar.add(btnModeAnalytical);
 
-        lblModeDescription = new JLabel("⚡ Vận hành: Giám sát đơn hàng, doanh số quầy và lịch hẹn thời gian thực");
+        lblModeDescription = new JLabel("Vận hành: Giám sát đơn hàng, doanh số quầy và lịch hẹn thời gian thực");
         lblModeDescription.setFont(new Font("Segoe UI", Font.ITALIC, 12));
         lblModeDescription.setForeground(ThemeColors.TEXT_SECONDARY);
 
@@ -852,11 +852,11 @@ public class TongQuanPanel extends JPanel {
         capNhatTrangThaiNutMode(mode);
         if (lblModeDescription != null) {
             if (MODE_OPERATIONAL.equals(mode)) {
-                lblModeDescription.setText("⚡ Vận hành: Giám sát đơn hàng, doanh số quầy và lịch hẹn thời gian thực");
+                lblModeDescription.setText("Vận hành: Giám sát đơn hàng, doanh số quầy và lịch hẹn thời gian thực");
             } else if (MODE_STRATEGIC.equals(mode)) {
-                lblModeDescription.setText("🎯 Chiến lược: Cung cấp bức tranh toàn cảnh doanh thu, lợi nhuận gộp cho cấp quản lý");
+                lblModeDescription.setText("Chiến lược: Cung cấp bức tranh toàn cảnh doanh thu, lợi nhuận gộp cho cấp quản lý");
             } else if (MODE_ANALYTICAL.equals(mode)) {
-                lblModeDescription.setText("🔬 Phân tích: Đào sâu tồn kho FEFO, chu kỳ tái đặt hàng ROP và chuỗi cung ứng");
+                lblModeDescription.setText("Phân tích: Đào sâu tồn kho FEFO, chu kỳ tái đặt hàng ROP và chuỗi cung ứng");
             }
         }
     }

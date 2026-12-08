@@ -20,6 +20,7 @@ import javax.imageio.ImageIO;
 public final class IconHelper {
 
     private static final Map<String, Icon> iconCache = new HashMap<>();
+    private static final Map<String, ImageIcon> imageCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     // Danh sách tên định danh Lucide chuẩn
     public static final String DASHBOARD = "layout-dashboard";
@@ -131,6 +132,12 @@ public final class IconHelper {
      * Tuyệt đối không bao giờ trả về null hoặc ném NullPointerException.
      */
     public static ImageIcon loadImage(String relativePath, int width, int height, String fallbackVectorIcon) {
+        String cacheKey = (relativePath != null ? relativePath.trim() : "") + "|" + width + "x" + height + "|"
+                + (fallbackVectorIcon != null ? fallbackVectorIcon : "");
+        ImageIcon cached = imageCache.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
         if (relativePath != null && !relativePath.trim().isEmpty()) {
             try {
                 BufferedImage bimg = null;
@@ -141,7 +148,9 @@ public final class IconHelper {
                     is = IconHelper.class.getResourceAsStream("/resources/" + relativePath);
                 }
                 if (is != null) {
-                    bimg = ImageIO.read(is);
+                    try (InputStream stream = is) {
+                        bimg = ImageIO.read(stream);
+                    }
                 }
 
                 // 2. Thử load từ File hệ thống trực tiếp (Workspace relative)
@@ -167,7 +176,9 @@ public final class IconHelper {
                     g2.setColor(ThemeColors.BORDER);
                     g2.drawRoundRect(0, 0, width - 1, height - 1, 14, 14);
                     g2.dispose();
-                    return new ImageIcon(rounded);
+                    ImageIcon icon = new ImageIcon(rounded);
+                    imageCache.put(cacheKey, icon);
+                    return icon;
                 }
             } catch (Exception ignored) {
                 // Fallback xuống vector icon
@@ -190,7 +201,9 @@ public final class IconHelper {
         g2.drawImage(vec, ox, oy, null);
         g2.dispose();
 
-        return new ImageIcon(canvas);
+        ImageIcon icon = new ImageIcon(canvas);
+        imageCache.put(cacheKey, icon);
+        return icon;
     }
 
     private static Icon loadFromResource(String name, int size, Color color) {

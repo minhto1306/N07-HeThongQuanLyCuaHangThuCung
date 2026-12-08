@@ -175,7 +175,7 @@ public class LoginForm extends JFrame {
 
         gbc.gridy = 3;
         gbc.insets = new Insets(4, 0, 4, 0);
-        txtPassword = new JPasswordField("123456");
+        txtPassword = new JPasswordField("Admin@123");
         txtPassword.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         txtPassword.setPreferredSize(new Dimension(360, 40));
         txtPassword.putClientProperty("JTextField.placeholderText", "Nhập mật khẩu...");
