@@ -626,10 +626,19 @@ public class PetHotelPanel extends JPanel {
             JButton btnLuuCapNhat = ThemeColors.createSecondaryButton("Lưu cập nhật thông tin & Dặn dò", IconHelper.getIcon(IconHelper.EDIT, 14, ThemeColors.PRIMARY_ACTIVE));
             btnLuuCapNhat.setPreferredSize(new Dimension(0, 32));
             btnLuuCapNhat.addActionListener(e -> {
+                String editSdt = txtEditSdt.getText().trim();
+                if (!editSdt.isEmpty() && !editSdt.matches("^0\\d{9}$")) {
+                    JOptionPane.showMessageDialog(this,
+                            "Số điện thoại chủ nuôi chưa hợp lệ (phải gồm 10 chữ số bắt đầu bằng 0, vd: 0901234567)!",
+                            "Sai định dạng SĐT", JOptionPane.WARNING_MESSAGE);
+                    txtEditSdt.requestFocus();
+                    txtEditSdt.selectAll();
+                    return;
+                }
                 PhongLuuTru req = copyPhong(p);
                 if (!txtEditBe.getText().trim().isEmpty()) req.setTenThuCung(txtEditBe.getText().trim());
                 if (!txtEditChu.getText().trim().isEmpty()) req.setTenChu(txtEditChu.getText().trim());
-                if (!txtEditSdt.getText().trim().isEmpty()) req.setSdtChu(txtEditSdt.getText().trim());
+                if (!editSdt.isEmpty()) req.setSdtChu(editSdt);
                 req.setGhiChuChamSoc(txtEditNote.getText().trim());
                 try {
                     String rawPhi = txtEditPhi.getText().trim().replaceAll("[^0-9]", "");
@@ -785,6 +794,14 @@ public class PetHotelPanel extends JPanel {
                 String sdt = txtSdtIn.getText().trim();
                 if (tenBe.isEmpty() || tenChu.isEmpty() || sdt.isEmpty()) {
                     moDialogCheckIn(p);
+                    return;
+                }
+                if (!sdt.matches("^0\\d{9}$")) {
+                    JOptionPane.showMessageDialog(this,
+                            "Số điện thoại chủ nuôi chưa hợp lệ (phải gồm 10 chữ số bắt đầu bằng 0, vd: 0901234567)!",
+                            "Sai định dạng SĐT", JOptionPane.WARNING_MESSAGE);
+                    txtSdtIn.requestFocus();
+                    txtSdtIn.selectAll();
                     return;
                 }
                 int soNgay = (Integer) spnSoNgay.getValue();
@@ -960,6 +977,14 @@ public class PetHotelPanel extends JPanel {
 
             if (tenBe.isEmpty() || tenChu.isEmpty()) {
                 JOptionPane.showMessageDialog(dlg, "Vui lòng nhập đầy đủ tên bé cưng và tên chủ nuôi!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (!sdt.matches("^0\\d{9}$")) {
+                JOptionPane.showMessageDialog(dlg,
+                        "Số điện thoại chủ nuôi chưa hợp lệ (phải gồm 10 chữ số bắt đầu bằng 0, vd: 0901234567)!",
+                        "Sai định dạng SĐT", JOptionPane.WARNING_MESSAGE);
+                txtSdt.requestFocus();
+                txtSdt.selectAll();
                 return;
             }
 

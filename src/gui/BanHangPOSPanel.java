@@ -445,6 +445,7 @@ public class BanHangPOSPanel extends JPanel {
 	public static void congTonKhoCatalog(String maSP, int soLuong) {
 		if (maSP == null || soLuong <= 0)
 			return;
+		INSTANCES.removeIf(inst -> !inst.isDisplayable());
 		for (BanHangPOSPanel inst : INSTANCES) {
 			for (CatalogItem item : inst.allItems) {
 				if (item.ma.equalsIgnoreCase(maSP) || item.ten.equalsIgnoreCase(maSP)) {
@@ -459,6 +460,7 @@ public class BanHangPOSPanel extends JPanel {
 	public static void truTonKhoCatalog(String maSP, int soLuong) {
 		if (maSP == null || soLuong <= 0)
 			return;
+		INSTANCES.removeIf(inst -> !inst.isDisplayable());
 		for (BanHangPOSPanel inst : INSTANCES) {
 			for (CatalogItem item : inst.allItems) {
 				if (item.ma.equalsIgnoreCase(maSP) || item.ten.equalsIgnoreCase(maSP)) {
@@ -471,6 +473,7 @@ public class BanHangPOSPanel extends JPanel {
 	}
 
 	public static void dongBoToanBoCatalogVaGiaoDien() {
+		INSTANCES.removeIf(inst -> !inst.isDisplayable());
 		for (BanHangPOSPanel inst : INSTANCES) {
 			inst.dongBoTonKhoCatalogTuDatabase();
 			inst.locVaHienThiCards();
@@ -1896,7 +1899,7 @@ public class BanHangPOSPanel extends JPanel {
 		btnDungSpaPass.setFont(new Font("Segoe UI", Font.BOLD, 10));
 		btnDungSpaPass.setBackground(ThemeColors.PRIMARY_TINT);
 		btnDungSpaPass.setForeground(ThemeColors.PRIMARY_ACTIVE);
-		btnDungSpaPass.setPreferredSize(new Dimension(124, 22));
+		btnDungSpaPass.setMargin(new Insets(1, 6, 1, 6));
 		btnDungSpaPass.setEnabled(false);
 		btnDungSpaPass.setFocusPainted(false);
 		btnDungSpaPass.setCursor(new Cursor(Cursor.HAND_CURSOR));
@@ -1906,7 +1909,7 @@ public class BanHangPOSPanel extends JPanel {
 		btnBanTheSpaPass.setFont(new Font("Segoe UI", Font.BOLD, 10));
 		btnBanTheSpaPass.setBackground(ThemeColors.PRIMARY_TINT);
 		btnBanTheSpaPass.setForeground(ThemeColors.PRIMARY_ACTIVE);
-		btnBanTheSpaPass.setPreferredSize(new Dimension(76, 22));
+		btnBanTheSpaPass.setMargin(new Insets(1, 6, 1, 6));
 		btnBanTheSpaPass.setFocusPainted(false);
 		btnBanTheSpaPass.setCursor(new Cursor(Cursor.HAND_CURSOR));
 		btnBanTheSpaPass.setToolTipText("Chọn gói Spa Pass thêm nhanh vào giỏ POS");
@@ -1917,7 +1920,7 @@ public class BanHangPOSPanel extends JPanel {
 		btnTraCuuSpaPass.setFont(new Font("Segoe UI", Font.BOLD, 10));
 		btnTraCuuSpaPass.setBackground(ThemeColors.SURFACE);
 		btnTraCuuSpaPass.setForeground(ThemeColors.TEXT_PRIMARY);
-		btnTraCuuSpaPass.setPreferredSize(new Dimension(72, 22));
+		btnTraCuuSpaPass.setMargin(new Insets(1, 6, 1, 6));
 		btnTraCuuSpaPass.setFocusPainted(false);
 		btnTraCuuSpaPass.setCursor(new Cursor(Cursor.HAND_CURSOR));
 		btnTraCuuSpaPass.addActionListener(e -> moDialogTraCuuSpaPass());
@@ -2255,7 +2258,7 @@ public class BanHangPOSPanel extends JPanel {
 
 		JPanel pnlSubActions = new JPanel(new GridLayout(1, 3, 4, 0));
 		pnlSubActions.setOpaque(false);
-		pnlSubActions.setPreferredSize(new Dimension(285, 34));
+		pnlSubActions.setPreferredSize(new Dimension(320, 34));
 
 		JButton btnTaoDonMoi = ThemeColors.createSecondaryButton("Tạo mới",
 				IconHelper.getIcon(IconHelper.PLUS, 12, ThemeColors.TEXT_SECONDARY));
@@ -2267,6 +2270,9 @@ public class BanHangPOSPanel extends JPanel {
 		btnTaoDonMoi.setFont(new Font("Segoe UI", Font.BOLD, 11));
 		btnLuuTam.setFont(new Font("Segoe UI", Font.BOLD, 11));
 		btnInK80.setFont(new Font("Segoe UI", Font.BOLD, 11));
+		btnTaoDonMoi.setMargin(new Insets(2, 4, 2, 4));
+		btnLuuTam.setMargin(new Insets(2, 4, 2, 4));
+		btnInK80.setMargin(new Insets(2, 4, 2, 4));
 
 		btnTaoDonMoi.addActionListener(e -> taoDonMoi());
 		btnLuuTam.addActionListener(e -> luuTamDonHang());
