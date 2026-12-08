@@ -1551,8 +1551,17 @@ public class HoaDonDAO {
     }
 
     private void napChiTietChoDanhSachDonTam(Connection conn, Map<String, DonTam> map) throws SQLException {
-        StringBuilder placeholders = new StringBuilder();
+        final int batchSize = 500;
         List<String> keys = new ArrayList<>(map.keySet());
+        for (int start = 0; start < keys.size(); start += batchSize) {
+            List<String> chunk = keys.subList(start, Math.min(start + batchSize, keys.size()));
+            napChiTietDonTamBatch(conn, map, chunk);
+        }
+    }
+
+    private void napChiTietDonTamBatch(Connection conn, Map<String, DonTam> map, List<String> keys) throws SQLException {
+        if (keys.isEmpty()) return;
+        StringBuilder placeholders = new StringBuilder();
         for (int i = 0; i < keys.size(); i++) {
             if (i > 0) placeholders.append(',');
             placeholders.append('?');

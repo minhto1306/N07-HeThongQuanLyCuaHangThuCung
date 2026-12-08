@@ -148,8 +148,11 @@ public class VietQRDialog extends JDialog {
     String getTemplate() { return template; }
 
     private void khoiTaoGiaoDien() {
-        setSize(480, 720);
-        setResizable(false);
+        Rectangle maxBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int w = Math.min(480, Math.max(420, maxBounds.width - 24));
+        int h = Math.min(720, Math.max(460, maxBounds.height - 24));
+        setSize(w, h);
+        setResizable(true);
         setLocationRelativeTo(getParent());
         setLayout(new BorderLayout());
         getContentPane().setBackground(new Color(0xF8, 0xFA, 0xFC));
@@ -253,7 +256,10 @@ public class VietQRDialog extends JDialog {
         pnlBody.add(Box.createVerticalStrut(8));
         pnlBody.add(pnlDetails);
 
-        add(pnlBody, BorderLayout.CENTER);
+        JScrollPane scrBody = new JScrollPane(pnlBody);
+        scrBody.setBorder(BorderFactory.createEmptyBorder());
+        scrBody.getVerticalScrollBar().setUnitIncrement(16);
+        add(scrBody, BorderLayout.CENTER);
 
         // 3. THANH ĐIỀU KHIỂN DƯỚI CÙNG (ACTIONS)
         JPanel pnlActions = new JPanel(new BorderLayout(12, 0));

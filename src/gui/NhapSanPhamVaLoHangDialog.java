@@ -10,6 +10,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -71,26 +72,52 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
     private JLabel lblFefoBadge;
 
     public NhapSanPhamVaLoHangDialog(Frame parent, OnNhapHangThanhCongListener listener) {
-        this(parent, false, listener);
+        this(parent, false, null, listener);
     }
 
     public NhapSanPhamVaLoHangDialog(Frame parent, boolean macDinhNhapLoSpCoSan, OnNhapHangThanhCongListener listener) {
+        this(parent, macDinhNhapLoSpCoSan, null, listener);
+    }
+
+    public NhapSanPhamVaLoHangDialog(Frame parent, boolean macDinhNhapLoSpCoSan, String maSpMacDinh, OnNhapHangThanhCongListener listener) {
         super(parent, "NHẬP SẢN PHẨM & LÔ HÀNG MỚI (FEFO)", true);
         this.listener = listener;
 
-        setSize(830, 710);
+        Rectangle maxBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int w = Math.min(830, Math.max(600, maxBounds.width - 24));
+        int h = Math.min(710, Math.max(460, maxBounds.height - 24));
+        setSize(w, h);
         setLocationRelativeTo(parent);
-        setResizable(false);
+        setResizable(true);
         setLayout(new BorderLayout());
         getContentPane().setBackground(ThemeColors.SURFACE);
 
         initUI();
+        getRootPane().registerKeyboardAction(e -> dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
         napDanhMucTuCoSoDuLieu();
-        if (macDinhNhapLoSpCoSan && !dsSanPhamCoSan.isEmpty() && rdoSpCoSan != null) {
+        boolean chonSpCoSan = macDinhNhapLoSpCoSan;
+        if (maSpMacDinh != null && !maSpMacDinh.isBlank() && chonSanPhamCoSan(maSpMacDinh)) {
+            chonSpCoSan = true;
+        }
+        if (chonSpCoSan && !dsSanPhamCoSan.isEmpty() && rdoSpCoSan != null) {
             rdoSpCoSan.setSelected(true);
         }
         apDungCheDoSanPham();
         capNhatDanhGiaFefo();
+    }
+
+    public boolean chonSanPhamCoSan(String maSP) {
+        if (maSP == null || maSP.isBlank() || cboSanPhamCoSan == null) return false;
+        String key = maSP.trim();
+        for (int i = 0; i < dsSanPhamCoSan.size(); i++) {
+            entity.SanPham sp = dsSanPhamCoSan.get(i);
+            if (sp != null && key.equalsIgnoreCase(sp.getMaSanPham())) {
+                cboSanPhamCoSan.setSelectedIndex(i);
+                return true;
+            }
+        }
+        return false;
     }
 
     public String getMaVach() {
@@ -173,7 +200,10 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         pnlBody.add(taoCardSanPham());
         pnlBody.add(taoCardLoHang());
 
-        add(pnlBody, BorderLayout.CENTER);
+        JScrollPane scrBody = new JScrollPane(pnlBody);
+        scrBody.setBorder(BorderFactory.createEmptyBorder());
+        scrBody.getVerticalScrollBar().setUnitIncrement(16);
+        add(scrBody, BorderLayout.CENTER);
 
         // 3. Footer Buttons
         JPanel pnlFooter = new JPanel(new BorderLayout(10, 0));
@@ -858,12 +888,19 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
         int stt = 1;
         if (!maSpNum.isEmpty()) {
             try {
-                stt = Math.max(1, Math.min(99999, Integer.parseInt(maSpNum)));
+                stt = Math.max(1, Integer.parseInt(maSpNum));
             } catch (NumberFormatException ignored) {
                 stt = 1;
             }
         }
-        txtMaVach.setText(sinhMaVachEan8(d, k, stt));
+        String candidate = sinhMaVachEan8(d, k, stt);
+        bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
+        int step = 0;
+        while (step < 50 && khoBus.kiemTraMaVachTonTai(candidate)) {
+            step++;
+            candidate = sinhMaVachEan8(d, k, stt + step + 100000);
+        }
+        txtMaVach.setText(candidate);
     }
 
     private int laySoDanhMucHienTai() {
@@ -921,9 +958,20 @@ public class NhapSanPhamVaLoHangDialog extends JDialog {
     static String sinhMaVachEan8(int danhMucDigit, int khuVucDigit, int soThuTu) {
         int d = Math.max(1, Math.min(9, danhMucDigit));
         int k = Math.max(1, Math.min(9, khuVucDigit));
-        int s = Math.max(1, Math.min(99999, soThuTu));
-        String seven = String.format("%d%d%05d", d, k, s);
-        return seven + tinhCheckDigitEan8(seven);
+        int s = Math.max(1, soThuTu);
+        if (s <= 99999) {
+            String seven = String.format("%d%d%05d", d, k, s);
+            return seven + tinhCheckDigitEan8(seven);
+        }
+        // Vượt ngưỡng 99.999 của EAN-8: nâng cấp sang EAN-13 nội bộ (29 + D + K + 8 chữ số + check digit)
+        String twelve = String.format("29%d%d%08d", d, k, s % 100_000_000);
+        int sum = 0;
+        for (int i = 0; i < 12; i++) {
+            int digit = twelve.charAt(i) - '0';
+            sum += (i % 2 == 0) ? digit : (digit * 3);
+        }
+        int check = (10 - (sum % 10)) % 10;
+        return twelve + check;
     }
 
     private static final String[] EAN8_L_CODES = {

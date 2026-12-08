@@ -234,59 +234,77 @@ public class TongQuanPanel extends JPanel {
     }
 
     /**
-     * Nạp lại toàn bộ KPI, Biểu đồ và 2 Bảng dữ liệu từ nguồn thực tế (BanHangPOSPanel, ThuCungBus, KhoLoHangPanel).
+     * Nạp lại toàn bộ KPI, Biểu đồ và 2 Bảng dữ liệu từ nguồn thực tế (bất đồng bộ qua SwingWorker để không khóa EDT).
      */
-    public void lamMoiDuLieuDashboard() {
-        if (!SwingUtilities.isEventDispatchThread()) {
-            try {
-                SwingUtilities.invokeAndWait(this::thucHienLamMoiDuLieuDashboard);
-            } catch (Exception ex) {
-                thucHienLamMoiDuLieuDashboard();
-            }
-            return;
-        }
-        thucHienLamMoiDuLieuDashboard();
+    private volatile long dashboardLoadSeq = 0L;
+    private SwingWorker<DashboardSnapshot, Void> activeDashboardWorker;
+
+    private static final class DashboardSnapshot {
+        long doanhThuHomNay, tongGiaVonHomNay, dtHangHoa, dtDichVuTong, dtKhac, dtSpa, doanhThuHomQua;
+        int tongDon, donBanLe, donDichVu;
+        int tongThuCungDichVu, soDichVuXong, soDangThucHien, soChoTiepNhan;
+        int soLoCanhBao, tongTonCanhBao;
+        int[] spTonStats = new int[]{0, 0};
+        int tongPhong, phongCoKhach, tongKH, khVIP;
+        final List<Object[]> lichHenRows = new ArrayList<>();
+        final List<Object[]> fefoRows = new ArrayList<>();
+        final List<Object[]> topSpRows = new ArrayList<>();
+        final List<Object[]> ktvRows = new ArrayList<>();
+        final List<Object[]> ropRows = new ArrayList<>();
     }
 
-    private synchronized void thucHienLamMoiDuLieuDashboard() {
-        // 1. Lấy số liệu thực tế từ CSDL SQL Server qua ThongKeBus
+    public void lamMoiDuLieuDashboard() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::lamMoiDuLieuDashboard);
+            return;
+        }
+        final long seq = ++dashboardLoadSeq;
+        if (activeDashboardWorker != null && !activeDashboardWorker.isDone()) {
+            activeDashboardWorker.cancel(false);
+        }
+        activeDashboardWorker = new SwingWorker<DashboardSnapshot, Void>() {
+            @Override
+            protected DashboardSnapshot doInBackground() {
+                return taiDuLieuDashboardNen();
+            }
+
+            @Override
+            protected void done() {
+                if (isCancelled() || seq != dashboardLoadSeq) {
+                    return;
+                }
+                try {
+                    DashboardSnapshot snap = get();
+                    if (snap != null) {
+                        apDungSnapshotLenGiaoDien(snap);
+                    }
+                } catch (Exception ex) {
+                    System.err.println("[TongQuanPanel] Lỗi cập nhật dashboard: " + ex.getMessage());
+                }
+            }
+        };
+        activeDashboardWorker.execute();
+    }
+
+    private DashboardSnapshot taiDuLieuDashboardNen() {
+        DashboardSnapshot snap = new DashboardSnapshot();
         ThongKeBus tkBus = new ThongKeBus();
         LocalDate today = LocalDate.now();
         List<BaoCaoThongKeDAO.DoanhThuRow> rowsToday = tkBus.layBaoCaoDoanhThu(today, today);
-        long doanhThuHomNay = 0L;
-        long tongGiaVonHomNay = 0L;
-        long dtHangHoa = 0L;
-        long dtDichVuTong = 0L;
-        int tongDon = rowsToday.size();
-        int donBanLe = 0;
-        int donDichVu = 0;
+        snap.tongDon = rowsToday.size();
         for (BaoCaoThongKeDAO.DoanhThuRow r : rowsToday) {
-            doanhThuHomNay += r.doanhThuThuan;
-            tongGiaVonHomNay += r.giaVon;
-            dtHangHoa += r.doanhThuHangHoa;
-            dtDichVuTong += r.doanhThuDichVu;
-            if (r.doanhThuHangHoa > 0) donBanLe++;
-            if (r.doanhThuDichVu > 0) donDichVu++;
+            snap.doanhThuHomNay += r.doanhThuThuan;
+            snap.tongGiaVonHomNay += r.giaVon;
+            snap.dtHangHoa += r.doanhThuHangHoa;
+            snap.dtDichVuTong += r.doanhThuDichVu;
+            if (r.doanhThuHangHoa > 0) snap.donBanLe++;
+            if (r.doanhThuDichVu > 0) snap.donDichVu++;
         }
         long dtHotelRaw = tkBus.layDoanhThuPetHotel(today, today);
-        long dtKhac = Math.min(dtDichVuTong, Math.max(0L, dtHotelRaw));
-        long dtSpa = Math.max(0L, dtDichVuTong - dtKhac);
+        snap.dtKhac = Math.min(snap.dtDichVuTong, Math.max(0L, dtHotelRaw));
+        snap.dtSpa = Math.max(0L, snap.dtDichVuTong - snap.dtKhac);
 
-        lblDoanhThuGiaTri.setText(dfMoney.format(doanhThuHomNay));
-        lblDoanhThuGhiChu.setText("Spa: " + rutGonTien(dtSpa) + " • Hàng hóa: " + rutGonTien(dtHangHoa));
-
-        lblHoaDonGiaTri.setText(tongDon + " đơn");
-        lblHoaDonGhiChu.setText(donBanLe + " đơn bán lẻ | " + donDichVu + " đơn dịch vụ");
-
-        // 2. Lấy dữ liệu lịch hẹn thực tế từ ThuCungBus (đồng bộ 100% với QuanLyLichHenPanel)
         List<LichHen> dsLichHen = new ThuCungBus().layDanhSachLichHen();
-        modelLichHen.setRowCount(0);
-
-        int tongThuCungDichVu = 0;
-        int soDichVuXong = 0;
-        int soDangThucHien = 0;
-        int soChoTiepNhan = 0;
-
         for (LichHen lh : dsLichHen) {
             String gioHen = lh.getNgayHen() != null ? lh.getNgayHen().format(dtfHour) : "09:00";
             String tenKhach = lh.getKhachHang() != null ? lh.getKhachHang().getHoTen() : "Khách lẻ";
@@ -298,16 +316,15 @@ public class TongQuanPanel extends JPanel {
             if (dsCT != null && !dsCT.isEmpty()) {
                 for (ChiTietLichHen ct : dsCT) {
                     if (!daHuy) {
-                        tongThuCungDichVu++;
+                        snap.tongThuCungDichVu++;
                         if (statusHienThi.contains("hoàn thành")) {
-                            soDichVuXong++;
+                            snap.soDichVuXong++;
                         } else if (statusHienThi.contains("thực hiện")) {
-                            soDangThucHien++;
+                            snap.soDangThucHien++;
                         } else {
-                            soChoTiepNhan++;
+                            snap.soChoTiepNhan++;
                         }
                     }
-
                     ThuCung tc = ct.getThuCung();
                     String tenTC = tc != null
                             ? tc.getTenThuCung() + (tc.getGiongLoai() != null ? " (" + rutGonGiong(tc.getGiongLoai()) + ")" : "")
@@ -316,108 +333,57 @@ public class TongQuanPanel extends JPanel {
                     String tenDV = dv != null ? dv.getTenDichVu() : "Dịch vụ Spa";
                     NhanVien ktv = ct.getKtvChiDinh() != null ? ct.getKtvChiDinh() : lh.getNhanVienTiepNhan();
                     String tenKTV = ktv != null ? ktv.getHoTen() : "Chưa phân công";
-
-                    modelLichHen.addRow(new Object[]{gioHen, tenKhach, tenTC, tenDV, tenKTV, statusHienThi});
+                    snap.lichHenRows.add(new Object[]{gioHen, tenKhach, tenTC, tenDV, tenKTV, statusHienThi});
                 }
             } else {
                 if (!daHuy) {
-                    tongThuCungDichVu++;
+                    snap.tongThuCungDichVu++;
                     if (statusHienThi.contains("hoàn thành")) {
-                        soDichVuXong++;
+                        snap.soDichVuXong++;
                     } else if (statusHienThi.contains("thực hiện")) {
-                        soDangThucHien++;
+                        snap.soDangThucHien++;
                     } else {
-                        soChoTiepNhan++;
+                        snap.soChoTiepNhan++;
                     }
                 }
                 String tenKTV = lh.getNhanVienTiepNhan() != null ? lh.getNhanVienTiepNhan().getHoTen() : "Chưa phân công";
-                modelLichHen.addRow(new Object[]{gioHen, tenKhach, "Thú cưng", "Dịch vụ chăm sóc", tenKTV, statusHienThi});
+                snap.lichHenRows.add(new Object[]{gioHen, tenKhach, "Thú cưng", "Dịch vụ chăm sóc", tenKTV, statusHienThi});
             }
         }
 
-        lblThuCungGiaTri.setText(tongThuCungDichVu + " bé");
-        lblThuCungGhiChu.setText(soDichVuXong + " hoàn thành, " + soDangThucHien + " đang làm, " + soChoTiepNhan + " chờ");
-
-        // 3. Lấy dữ liệu lô hàng thực tế trực tiếp từ CSDL qua ThongKeBus (Quy tắc ≤ 60 ngày)
         List<BaoCaoThongKeDAO.LoHangFefoRow> dsLoFefo = tkBus.layLoHangFefo();
-        modelCanhBaoFEFO.setRowCount(0);
-
-        int soLoCanhBao = 0;
-        int tongTonCanhBao = 0;
         DateTimeFormatter fmtDate = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         for (BaoCaoThongKeDAO.LoHangFefoRow lo : dsLoFefo) {
             if (lo.soLuongTon <= 0) continue;
             if (lo.soNgayConLai <= 60) {
-                soLoCanhBao++;
-                tongTonCanhBao += lo.soLuongTon;
-                String mucCanhBao = xacDinhMucCanhBaoHienThi(lo);
-                modelCanhBaoFEFO.addRow(new Object[]{
+                snap.soLoCanhBao++;
+                snap.tongTonCanhBao += lo.soLuongTon;
+                snap.fefoRows.add(new Object[]{
                         lo.soLo,
                         lo.tenSanPham,
                         lo.hanSuDung != null ? lo.hanSuDung.format(fmtDate) : "",
                         String.valueOf(lo.soLuongTon),
                         lo.donViTinh,
-                        mucCanhBao
+                        xacDinhMucCanhBaoHienThi(lo)
                 });
             }
         }
 
-        lblCanhBaoGiaTri.setText(soLoCanhBao + " lô cảnh báo");
-        lblCanhBaoGhiChu.setText("Hạn dùng ≤ 60 ngày • Tồn: " + tongTonCanhBao + " đơn vị");
-
-        // 4. Cập nhật 2 biểu đồ trực quan
-        if (barChartPanel != null) {
-            barChartPanel.capNhatDoanhThuHomNay(doanhThuHomNay, tongDon);
-        }
-        if (donutChartPanel != null) {
-            donutChartPanel.capNhatCoCauDoanhThu(dtSpa, dtHangHoa, dtKhac, soDichVuXong, tongThuCungDichVu);
-        }
-
-        // 5. Cập nhật số liệu Chế độ Chiến lược (Strategic View - từ ThongKeBus thực tế)
-        if (lblStratDoanhThu != null) lblStratDoanhThu.setText(dfMoney.format(doanhThuHomNay));
-        if (lblStratDoanhThuSub != null) {
-            long doanhThuHomQua = tkBus.layDoanhThuTheoNgay(today.minusDays(1));
-            if (doanhThuHomQua <= 0) {
-                lblStratDoanhThuSub.setText(doanhThuHomNay > 0 ? "Phát sinh mới hôm nay (hôm qua 0 đ)" : "Chưa có dữ liệu kỳ trước");
-            } else {
-                double pctChange = ((doanhThuHomNay - doanhThuHomQua) * 100.0) / doanhThuHomQua;
-                String sign = pctChange >= 0 ? "+" : "";
-                lblStratDoanhThuSub.setText(String.format("%s%.1f%% so với hôm qua", sign, pctChange));
-            }
-        }
-        long loiNhuan = doanhThuHomNay - tongGiaVonHomNay;
-        if (lblStratLoiNhuan != null) lblStratLoiNhuan.setText(dfMoney.format(loiNhuan));
-        if (lblStratLoiNhuanSub != null) {
-            if (doanhThuHomNay > 0) {
-                double margin = (loiNhuan * 100.0) / doanhThuHomNay;
-                lblStratLoiNhuanSub.setText(String.format("Biên lợi nhuận %.1f%%", margin));
-            } else {
-                lblStratLoiNhuanSub.setText("Biên lợi nhuận 0.0%");
-            }
-        }
-        if (lblStratHangHoa != null) lblStratHangHoa.setText(dfMoney.format(dtHangHoa));
-        if (lblStratDichVu != null) lblStratDichVu.setText(dfMoney.format(dtDichVuTong));
-
+        snap.doanhThuHomQua = tkBus.layDoanhThuTheoNgay(today.minusDays(1));
         if (modelTopSanPham != null) {
-            modelTopSanPham.setRowCount(0);
             List<BaoCaoThongKeDAO.TopBanChayRow> topRows = tkBus.layTopBanChay(today.minusDays(30), today);
             for (int i = 0; i < Math.min(5, topRows.size()); i++) {
                 BaoCaoThongKeDAO.TopBanChayRow r = topRows.get(i);
-                modelTopSanPham.addRow(new Object[]{
-                        r.ma,
-                        r.ten,
-                        r.phanNhom,
+                snap.topSpRows.add(new Object[]{
+                        r.ma, r.ten, r.phanNhom,
                         r.soLuong + " " + r.donViTinh,
                         dfMoney.format(r.doanhThu)
                 });
             }
         }
-
         if (modelHieuSuatKTV != null) {
-            modelHieuSuatKTV.setRowCount(0);
             try {
-                var rowsNS = tkBus.layHieuSuatNhanSu(today.minusDays(30), today);
-                for (var r : rowsNS) {
+                for (var r : tkBus.layHieuSuatNhanSu(today.minusDays(30), today)) {
                     if (r.dangHoatDong && !"NV001".equalsIgnoreCase(r.maNhanVien)) {
                         int soLuot = r.soDichVu > 0 ? r.soDichVu : r.soHoaDon;
                         long tienThucTe = r.hoaHong > 0 ? r.hoaHong : r.doanhThuPhuTrach;
@@ -425,7 +391,7 @@ public class TongQuanPanel extends JPanel {
                                 ? (r.soDichVu + " dịch vụ đã xong")
                                 : (r.soHoaDon > 0 ? (r.soHoaDon + " hóa đơn đã lập")
                                 : (r.soCa > 0 ? (r.soCa + " ca trực") : "Đang trực ca"));
-                        modelHieuSuatKTV.addRow(new Object[]{
+                        snap.ktvRows.add(new Object[]{
                                 r.hoTen,
                                 r.chucVu != null ? r.chucVu : "Nhân viên",
                                 r.soCa + " ca / " + soLuot + " lượt",
@@ -436,62 +402,112 @@ public class TongQuanPanel extends JPanel {
                 }
             } catch (Exception ignored) { System.err.println("[TongQuanPanel] " + ignored.getMessage()); }
         }
-
-        // 6. Cập nhật số liệu Chế độ Phân tích (Analytical View - từ CSDL thực tế)
-        int[] spTonStats = tkBus.layTongQuanSanPhamTonKho();
-        if (lblAnalytTongMa != null) {
-            lblAnalytTongMa.setText(spTonStats[1] + " / " + spTonStats[0] + " mã còn tồn");
-        }
+        snap.spTonStats = tkBus.layTongQuanSanPhamTonKho();
         try {
-            List<BaoCaoThongKeDAO.HotelSummaryRow> hotelRows = tkBus.layHotelSummary();
-            int tongPhong = 0;
-            int phongCoKhach = 0;
-            for (BaoCaoThongKeDAO.HotelSummaryRow row : hotelRows) {
-                tongPhong += row.tongPhong;
-                phongCoKhach += row.dangCoKhach;
+            for (BaoCaoThongKeDAO.HotelSummaryRow row : tkBus.layHotelSummary()) {
+                snap.tongPhong += row.tongPhong;
+                snap.phongCoKhach += row.dangCoKhach;
             }
-            double pctLapDay = tongPhong > 0 ? (phongCoKhach * 100.0) / tongPhong : 0.0;
-            if (lblAnalytHotel != null) lblAnalytHotel.setText(phongCoKhach + " / " + tongPhong + " phòng");
-            if (lblAnalytHotelSub != null) lblAnalytHotelSub.setText(String.format("Tỷ lệ lấp đầy %.1f%%", pctLapDay));
-        } catch (Exception e) {
-            if (lblAnalytHotel != null) lblAnalytHotel.setText("0 / 0 phòng");
-            if (lblAnalytHotelSub != null) lblAnalytHotelSub.setText("Tỷ lệ lấp đầy 0.0%");
+        } catch (Exception ignored) {
+            snap.tongPhong = 0;
+            snap.phongCoKhach = 0;
         }
-        if (lblAnalytFEFO != null) lblAnalytFEFO.setText(soLoCanhBao + " lô cận date");
         if (lblAnalytVIP != null) {
             var rowsKH = tkBus.layThongKeKhachHang();
-            int tongKH = rowsKH.size();
-            int khVIP = 0;
+            snap.tongKH = rowsKH.size();
             for (var r : rowsKH) {
-                if (r.diemTichLuy >= 100) khVIP++;
-            }
-            if (tongKH == 0) {
-                lblAnalytVIP.setText("0.0% (0/0 KH)");
-            } else {
-                double pctVIP = (khVIP * 100.0) / tongKH;
-                lblAnalytVIP.setText(String.format("%.1f%% (%d/%d VIP)", pctVIP, khVIP, tongKH));
+                if (r.diemTichLuy >= 100) snap.khVIP++;
             }
         }
-
         if (modelAnalytROP != null) {
-            modelAnalytROP.setRowCount(0);
-            List<BaoCaoThongKeDAO.XuatNhapTonRow> xntRows = tkBus.layXuatNhapTon(today, today);
-            for (BaoCaoThongKeDAO.XuatNhapTonRow r : xntRows) {
+            for (BaoCaoThongKeDAO.XuatNhapTonRow r : tkBus.layXuatNhapTon(today, today)) {
                 int tongTon = Math.max(0, r.tonCuoiKy);
                 int ropDiem = 20;
                 String danhGia = tongTon <= 10 ? "Cần nhập gấp" : (tongTon <= ropDiem ? "Chạm ngưỡng ROP" : "An toàn");
                 String deXuat = tongTon < ropDiem ? ("+" + (ropDiem - tongTon)) : "0 (Đủ tồn)";
-                modelAnalytROP.addRow(new Object[]{
-                        r.maSanPham,
-                        r.tenSanPham,
-                        tongTon + " " + r.donViTinh,
-                        ropDiem + " " + r.donViTinh,
-                        deXuat,
-                        danhGia
+                snap.ropRows.add(new Object[]{
+                        r.maSanPham, r.tenSanPham,
+                        tongTon + " " + r.donViTinh, ropDiem + " " + r.donViTinh,
+                        deXuat, danhGia
                 });
             }
         }
+        return snap;
+    }
 
+    private void apDungSnapshotLenGiaoDien(DashboardSnapshot snap) {
+        lblDoanhThuGiaTri.setText(dfMoney.format(snap.doanhThuHomNay));
+        lblDoanhThuGhiChu.setText("Spa: " + rutGonTien(snap.dtSpa) + " • Hàng hóa: " + rutGonTien(snap.dtHangHoa));
+        lblHoaDonGiaTri.setText(snap.tongDon + " đơn");
+        lblHoaDonGhiChu.setText(snap.donBanLe + " đơn bán lẻ | " + snap.donDichVu + " đơn dịch vụ");
+
+        modelLichHen.setRowCount(0);
+        for (Object[] row : snap.lichHenRows) modelLichHen.addRow(row);
+        lblThuCungGiaTri.setText(snap.tongThuCungDichVu + " bé");
+        lblThuCungGhiChu.setText(snap.soDichVuXong + " hoàn thành, " + snap.soDangThucHien + " đang làm, " + snap.soChoTiepNhan + " chờ");
+
+        modelCanhBaoFEFO.setRowCount(0);
+        for (Object[] row : snap.fefoRows) modelCanhBaoFEFO.addRow(row);
+        lblCanhBaoGiaTri.setText(snap.soLoCanhBao + " lô cảnh báo");
+        lblCanhBaoGhiChu.setText("Hạn dùng ≤ 60 ngày • Tồn: " + snap.tongTonCanhBao + " đơn vị");
+
+        if (barChartPanel != null) {
+            barChartPanel.capNhatDoanhThuHomNay(snap.doanhThuHomNay, snap.tongDon);
+        }
+        if (donutChartPanel != null) {
+            donutChartPanel.capNhatCoCauDoanhThu(snap.dtSpa, snap.dtHangHoa, snap.dtKhac, snap.soDichVuXong, snap.tongThuCungDichVu);
+        }
+
+        if (lblStratDoanhThu != null) lblStratDoanhThu.setText(dfMoney.format(snap.doanhThuHomNay));
+        if (lblStratDoanhThuSub != null) {
+            if (snap.doanhThuHomQua <= 0) {
+                lblStratDoanhThuSub.setText(snap.doanhThuHomNay > 0 ? "Phát sinh mới hôm nay (hôm qua 0 đ)" : "Chưa có dữ liệu kỳ trước");
+            } else {
+                double pctChange = ((snap.doanhThuHomNay - snap.doanhThuHomQua) * 100.0) / snap.doanhThuHomQua;
+                String sign = pctChange >= 0 ? "+" : "";
+                lblStratDoanhThuSub.setText(String.format("%s%.1f%% so với hôm qua", sign, pctChange));
+            }
+        }
+        long loiNhuan = snap.doanhThuHomNay - snap.tongGiaVonHomNay;
+        if (lblStratLoiNhuan != null) lblStratLoiNhuan.setText(dfMoney.format(loiNhuan));
+        if (lblStratLoiNhuanSub != null) {
+            if (snap.doanhThuHomNay > 0) {
+                double margin = (loiNhuan * 100.0) / snap.doanhThuHomNay;
+                lblStratLoiNhuanSub.setText(String.format("Biên lợi nhuận %.1f%%", margin));
+            } else {
+                lblStratLoiNhuanSub.setText("Biên lợi nhuận 0.0%");
+            }
+        }
+        if (lblStratHangHoa != null) lblStratHangHoa.setText(dfMoney.format(snap.dtHangHoa));
+        if (lblStratDichVu != null) lblStratDichVu.setText(dfMoney.format(snap.dtDichVuTong));
+
+        if (modelTopSanPham != null) {
+            modelTopSanPham.setRowCount(0);
+            for (Object[] row : snap.topSpRows) modelTopSanPham.addRow(row);
+        }
+        if (modelHieuSuatKTV != null) {
+            modelHieuSuatKTV.setRowCount(0);
+            for (Object[] row : snap.ktvRows) modelHieuSuatKTV.addRow(row);
+        }
+        if (lblAnalytTongMa != null && snap.spTonStats != null && snap.spTonStats.length >= 2) {
+            lblAnalytTongMa.setText(snap.spTonStats[1] + " / " + snap.spTonStats[0] + " mã còn tồn");
+        }
+        double pctLapDay = snap.tongPhong > 0 ? (snap.phongCoKhach * 100.0) / snap.tongPhong : 0.0;
+        if (lblAnalytHotel != null) lblAnalytHotel.setText(snap.phongCoKhach + " / " + snap.tongPhong + " phòng");
+        if (lblAnalytHotelSub != null) lblAnalytHotelSub.setText(String.format("Tỷ lệ lấp đầy %.1f%%", pctLapDay));
+        if (lblAnalytFEFO != null) lblAnalytFEFO.setText(snap.soLoCanhBao + " lô cận date");
+        if (lblAnalytVIP != null) {
+            if (snap.tongKH == 0) {
+                lblAnalytVIP.setText("0.0% (0/0 KH)");
+            } else {
+                double pctVIP = (snap.khVIP * 100.0) / snap.tongKH;
+                lblAnalytVIP.setText(String.format("%.1f%% (%d/%d VIP)", pctVIP, snap.khVIP, snap.tongKH));
+            }
+        }
+        if (modelAnalytROP != null) {
+            modelAnalytROP.setRowCount(0);
+            for (Object[] row : snap.ropRows) modelAnalytROP.addRow(row);
+        }
         revalidate();
         repaint();
     }

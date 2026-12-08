@@ -84,7 +84,7 @@ public class SanPhamDAO {
         String sql;
         if (safeLimit > 0) {
             sql = "WITH TopSP AS ( " +
-                    "    SELECT TOP (" + safeLimit + ") maSanPham, tenSanPham, maDanhMuc, donViCoSo, giaBanCoSo, moTa " +
+                    "    SELECT TOP (" + safeLimit + ") maSanPham, tenSanPham, maDanhMuc, donViCoSo, giaBanCoSo, moTa, maVach " +
                     "    FROM SanPham " +
                     "    WHERE ISNULL(trangThai, N'Đang kinh doanh') = N'Đang kinh doanh' " +
                     "    ORDER BY maSanPham ASC " +
@@ -93,7 +93,8 @@ public class SanPhamDAO {
                     "       ISNULL(dvt.tenDonVi, ISNULL(sp.donViCoSo, N'Đơn vị')) AS tenDonVi, ISNULL(qd.tyLeQuyDoi, 1) AS tyLe, " +
                     "       ISNULL(qd.laDonViCoSo, CAST(1 AS BIT)) AS laDonViCoSo, " +
                     "       ISNULL(qd.giaBan, sp.giaBanCoSo) AS giaBan, " +
-                    "       ISNULL(sp.moTa, '') AS moTa " +
+                    "       ISNULL(sp.moTa, '') AS moTa, " +
+                    "       ISNULL(sp.maVach, '') AS maVach " +
                     "FROM TopSP sp " +
                     "LEFT JOIN DanhMucHang dm ON sp.maDanhMuc = dm.maDanhMuc " +
                     "LEFT JOIN QuyDoiDonVi qd ON sp.maSanPham = qd.maSanPham " +
@@ -104,7 +105,8 @@ public class SanPhamDAO {
                     "       ISNULL(dvt.tenDonVi, ISNULL(sp.donViCoSo, N'Đơn vị')) AS tenDonVi, ISNULL(qd.tyLeQuyDoi, 1) AS tyLe, " +
                     "       ISNULL(qd.laDonViCoSo, CAST(1 AS BIT)) AS laDonViCoSo, " +
                     "       ISNULL(qd.giaBan, sp.giaBanCoSo) AS giaBan, " +
-                    "       ISNULL(sp.moTa, '') AS moTa " +
+                    "       ISNULL(sp.moTa, '') AS moTa, " +
+                    "       ISNULL(sp.maVach, '') AS maVach " +
                     "FROM SanPham sp " +
                     "LEFT JOIN DanhMucHang dm ON sp.maDanhMuc = dm.maDanhMuc " +
                     "LEFT JOIN QuyDoiDonVi qd ON sp.maSanPham = qd.maSanPham " +
@@ -126,7 +128,8 @@ public class SanPhamDAO {
                         rs.getInt("tyLe"),
                         rs.getBoolean("laDonViCoSo"),
                         giaLong,
-                        rs.getString("moTa")
+                        rs.getString("moTa"),
+                        rs.getString("maVach")
                 });
             }
         }
@@ -153,22 +156,27 @@ public class SanPhamDAO {
     }
 
     /**
-     * Tìm sản phẩm nhanh theo Mã vạch (Barcode) hoặc Mã sản phẩm (hỗ trợ máy quét POS)
+     * Tìm sản phẩm nhanh theo Mã vạch (Barcode) hoặc Mã sản phẩm (hỗ trợ máy quét POS).
+     * Tách truy vấn đơn cột để tận dụng Index Seek trên UQ_SanPham_MaVach và PK_SanPham.
      */
     public SanPham findByMaVachHoacMaSP(String keyword) throws SQLException {
         if (keyword == null || keyword.trim().isEmpty()) return null;
         String kw = keyword.trim();
-        String sql = "SELECT s.*, d.tenDanhMuc, d.moTa AS moTaDM " +
-                     "FROM SanPham s LEFT JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc " +
-                     "WHERE ISNULL(s.trangThai, N'Đang kinh doanh') = N'Đang kinh doanh' " +
-                     "AND (LTRIM(RTRIM(s.maVach)) = ? OR s.maSanPham = ?)";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, kw);
-            ps.setString(2, kw);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return mapResultSetToSanPham(rs);
+        String sqlByBarcode = "SELECT TOP 1 s.*, d.tenDanhMuc, d.moTa AS moTaDM " +
+                              "FROM SanPham s LEFT JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc " +
+                              "WHERE s.maVach = ? AND ISNULL(s.trangThai, N'Đang kinh doanh') = N'Đang kinh doanh'";
+        String sqlByMaSp = "SELECT TOP 1 s.*, d.tenDanhMuc, d.moTa AS moTaDM " +
+                           "FROM SanPham s LEFT JOIN DanhMucHang d ON s.maDanhMuc = d.maDanhMuc " +
+                           "WHERE s.maSanPham = ? AND ISNULL(s.trangThai, N'Đang kinh doanh') = N'Đang kinh doanh'";
+        try (Connection conn = DBConnection.getConnection()) {
+            for (String sql : new String[]{sqlByBarcode, sqlByMaSp}) {
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, kw);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            return mapResultSetToSanPham(rs);
+                        }
+                    }
                 }
             }
         } catch (SQLException e) {

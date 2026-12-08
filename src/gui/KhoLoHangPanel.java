@@ -136,10 +136,14 @@ public class KhoLoHangPanel extends JPanel {
     public static void dongBoLoHangTuDatabase() {
         DANH_SACH_LO_HANG.clear();
         khoiTaoLoHangMacDinhNeuCan();
-        for (KhoLoHangPanel inst : INSTANCES) {
-            inst.lamMoiBangLoHang();
-            inst.lamMoiBangSanPhamTuDatabase();
-            inst.lamMoiBangROP();
+        for (KhoLoHangPanel inst : new ArrayList<>(INSTANCES)) {
+            if (inst.isDisplayable() || inst.getParent() != null) {
+                inst.lamMoiBangLoHang();
+                inst.lamMoiBangSanPhamTuDatabase();
+                inst.lamMoiBangROP();
+            } else {
+                INSTANCES.remove(inst);
+            }
         }
     }
 
@@ -151,7 +155,7 @@ public class KhoLoHangPanel extends JPanel {
         java.time.LocalDate today = java.time.LocalDate.now();
         DateTimeFormatter dtfNgay = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         for (LoHangRecord lo : DANH_SACH_LO_HANG) {
-            boolean match = lo.maSP.equalsIgnoreCase(maSP) || lo.tenSP.equalsIgnoreCase(maSP);
+            boolean match = (lo.maSP != null && !lo.maSP.isBlank()) ? lo.maSP.equalsIgnoreCase(maSP) : lo.tenSP.equalsIgnoreCase(maSP);
             if (!match || lo.soLuongTon <= 0 || canTru <= 0) {
                 continue;
             }
@@ -178,9 +182,13 @@ public class KhoLoHangPanel extends JPanel {
                 lo.trangThaiFEFO = "SẮP HẾT TỒN (" + lo.soLuongTon + " " + lo.donVi + ") - ƯU TIÊN";
             }
         }
-        for (KhoLoHangPanel inst : INSTANCES) {
-            inst.lamMoiBangLoHang();
-            inst.lamMoiBangROP();
+        for (KhoLoHangPanel inst : new ArrayList<>(INSTANCES)) {
+            if (inst.isDisplayable() || inst.getParent() != null) {
+                inst.lamMoiBangLoHang();
+                inst.lamMoiBangROP();
+            } else {
+                INSTANCES.remove(inst);
+            }
         }
     }
 
@@ -189,7 +197,7 @@ public class KhoLoHangPanel extends JPanel {
         khoiTaoLoHangMacDinhNeuCan();
         bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
         for (LoHangRecord lo : DANH_SACH_LO_HANG) {
-            boolean match = lo.maSP.equalsIgnoreCase(maSP) || lo.tenSP.equalsIgnoreCase(maSP);
+            boolean match = (lo.maSP != null && !lo.maSP.isBlank()) ? lo.maSP.equalsIgnoreCase(maSP) : lo.tenSP.equalsIgnoreCase(maSP);
             if (match) {
                 lo.soLuongTon += soLuongHoan;
                 try { khoBus.congTonKho(lo.soLo, soLuongHoan); } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
@@ -205,9 +213,13 @@ public class KhoLoHangPanel extends JPanel {
                 break;
             }
         }
-        for (KhoLoHangPanel inst : INSTANCES) {
-            inst.lamMoiBangLoHang();
-            inst.lamMoiBangROP();
+        for (KhoLoHangPanel inst : new ArrayList<>(INSTANCES)) {
+            if (inst.isDisplayable() || inst.getParent() != null) {
+                inst.lamMoiBangLoHang();
+                inst.lamMoiBangROP();
+            } else {
+                INSTANCES.remove(inst);
+            }
         }
     }
 
@@ -318,7 +330,7 @@ public class KhoLoHangPanel extends JPanel {
         pnlToolbar.add(btnInTem);
         pnlToolbar.add(btnBangTemHtml);
 
-        String[] cols = {"Mã SP", "Tên sản phẩm", "Danh mục hàng", "Đơn vị tính", "Tỷ lệ quy đổi", "Là ĐVT cơ sở", "Giá bán niêm yết", "Mô tả"};
+        String[] cols = {"Mã SP", "Tên sản phẩm", "Danh mục hàng", "Đơn vị tính", "Tỷ lệ quy đổi", "Là ĐVT cơ sở", "Giá bán niêm yết", "Mô tả", "Mã vạch"};
         modelSanPham = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int col) { return false; }
@@ -366,7 +378,7 @@ public class KhoLoHangPanel extends JPanel {
         btnNhapLo.setEnabled(UserSession.canAccessNhom3CapNhatNhapKho());
         btnKiemKe.setEnabled(UserSession.canAccessNhom3CapNhatNhapKho());
 
-        btnNhapLo.addActionListener(e -> moDialogNhapHang(true));
+        btnNhapLo.addActionListener(e -> moDialogNhapHang(true, layMaSpDangChon()));
         btnKiemKe.addActionListener(e -> xuLyKiemKe());
         btnPhieuNhap.addActionListener(e -> xuatPhieuNhapLoDangChon());
 
@@ -432,36 +444,53 @@ public class KhoLoHangPanel extends JPanel {
 
     public void lamMoiBangSanPhamTuDatabase() {
         if (modelSanPham == null) return;
-        modelSanPham.setRowCount(0);
+        if (tblSanPham != null) tblSanPham.setRowSorter(null);
         try {
-            bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
-            List<Object[]> dsSP = khoBus.layDanhSachSanPhamVaQuyDoi(0);
-            if (dsSP != null && !dsSP.isEmpty()) {
-                for (Object[] r : dsSP) {
-                    long gia = (r[6] instanceof Number) ? ((Number) r[6]).longValue() : 0L;
-                    boolean laCoSo = (r[5] instanceof Boolean) ? (Boolean) r[5] : true;
-                    modelSanPham.addRow(new Object[]{
-                            r[0], r[1], r[2], r[3],
-                            String.valueOf(r[4]),
-                            laCoSo ? "Có" : "Không",
-                            df.format(gia),
-                            r[7] != null ? r[7].toString() : ""
-                    });
+            modelSanPham.setRowCount(0);
+            try {
+                bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
+                List<Object[]> dsSP = khoBus.layDanhSachSanPhamVaQuyDoi(0);
+                if (dsSP != null && !dsSP.isEmpty()) {
+                    for (Object[] r : dsSP) {
+                        long gia = (r[6] instanceof Number) ? ((Number) r[6]).longValue() : 0L;
+                        boolean laCoSo = (r[5] instanceof Boolean) ? (Boolean) r[5] : true;
+                        modelSanPham.addRow(new Object[]{
+                                r[0], r[1], r[2], r[3],
+                                String.valueOf(r[4]),
+                                laCoSo ? "Có" : "Không",
+                                df.format(gia),
+                                r[7] != null ? r[7].toString() : "",
+                                (r.length > 8 && r[8] != null) ? r[8].toString() : ""
+                        });
+                    }
                 }
-            }
-        } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
+            } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
+        } finally {
+            if (tblSanPham != null && sorterSanPham != null) tblSanPham.setRowSorter(sorterSanPham);
+        }
     }
 
     public void lamMoiBangLoHang() {
         if (modelLoHang == null) return;
-        modelLoHang.setRowCount(0);
-        for (LoHangRecord lo : DANH_SACH_LO_HANG) {
-            modelLoHang.addRow(new Object[]{
-                    lo.soLo, lo.maSP, lo.tenSP, lo.nhaCungCap, lo.ngaySX, lo.hanSD,
-                    lo.ngayNhap != null ? lo.ngayNhap : "",
-                    lo.giaNhap, lo.soLuongNhap, lo.soLuongTon, lo.trangThaiFEFO
-            });
+        if (tblLoHang != null) tblLoHang.setRowSorter(null);
+        try {
+            modelLoHang.setRowCount(0);
+            for (LoHangRecord lo : DANH_SACH_LO_HANG) {
+                modelLoHang.addRow(new Object[]{
+                        lo.soLo, lo.maSP, lo.tenSP, lo.nhaCungCap, lo.ngaySX, lo.hanSD,
+                        lo.ngayNhap != null ? lo.ngayNhap : "",
+                        lo.giaNhap, lo.soLuongNhap, lo.soLuongTon, lo.trangThaiFEFO
+                });
+            }
+        } finally {
+            if (tblLoHang != null && sorterLoHang != null) tblLoHang.setRowSorter(sorterLoHang);
         }
+    }
+
+    @Override
+    public void removeNotify() {
+        super.removeNotify();
+        INSTANCES.remove(this);
     }
 
     private void locSanPham(String kw) {
@@ -602,14 +631,32 @@ public class KhoLoHangPanel extends JPanel {
         }
     }
 
+    private String layMaSpDangChon() {
+        if (tblLoHang != null && tblLoHang.isShowing() && tblLoHang.getSelectedRow() >= 0) {
+            int mr = tblLoHang.convertRowIndexToModel(tblLoHang.getSelectedRow());
+            Object val = modelLoHang.getValueAt(mr, 1);
+            if (val != null && !val.toString().isBlank()) return val.toString().trim();
+        }
+        if (tblSanPham != null && tblSanPham.getSelectedRow() >= 0) {
+            int mr = tblSanPham.convertRowIndexToModel(tblSanPham.getSelectedRow());
+            Object val = modelSanPham.getValueAt(mr, 0);
+            if (val != null && !val.toString().isBlank()) return val.toString().trim();
+        }
+        return null;
+    }
+
     public void moDialogNhapHang() {
         moDialogNhapHang(false);
     }
 
     public void moDialogNhapHang(boolean nhapLoSpCoSan) {
+        moDialogNhapHang(nhapLoSpCoSan, layMaSpDangChon());
+    }
+
+    public void moDialogNhapHang(boolean nhapLoSpCoSan, String maSpMacDinh) {
         Frame topFrame = (Frame) SwingUtilities.getWindowAncestor(this);
         final NhapSanPhamVaLoHangDialog[] dlgRef = new NhapSanPhamVaLoHangDialog[1];
-        NhapSanPhamVaLoHangDialog dialog = new NhapSanPhamVaLoHangDialog(topFrame, nhapLoSpCoSan, (maSP, tenSP, danhMuc, dvtCoSo, soLo, ncc, nsx, hsd, giaNhap, giaBan, slNhap, fefo) -> {
+        NhapSanPhamVaLoHangDialog dialog = new NhapSanPhamVaLoHangDialog(topFrame, nhapLoSpCoSan, maSpMacDinh, (maSP, tenSP, danhMuc, dvtCoSo, soLo, ncc, nsx, hsd, giaNhap, giaBan, slNhap, fefo) -> {
             // 1. Ghi nhận trực tiếp vào CSDL qua KhoLoHangBus trước khi đồng bộ giao diện
             try {
                 bus.KhoLoHangBus khoBus = new bus.KhoLoHangBus();
@@ -655,7 +702,6 @@ public class KhoLoHangPanel extends JPanel {
 
             // 2. Đồng bộ toàn diện Kho, POS Catalog và Dashboard từ CSDL
             dongBoLoHangTuDatabase();
-            lamMoiBangSanPhamTuDatabase();
             BanHangPOSPanel.dongBoToanBoCatalogVaGiaoDien();
             TongQuanPanel.lamMoiDuLieuDashboardAll();
             return true;
@@ -782,7 +828,8 @@ public class KhoLoHangPanel extends JPanel {
 
     private void moDialogQuyDoi() {
         Frame topFrame = (Frame) SwingUtilities.getWindowAncestor(this);
-        ThietLapQuyDoiDialog dialog = new ThietLapQuyDoiDialog(topFrame, (maSP, tenSP, donViMoi, tyLe, giaBan) -> {
+        String maSpChon = layMaSpDangChon();
+        ThietLapQuyDoiDialog dialog = new ThietLapQuyDoiDialog(topFrame, maSpChon, (maSP, tenSP, donViMoi, tyLe, giaBan) -> {
             lamMoiBangSanPhamTuDatabase();
             BanHangPOSPanel.dongBoToanBoCatalogVaGiaoDien();
         });
@@ -916,20 +963,26 @@ public class KhoLoHangPanel extends JPanel {
             }
         }
 
+        java.util.Map<String, List<LoHangRecord>> lotsByMaSP = new java.util.HashMap<>();
+        for (LoHangRecord lo : DANH_SACH_LO_HANG) {
+            if (lo.maSP != null && !lo.maSP.isBlank()) {
+                lotsByMaSP.computeIfAbsent(lo.maSP.trim().toUpperCase(), k -> new ArrayList<>()).add(lo);
+            }
+        }
+
         List<SpConfig> configs = new ArrayList<>();
         try {
             List<entity.SanPham> dsSP = new bus.KhoLoHangBus().layDanhSachSanPham();
             for (entity.SanPham sp : dsSP) {
                 String ncc = "Nhà phân phối chính hãng";
                 long giaNhap = 50000L;
-                for (LoHangRecord lo : DANH_SACH_LO_HANG) {
-                    if (sp.getMaSanPham().equalsIgnoreCase(lo.maSP)) {
-                        ncc = lo.nhaCungCap;
-                        try {
-                            giaNhap = Long.parseLong(lo.giaNhap.replaceAll("[^0-9]", ""));
-                        } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
-                        break;
-                    }
+                List<LoHangRecord> spLots = lotsByMaSP.get(sp.getMaSanPham().trim().toUpperCase());
+                if (spLots != null && !spLots.isEmpty()) {
+                    LoHangRecord first = spLots.get(0);
+                    ncc = first.nhaCungCap;
+                    try {
+                        giaNhap = Long.parseLong(first.giaNhap.replaceAll("[^0-9]", ""));
+                    } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
                 }
                 configs.add(new SpConfig(sp.getMaSanPham(), sp.getTenSanPham(), ncc, 5, 2, 5, giaNhap));
             }
@@ -940,9 +993,9 @@ public class KhoLoHangPanel extends JPanel {
         for (SpConfig cfg : configs) {
             int tonTong = 0;
             boolean coLoCanDate = false;
-
-            for (LoHangRecord lo : DANH_SACH_LO_HANG) {
-                if (cfg.ma.equalsIgnoreCase(lo.maSP) || cfg.ten.equalsIgnoreCase(lo.tenSP)) {
+            List<LoHangRecord> spLots = lotsByMaSP.get(cfg.ma.trim().toUpperCase());
+            if (spLots != null) {
+                for (LoHangRecord lo : spLots) {
                     tonTong += Math.max(0, lo.soLuongTon);
                     String st = lo.trangThaiFEFO != null ? lo.trangThaiFEFO.toUpperCase() : "";
                     if (st.contains("CẬN DATE") || st.contains("NGUY CẤP") || st.contains("HẾT HẠN") || st.contains("ƯU TIÊN")) {
@@ -1092,23 +1145,28 @@ public class KhoLoHangPanel extends JPanel {
 
     public void lamMoiBangROP() {
         if (modelROP == null) return;
-        modelROP.setRowCount(0);
-        List<ROPItem> ds = tinhToanDanhSachROP();
-        int stt = 1;
-        for (ROPItem it : ds) {
-            modelROP.addRow(new Object[]{
-                    stt++,
-                    it.maSP,
-                    it.tenSP,
-                    it.tonThucTe,
-                    it.tieuThuNgay + " đv/ngày",
-                    it.leadTime + " ngày",
-                    it.tonAnToan + " đv",
-                    it.rop,
-                    it.trangThai,
-                    (it.deXuatNhap > 0 ? ("+ " + it.deXuatNhap + " đv") : "—"),
-                    it.nhaCungCap
-            });
+        if (tblROP != null) tblROP.setRowSorter(null);
+        try {
+            modelROP.setRowCount(0);
+            List<ROPItem> ds = tinhToanDanhSachROP();
+            int stt = 1;
+            for (ROPItem it : ds) {
+                modelROP.addRow(new Object[]{
+                        stt++,
+                        it.maSP,
+                        it.tenSP,
+                        it.tonThucTe,
+                        it.tieuThuNgay + " đv/ngày",
+                        it.leadTime + " ngày",
+                        it.tonAnToan + " đv",
+                        it.rop,
+                        it.trangThai,
+                        (it.deXuatNhap > 0 ? ("+ " + it.deXuatNhap + " đv") : "—"),
+                        it.nhaCungCap
+                });
+            }
+        } finally {
+            if (tblROP != null && sorterROP != null) tblROP.setRowSorter(sorterROP);
         }
     }
 

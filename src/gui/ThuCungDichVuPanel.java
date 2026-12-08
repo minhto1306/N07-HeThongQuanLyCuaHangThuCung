@@ -698,6 +698,11 @@ public class ThuCungDichVuPanel extends JPanel {
                         "Cảnh báo", JOptionPane.WARNING_MESSAGE);
                 return;
             }
+            if (ten.contains("<") || ten.contains(">")) {
+                JOptionPane.showMessageDialog(this, "Họ tên không được chứa ký tự đặc biệt (<, >)!",
+                        "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             String email = txtEmail.getText().trim();
             if (!email.isEmpty() && (email.length() > 100 || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
                 JOptionPane.showMessageDialog(this, "Địa chỉ Email không hợp lệ hoặc vượt quá 100 ký tự!",
@@ -714,8 +719,8 @@ public class ThuCungDichVuPanel extends JPanel {
             if (isManager) {
                 try {
                     diem = Integer.parseInt(txtDiem.getText().trim());
-                    if (diem < 0) {
-                        JOptionPane.showMessageDialog(this, "Điểm tích lũy phải là số nguyên không âm!",
+                    if (diem < 0 || diem > 5000) {
+                        JOptionPane.showMessageDialog(this, "Điểm khởi tạo cho khách hàng mới phải từ 0 đến 5.000 điểm!",
                                 "Cảnh báo", JOptionPane.WARNING_MESSAGE);
                         return;
                     }
@@ -780,6 +785,11 @@ public class ThuCungDichVuPanel extends JPanel {
             String sdtMoi = txtSdt.getText().trim();
             if (tenMoi.isEmpty() || !sdtMoi.matches("^0\\d{9}$")) {
                 JOptionPane.showMessageDialog(this, "Họ tên không được để trống và SĐT phải gồm 10 chữ số bắt đầu bằng 0!",
+                        "Lỗi định dạng", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (tenMoi.contains("<") || tenMoi.contains(">")) {
+                JOptionPane.showMessageDialog(this, "Họ tên không được chứa ký tự đặc biệt (<, >)!",
                         "Lỗi định dạng", JOptionPane.WARNING_MESSAGE);
                 return;
             }
@@ -1085,18 +1095,29 @@ public class ThuCungDichVuPanel extends JPanel {
             return;
         }
 
+        JTextField txtMaHoaDon = new JTextField();
+        txtMaHoaDon.putClientProperty("JTextField.placeholderText", "Nhập mã hóa đơn đã thanh toán tại POS (vd: HD...)");
         JTextField txtSoBuoiNap = new JTextField("5");
         JTextField txtSoNgayGiaHan = new JTextField("60");
 
         Object[] msg = {
                 "Mã thẻ: " + the.getMaThe() + " - Khách hàng: " + tenKhach,
                 "Số buổi hiện tại: " + SpaPassBus.tinhSoBuoiConLai(the) + "/" + the.getTongSoBuoi() + " buổi (Hạn: " + the.getNgayHetHanStr() + ")",
+                "Lưu ý: Chỉ nạp buổi / gia hạn khi khách đã thanh toán tại POS (không cho phép cộng miễn phí).",
+                "Mã hóa đơn đã thanh toán (*):", txtMaHoaDon,
                 "Số buổi nạp thêm:", txtSoBuoiNap,
                 "Số ngày gia hạn thêm (ngày):", txtSoNgayGiaHan
         };
 
         int opt = JOptionPane.showConfirmDialog(this, msg, "NẠP THÊM BUỔI & GIA HẠN THẺ SPA PASS", JOptionPane.OK_CANCEL_OPTION);
         if (opt == JOptionPane.OK_OPTION) {
+            String maHoaDon = txtMaHoaDon.getText().trim();
+            if (maHoaDon.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Bắt buộc nhập Mã hóa đơn đã thanh toán tại POS! Không cho phép nạp thêm buổi miễn phí.",
+                        "Thiếu hóa đơn thanh toán", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
             try {
                 int buoi = Integer.parseInt(txtSoBuoiNap.getText().trim());
                 int ngay = Integer.parseInt(txtSoNgayGiaHan.getText().trim());
@@ -1104,17 +1125,21 @@ public class ThuCungDichVuPanel extends JPanel {
                     JOptionPane.showMessageDialog(this, "Vui lòng nhập số buổi nạp hoặc số ngày gia hạn lớn hơn 0!", "Dữ liệu không hợp lệ", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
-                boolean ok = SpaPassBus.napThemBuoiChoThe(maThe, buoi, ngay);
+                boolean ok = SpaPassBus.napThemBuoiChoThe(maThe, buoi, ngay, maHoaDon);
                 if (ok) {
                     napDuLieuTheHoiVien();
                     TheSpaPass theCapNhat = SpaPassBus.timTheTheoMa(maThe);
                     JOptionPane.showMessageDialog(this,
                             "Đã nạp thêm " + buoi + " buổi và gia hạn " + ngay + " ngày cho thẻ [" + maThe + "] thành công!\n"
+                                    + "- Hóa đơn đối soát: " + maHoaDon + "\n"
                                     + "- Số buổi khả dụng mới: " + (theCapNhat != null ? SpaPassBus.tinhSoBuoiConLai(theCapNhat) + "/" + theCapNhat.getTongSoBuoi() : SpaPassBus.tinhSoBuoiConLai(the)) + " buổi\n"
                                     + "- Hạn sử dụng mới: " + (theCapNhat != null ? theCapNhat.getNgayHetHanStr() : the.getNgayHetHanStr()),
                             "Thành công", JOptionPane.INFORMATION_MESSAGE);
                 } else {
-                    JOptionPane.showMessageDialog(this, "Nạp thêm buổi không thành công. Vui lòng thử lại!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                    String err = SpaPassBus.getLastError();
+                    JOptionPane.showMessageDialog(this,
+                            (err != null && !err.isBlank()) ? err : "Nạp thêm buổi không thành công. Vui lòng kiểm tra mã hóa đơn!",
+                            "Lỗi nạp buổi", JOptionPane.ERROR_MESSAGE);
                 }
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(this, "Số buổi và số ngày phải là số nguyên dương hợp lệ!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);

@@ -525,6 +525,13 @@ public class QuanLyNhanVienPanel extends JPanel {
     private void xuLyKhoaTaiKhoan(NhanVien nv) {
         TaiKhoan tk = nv.getTaiKhoan();
         if (tk == null) return;
+        String currentUserId = utils.UserSession.getUserId();
+        if (currentUserId != null && nv.getMaNhanVien().equalsIgnoreCase(currentUserId.trim())) {
+            JOptionPane.showMessageDialog(this,
+                    "Không thể tự khóa tài khoản Quản lý đang đăng nhập (" + currentUserId + ")!",
+                    "Thao tác bị từ chối", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
 
         String hanhDong = tk.isTrangThaiHoatDong() ? "Khóa" : "Mở khóa";
         int opt = JOptionPane.showConfirmDialog(this,

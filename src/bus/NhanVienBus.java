@@ -105,6 +105,11 @@ public class NhanVienBus {
                             nv.getSoDienThoai().equalsIgnoreCase(maNVHoacSdt) ||
                             (nv.getTaiKhoan() != null && nv.getTaiKhoan().getMaTaiKhoan().equalsIgnoreCase(maNVHoacSdt));
             if (match && nv.getTaiKhoan() != null) {
+                String currentUserId = utils.UserSession.getUserId();
+                if (currentUserId != null && !currentUserId.isBlank()
+                        && nv.getMaNhanVien().equalsIgnoreCase(currentUserId.trim())) {
+                    throw new IllegalStateException("Không thể tự khóa hoặc vô hiệu hóa tài khoản đang đăng nhập (" + currentUserId + ")!");
+                }
                 boolean trangThaiMoi = !nv.getTaiKhoan().isTrangThaiHoatDong();
                 try {
                     boolean ok = nhanVienDAO.toggleTrangThai(nv.getMaNhanVien(), trangThaiMoi);

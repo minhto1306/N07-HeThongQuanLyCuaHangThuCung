@@ -11,9 +11,15 @@ import javax.swing.*;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 import java.awt.*;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.text.DecimalFormat;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -21,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Phân hệ Quản lý Đổi Trả Hàng Hóa & Hoàn Tiền (Return & Exchange Management)
@@ -70,6 +77,12 @@ public class DoiTraHangPanel extends JPanel {
     // Data hóa đơn đang chọn
     private BanHangPOSPanel.HoaDonDaThanhToan currentHoaDon = null;
     private KhachHang currentKhachHang = null;
+    private long returnedBeforeVal = 0L;
+    private boolean currentCoThanhVien = false;
+    private long lastTienHoanDuKien = 0L;
+    private int lastDiemThuHoiDuKien = 0;
+    private int lastDiemThieu = 0;
+    private long lastKhauTruThieuDiem = 0L;
     private boolean dangCapNhatBang = false;
 
     public DoiTraHangPanel() {
@@ -103,6 +116,29 @@ public class DoiTraHangPanel extends JPanel {
 
         // Tải sẵn hóa đơn mẫu đầu tiên nếu có để nhân viên thấy ngay dữ liệu
         napHoaDonMacDinh();
+
+        registerKeyboardAction(e -> {
+            if (btnXacNhanInPhieu != null && btnXacNhanInPhieu.isShowing() && btnXacNhanInPhieu.isEnabled()) {
+                thucHienXacNhanDoiTra();
+            }
+        }, KeyStroke.getKeyStroke(KeyEvent.VK_F9, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+    }
+
+    public void napHoaDonTheoMa(String maHoaDon) {
+        if (maHoaDon == null || maHoaDon.trim().isEmpty()) {
+            return;
+        }
+        String key = maHoaDon.trim();
+        if (txtTraCuu != null) {
+            txtTraCuu.setText(key);
+        }
+        for (BanHangPOSPanel.HoaDonDaThanhToan hd : BanHangPOSPanel.layDanhSachHoaDonDaThanhToan()) {
+            if (hd.maHoaDon != null && hd.maHoaDon.equalsIgnoreCase(key)) {
+                hienThiHoaDon(hd);
+                return;
+            }
+        }
+        thucHienTraCuuHoaDon();
     }
 
     private JPanel taoHeader() {
@@ -153,7 +189,7 @@ public class DoiTraHangPanel extends JPanel {
         txtTraCuu = new JTextField();
         txtTraCuu.setPreferredSize(new Dimension(0, 34));
         txtTraCuu.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        txtTraCuu.putClientProperty("JTextField.placeholderText", "Nhập Mã HĐ (vd: HD982104) hoặc Số điện thoại khách hàng (vd: 0988111222)...");
+        txtTraCuu.putClientProperty("JTextField.placeholderText", "Nhập Mã HĐ, tên khách, SĐT hoặc 4 số cuối SĐT...");
         txtTraCuu.setBorder(ThemeColors.createInputBorder());
         txtTraCuu.addActionListener(e -> thucHienTraCuuHoaDon());
 
@@ -513,6 +549,10 @@ public class DoiTraHangPanel extends JPanel {
     }
 
     private void hienThiDialogChonHoaDonLichSu() {
+        hienThiDialogChonHoaDonLichSu("");
+    }
+
+    private void hienThiDialogChonHoaDonLichSu(String initialFilter) {
         List<BanHangPOSPanel.HoaDonDaThanhToan> ds = BanHangPOSPanel.layDanhSachHoaDonDaThanhToan();
         if (ds.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Chưa có hóa đơn nào đã thanh toán trong hệ thống!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
@@ -534,16 +574,54 @@ public class DoiTraHangPanel extends JPanel {
         tbl.setRowHeight(32);
         tbl.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         tbl.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        if (tbl.getRowCount() > 0) tbl.setRowSelectionInterval(0, 0);
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        tbl.setRowSorter(sorter);
 
+        JTextField txtLoc = new JTextField(initialFilter != null ? initialFilter : "");
+        txtLoc.putClientProperty("JTextField.placeholderText", "Lọc theo mã HĐ, tên khách, SĐT hoặc 4 số cuối...");
+        txtLoc.setPreferredSize(new Dimension(0, 32));
+        Runnable applyFilter = () -> {
+            String q = txtLoc.getText().trim();
+            sorter.setRowFilter(q.isEmpty() ? null : RowFilter.regexFilter("(?i)" + Pattern.quote(q)));
+            if (tbl.getRowCount() > 0) {
+                tbl.setRowSelectionInterval(0, 0);
+            }
+        };
+        txtLoc.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { applyFilter.run(); }
+            @Override public void removeUpdate(DocumentEvent e) { applyFilter.run(); }
+            @Override public void changedUpdate(DocumentEvent e) { applyFilter.run(); }
+        });
+        applyFilter.run();
+
+        JPanel pnl = new JPanel(new BorderLayout(0, 8));
+        pnl.add(txtLoc, BorderLayout.NORTH);
         JScrollPane sp = new JScrollPane(tbl);
-        sp.setPreferredSize(new Dimension(600, 260));
+        sp.setPreferredSize(new Dimension(680, 300));
+        pnl.add(sp, BorderLayout.CENTER);
 
-        int opt = JOptionPane.showConfirmDialog(this, sp, "CHỌN HÓA ĐƠN ĐÃ THANH TOÁN ĐỂ ĐỔI TRẢ", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (opt == JOptionPane.OK_OPTION) {
+        final int[] chosenModelRow = {-1};
+        tbl.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && tbl.getSelectedRow() >= 0) {
+                    chosenModelRow[0] = tbl.convertRowIndexToModel(tbl.getSelectedRow());
+                    Window w = SwingUtilities.getWindowAncestor(tbl);
+                    if (w != null) w.dispose();
+                }
+            }
+        });
+
+        int opt = JOptionPane.showConfirmDialog(this, pnl, "CHỌN HÓA ĐƠN ĐÃ THANH TOÁN ĐỂ ĐỔI TRẢ", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (chosenModelRow[0] >= 0) {
+            hienThiHoaDon(ds.get(chosenModelRow[0]));
+        } else if (opt == JOptionPane.OK_OPTION) {
             int selectedRow = tbl.getSelectedRow();
-            if (selectedRow >= 0 && selectedRow < ds.size()) {
-                hienThiHoaDon(ds.get(selectedRow));
+            if (selectedRow >= 0) {
+                int modelRow = tbl.convertRowIndexToModel(selectedRow);
+                if (modelRow >= 0 && modelRow < ds.size()) {
+                    hienThiHoaDon(ds.get(modelRow));
+                }
             }
         }
     }
@@ -551,21 +629,33 @@ public class DoiTraHangPanel extends JPanel {
     private void thucHienTraCuuHoaDon() {
         String keyword = txtTraCuu.getText().trim();
         if (keyword.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Vui lòng nhập Mã Hóa Đơn hoặc Số điện thoại cần tìm!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập Mã Hóa Đơn, Tên khách hoặc Số điện thoại cần tìm!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         List<BanHangPOSPanel.HoaDonDaThanhToan> ds = BanHangPOSPanel.layDanhSachHoaDonDaThanhToan();
-        BanHangPOSPanel.HoaDonDaThanhToan timThay = null;
         for (BanHangPOSPanel.HoaDonDaThanhToan hd : ds) {
             if (hd.maHoaDon.equalsIgnoreCase(keyword) || (hd.sdt != null && hd.sdt.equalsIgnoreCase(keyword))) {
-                timThay = hd;
-                break;
+                hienThiHoaDon(hd);
+                return;
             }
         }
 
-        if (timThay != null) {
-            hienThiHoaDon(timThay);
+        String kwLower = keyword.toLowerCase();
+        List<BanHangPOSPanel.HoaDonDaThanhToan> matches = new ArrayList<>();
+        for (BanHangPOSPanel.HoaDonDaThanhToan hd : ds) {
+            boolean matchMa = hd.maHoaDon != null && hd.maHoaDon.toLowerCase().contains(kwLower);
+            boolean matchSdt = hd.sdt != null && (hd.sdt.toLowerCase().contains(kwLower) || hd.sdt.endsWith(keyword));
+            boolean matchTen = hd.tenKhach != null && hd.tenKhach.toLowerCase().contains(kwLower);
+            if (matchMa || matchSdt || matchTen) {
+                matches.add(hd);
+            }
+        }
+
+        if (matches.size() == 1) {
+            hienThiHoaDon(matches.get(0));
+        } else if (matches.size() > 1) {
+            hienThiDialogChonHoaDonLichSu(keyword);
         } else {
             JOptionPane.showMessageDialog(this, "Không tìm thấy hóa đơn nào khớp với từ khóa: " + keyword, "Không tìm thấy", JOptionPane.INFORMATION_MESSAGE);
         }
@@ -573,7 +663,14 @@ public class DoiTraHangPanel extends JPanel {
 
     private void hienThiHoaDon(BanHangPOSPanel.HoaDonDaThanhToan hd) {
         this.currentHoaDon = hd;
-        this.currentKhachHang = new BanHangBus().timKhachHang(hd.sdt);
+        this.currentKhachHang = (hd.sdt != null && !hd.sdt.trim().isEmpty())
+                ? new BanHangBus().timKhachHang(hd.sdt.trim()) : null;
+        try {
+            this.currentCoThanhVien = doiTraBus.hoaDonGocCoThanhVien(hd.maHoaDon);
+        } catch (RuntimeException ex) {
+            this.currentCoThanhVien = this.currentKhachHang != null;
+        }
+        this.returnedBeforeVal = 0L;
 
         int diem = currentKhachHang != null ? currentKhachHang.getDiemTichLuy() : 0;
         String vipBadge = diem >= 100 ? " (VIP)" : "";
@@ -591,6 +688,7 @@ public class DoiTraHangPanel extends JPanel {
             var mapDaTra = doiTraBus.layDaTraTheoQuyCach(hd.maHoaDon);
             var daHienThi = new java.util.HashSet<String>();
             BigDecimal tongGiaGocTruocDong = BigDecimal.ZERO;
+            BigDecimal tongGiaGocDaTra = BigDecimal.ZERO;
             for (var dong : doiTraBus.layDongXuatGoc(hd.maHoaDon)) {
                 var qd = dong.getQuyDoiDonVi();
                 String ma = dong.getSanPham().getMaSanPham();
@@ -600,6 +698,7 @@ public class DoiTraHangPanel extends JPanel {
                 BigDecimal donGiaGoc = dong.getDonGiaLucBan();
                 BigDecimal mocGiaTriDaTra = tongGiaGocTruocDong.add(donGiaGoc.multiply(BigDecimal.valueOf(daTra)));
                 tongGiaGocTruocDong = tongGiaGocTruocDong.add(donGiaGoc.multiply(BigDecimal.valueOf(dong.getSoLuong())));
+                tongGiaGocDaTra = tongGiaGocDaTra.add(donGiaGoc.multiply(BigDecimal.valueOf(daTra)));
                 int conDuocTra = dong.getSoLuong() - daTra;
                 if (conDuocTra <= 0) {
                     coSanPhamDaTraHet = coSanPhamDaTraHet || daTra > 0;
@@ -610,6 +709,7 @@ public class DoiTraHangPanel extends JPanel {
                         "Khách đổi ý", "Còn nguyên tem (nhập lại kho)", null, qd.getTyLeQuyDoi(), qd.getMaQuyDoi(),
                         new GiaTriDongTra(donGiaGoc, mocGiaTriDaTra)});
             }
+            this.returnedBeforeVal = giaTriSauGiamGia(tongGiaGocDaTra);
         } catch (java.sql.SQLException | RuntimeException ex) {
             modelSanPham.setRowCount(0);
             JOptionPane.showMessageDialog(this, "Không thể đọc phân bổ gốc: " + ex.getMessage(),
@@ -663,11 +763,31 @@ public class DoiTraHangPanel extends JPanel {
                 }
             }
 
-            // Chuẩn hệ thống tích điểm POS: 100.000 đ = 1 điểm VIP
-            int diemKhauTru = (int) (tongTienTra / 100000L);
+            // Đồng bộ tuyệt đối với HoaDonDAO.tinhBuTruDoiTra: tính điểm thu hồi lũy kế & bù trừ nếu khách thiếu điểm
+            int diemCanThuHoi = currentCoThanhVien
+                    ? Math.max(0, BanHangBus.tinhDiemThuongMoi(returnedBeforeVal + tongTienTra)
+                            - BanHangBus.tinhDiemThuongMoi(returnedBeforeVal))
+                    : 0;
+            int diemBalance = currentKhachHang != null ? Math.max(0, currentKhachHang.getDiemTichLuy()) : 0;
+            int diemThuHoiThucTe = Math.min(diemBalance, diemCanThuHoi);
+            int diemThieu = Math.max(0, diemCanThuHoi - diemThuHoiThucTe);
+            long khauTruThieuDiem = BanHangBus.tinhTienGiamTuDiem(diemThieu, diemThieu, tongTienTra);
+            long tienHoanDuKien = Math.max(0L, tongTienTra - khauTruThieuDiem);
 
-            lblKetQuaHoanTien.setText("Tiền hàng đổi/trả: " + df.format(tongTienTra));
-            lblKetQuaDiemVIP.setText("Khấu trừ điểm VIP: -" + diemKhauTru + " điểm");
+            this.lastDiemThuHoiDuKien = diemThuHoiThucTe;
+            this.lastDiemThieu = diemThieu;
+            this.lastKhauTruThieuDiem = khauTruThieuDiem;
+            this.lastTienHoanDuKien = tienHoanDuKien;
+
+            if (khauTruThieuDiem > 0) {
+                lblKetQuaHoanTien.setText("Hoàn thực tế: " + df.format(tienHoanDuKien)
+                        + " (Hàng " + df.format(tongTienTra) + " - bù thiếu điểm " + df.format(khauTruThieuDiem) + ")");
+                lblKetQuaDiemVIP.setText("Thu hồi VIP: -" + diemThuHoiThucTe + " điểm (thiếu " + diemThieu + "đ → -" + df.format(khauTruThieuDiem) + ")");
+            } else {
+                lblKetQuaHoanTien.setText("Hoàn thực tế dự kiến: " + df.format(tienHoanDuKien));
+                lblKetQuaDiemVIP.setText("Khấu trừ điểm VIP: -" + diemThuHoiThucTe + " điểm"
+                        + (!currentCoThanhVien ? " (Khách vãng lai)" : ""));
+            }
             lblKetQuaKho.setText("Tồn kho hoàn lại: +" + tongSlNguyenTem + " món nguyên tem");
 
             if (radKichBanB.isSelected()) {
@@ -875,12 +995,15 @@ public class DoiTraHangPanel extends JPanel {
             return;
         }
 
-        // 3. Khấu trừ điểm VIP (Chuẩn hệ thống: 100.000 đ = 1 điểm)
+        // 3. Khấu trừ điểm VIP lũy kế khớp HoaDonDAO (Chuẩn hệ thống: 100.000 đ = 1 điểm)
         int diemCu = currentKhachHang != null ? currentKhachHang.getDiemTichLuy() : 0;
         int diemKhauTru;
         try {
-            diemKhauTru = doiTraBus.hoaDonGocCoThanhVien(currentHoaDon.maHoaDon)
-                    ? (int) (tongTienTra / 100000L) : 0;
+            boolean coTv = doiTraBus.hoaDonGocCoThanhVien(currentHoaDon.maHoaDon);
+            diemKhauTru = coTv
+                    ? Math.max(0, BanHangBus.tinhDiemThuongMoi(returnedBeforeVal + tongTienTra)
+                            - BanHangBus.tinhDiemThuongMoi(returnedBeforeVal))
+                    : 0;
         } catch (IllegalStateException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể kiểm tra điểm", JOptionPane.ERROR_MESSAGE);
             return;
@@ -908,8 +1031,14 @@ public class DoiTraHangPanel extends JPanel {
             // Hoàn tiền phải có phương thức hợp lệ; giá trị mặc định của entity chỉ là trạng thái chờ.
             if (tongTienTra > 0) {
                 Object[] cachHoan = {"Tiền mặt", "Chuyển khoản"};
+                String chiTietDuKien = lastKhauTruThieuDiem > 0
+                        ? ("\n• Giá trị hàng trả: " + df.format(tongTienTra)
+                                + "\n• Trừ điểm còn thiếu (" + lastDiemThieu + " điểm): -" + df.format(lastKhauTruThieuDiem)
+                                + "\n• Tiền hoàn thực tế dự kiến: " + df.format(lastTienHoanDuKien))
+                        : ("\n• Thu hồi điểm VIP: -" + lastDiemThuHoiDuKien + " điểm"
+                                + "\n• Tiền hoàn thực tế dự kiến: " + df.format(lastTienHoanDuKien));
                 int luaChon = JOptionPane.showOptionDialog(this,
-                        "Chọn phương thức hoàn tiền cho khách. Số tiền thực tế sẽ hiển thị sau khi đối soát điểm.",
+                        "Chọn phương thức hoàn tiền cho khách:" + chiTietDuKien,
                         "Phương thức hoàn tiền", JOptionPane.DEFAULT_OPTION,
                         JOptionPane.QUESTION_MESSAGE, null, cachHoan, cachHoan[0]);
                 if (luaChon < 0) return;

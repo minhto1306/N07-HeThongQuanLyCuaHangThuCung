@@ -10,6 +10,7 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.text.DecimalFormat;
 import java.util.List;
 
@@ -53,13 +54,18 @@ public class ChonDichVuDialog extends JDialog {
         this.thoiLuong = thoiLuong;
         this.listener = listener;
 
-        setSize(520, 580);
+        Rectangle maxBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int w = Math.min(520, Math.max(420, maxBounds.width - 24));
+        int h = Math.min(580, Math.max(420, maxBounds.height - 24));
+        setSize(w, h);
         setLocationRelativeTo(parent);
-        setResizable(false);
+        setResizable(true);
         setLayout(new BorderLayout());
         getContentPane().setBackground(ThemeColors.SURFACE);
 
         initUI();
+        getRootPane().registerKeyboardAction(e -> dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
         tinhTongTienDichVu();
     }
 
@@ -178,7 +184,10 @@ public class ChonDichVuDialog extends JDialog {
         lblTongGiaDichVu.setForeground(ThemeColors.PRIMARY_ACTIVE);
         pnlBody.add(lblTongGiaDichVu, gbc);
 
-        add(pnlBody, BorderLayout.CENTER);
+        JScrollPane scrBody = new JScrollPane(pnlBody);
+        scrBody.setBorder(BorderFactory.createEmptyBorder());
+        scrBody.getVerticalScrollBar().setUnitIncrement(16);
+        add(scrBody, BorderLayout.CENTER);
 
         // 3. Footer Action Buttons
         JPanel pnlFooter = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
