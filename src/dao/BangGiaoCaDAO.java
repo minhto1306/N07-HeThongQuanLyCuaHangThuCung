@@ -396,7 +396,7 @@ public class BangGiaoCaDAO {
                     + "SELECT ("
                     + "  ISNULL((SELECT SUM(" + HOA_DON_NET_EXPR + ") FROM HoaDon h "
                     + "          LEFT JOIN HD_CT ct ON ct.maHoaDon = h.maHoaDon "
-                    + "          WHERE h.thoiGianThanhToan >= ? AND h.thoiGianThanhToan < ? AND h.maNhanVien = ? "
+                    + "          WHERE COALESCE(h.thoiGianThanhToan, h.ngayLap) >= ? AND COALESCE(h.thoiGianThanhToan, h.ngayLap) < ? AND h.maNhanVien = ? "
                     + "            AND h.trangThaiHoaDon = N'Đã thanh toán' "
                     + "            AND (h.phuongThucThanhToan LIKE N'%Tiền mặt%' OR h.phuongThucThanhToan IS NULL)), 0) "
                     + "  + "
@@ -422,7 +422,7 @@ public class BangGiaoCaDAO {
         String sql = HOA_DON_CT_CTE
                 + "SELECT ISNULL(SUM(" + HOA_DON_NET_EXPR + "),0) tong FROM HoaDon h "
                 + "LEFT JOIN HD_CT ct ON ct.maHoaDon = h.maHoaDon "
-                + "WHERE h.thoiGianThanhToan>=? AND h.thoiGianThanhToan<? AND h.maNhanVien=? "
+                + "WHERE COALESCE(h.thoiGianThanhToan, h.ngayLap)>=? AND COALESCE(h.thoiGianThanhToan, h.ngayLap)<? AND h.maNhanVien=? "
                 + "AND h.trangThaiHoaDon=N'Đã thanh toán' "
                 + "AND h.phuongThucThanhToan IS NOT NULL AND h.phuongThucThanhToan NOT LIKE N'%Tiền mặt%'";
         return tinhTongTrongKhoang(sql, batDau, ketThuc, maNhanVien);

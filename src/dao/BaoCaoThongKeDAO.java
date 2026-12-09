@@ -125,7 +125,7 @@ public class BaoCaoThongKeDAO {
                 " SELECT h.maHoaDon, COALESCE(h.thoiGianThanhToan,h.ngayLap) thoiGian," +
                 " COALESCE(kh.hoTen,N'Khách vãng lai') khachHang, COALESCE(nv.hoTen,N'Không xác định') thuNgan," +
                 " CAST(COALESCE(rev.doanhThuHang,0)+COALESCE(rev.doanhThuDV,0) AS BIGINT) tienHang," +
-                " CAST(COALESCE(h.giamGia,0) AS BIGINT) giamGia," +
+                " CAST(COALESCE(h.giamGia,0)+COALESCE(h.tienDoiDiem,0)+COALESCE(h.tienBuTruDoiTra,0) AS BIGINT) giamGia," +
                 " CAST(CASE WHEN (COALESCE(rev.doanhThuHang,0)+COALESCE(rev.doanhThuDV,0)-COALESCE(h.giamGia,0)-COALESCE(h.tienDoiDiem,0)-COALESCE(h.tienBuTruDoiTra,0)) > 0" +
                 "  THEN (COALESCE(rev.doanhThuHang,0)+COALESCE(rev.doanhThuDV,0)-COALESCE(h.giamGia,0)-COALESCE(h.tienDoiDiem,0)-COALESCE(h.tienBuTruDoiTra,0)) ELSE 0 END AS BIGINT) doanhThuThuan," +
                 " CAST(COALESCE(rev.doanhThuHang,0) AS BIGINT) doanhThuHang," +

@@ -237,7 +237,7 @@ public class BaoCaoThongKeDialog extends JDialog {
     private JPanel taoTabDoanhThuLoiNhuan(List<DoanhThuRow> rows) {
         try {
             long tong = 0, hang = 0, dichVu = 0, giaVon = 0;
-            DefaultTableModel model = taoModelKhongSua(new String[]{"Mã HĐ", "Thời gian", "Khách hàng", "Thu ngân", "Tiền hàng", "Giảm giá", "Doanh thu thuần", "Giá vốn", "Lãi gộp", "Phương thức"});
+            DefaultTableModel model = taoModelKhongSua(new String[]{"Mã HĐ", "Thời gian", "Khách hàng", "Thu ngân", "Tiền hàng", "Giảm / Điểm / Bù trừ", "Doanh thu thuần", "Giá vốn", "Lãi gộp", "Phương thức"});
             for (var r : rows) {
                 tong += r.doanhThuThuan; hang += r.doanhThuHangHoa; dichVu += r.doanhThuDichVu; giaVon += r.giaVon;
                 model.addRow(new Object[]{r.maHoaDon, r.thoiGian.format(dfDateTime), r.khachHang, r.thuNgan, dfMoney.format(r.tienHang), dfMoney.format(r.giamGia), dfMoney.format(r.doanhThuThuan), dfMoney.format(r.giaVon), dfMoney.format(r.doanhThuThuan - r.giaVon), r.phuongThuc});

@@ -177,7 +177,7 @@ public class BanGiaoCaPanel extends JPanel {
         txtTienDauCa.setEditable(false);
         txtTienDauCa.setFocusable(false);
         txtTienDauCa.setBackground(ThemeColors.PRIMARY_TINT);
-        txtTienDauCa.setToolTipText("Tự động lấy từ tiền thực tế của ca vừa bàn giao gần nhất");
+        txtTienDauCa.setToolTipText("Tự động lấy từ tiền thực tế ca trước đã duyệt (0 đ nếu chưa duyệt)");
         pnlForm.add(txtTienDauCa, gbc);
 
         // Dòng 3: Doanh thu tiền mặt hệ thống
@@ -190,18 +190,8 @@ public class BanGiaoCaPanel extends JPanel {
         lblTienHeThong.setForeground(ThemeColors.PRIMARY_ACTIVE);
         pnlForm.add(lblTienHeThong, gbc);
 
-        // Dòng 4: Doanh thu Chuyển khoản / QR / Thẻ (Tham khảo sao kê)
+        // Dòng 4: Tiền hoàn trả khách (Đổi/Trả hàng)
         gbc.gridx = 0; gbc.gridy = 4;
-        pnlForm.add(taoLabelForm("(i) Doanh thu QR / VNPay / Thẻ:"), gbc);
-
-        gbc.gridx = 1;
-        lblTienChuyenKhoan = new JLabel("0 đ (Vào TK Ngân hàng)");
-        lblTienChuyenKhoan.setFont(new Font("Segoe UI", Font.ITALIC, 12));
-        lblTienChuyenKhoan.setForeground(new Color(0x02, 0x84, 0xC7));
-        pnlForm.add(lblTienChuyenKhoan, gbc);
-
-        // Dòng 5: Tiền hoàn trả khách (Đổi/Trả hàng)
-        gbc.gridx = 0; gbc.gridy = 5;
         pnlForm.add(taoLabelForm("(3) (-) Chi hoàn tiền Đổi/Trả:"), gbc);
 
         gbc.gridx = 1;
@@ -210,21 +200,21 @@ public class BanGiaoCaPanel extends JPanel {
         lblTienHoanTra.setForeground(ThemeColors.DANGER);
         pnlForm.add(lblTienHoanTra, gbc);
 
-        // Dòng 6: Tổng tiền mặt lý thuyết phải có trong két = (1) + (2) - (3)
-        gbc.gridx = 0; gbc.gridy = 6;
+        // Dòng 5: Tổng tiền mặt lý thuyết phải có trong két = (1) + (2) - (3)
+        gbc.gridx = 0; gbc.gridy = 5;
         JLabel lblLtTitle = new JLabel("(=) TIỀN MẶT LÝ THUYẾT KÉT:");
         lblLtTitle.setFont(new Font("Segoe UI", Font.BOLD, 12));
         lblLtTitle.setForeground(ThemeColors.TEXT_PRIMARY);
         pnlForm.add(lblLtTitle, gbc);
 
         gbc.gridx = 1;
-        lblTienDuKien = new JLabel("1,000,000 đ");
+        lblTienDuKien = new JLabel("0 đ");
         lblTienDuKien.setFont(new Font("Segoe UI", Font.BOLD, 15));
         lblTienDuKien.setForeground(ThemeColors.SUCCESS_TEXT);
         pnlForm.add(lblTienDuKien, gbc);
 
-        // Dòng 7: Tiền thực tế do thu ngân tự kiểm đếm
-        gbc.gridx = 0; gbc.gridy = 7;
+        // Dòng 6: Tiền thực tế do thu ngân tự kiểm đếm
+        gbc.gridx = 0; gbc.gridy = 6;
         JLabel lblTtTitle = new JLabel("Tiền mặt thực tế kiểm đếm (*):");
         lblTtTitle.setFont(new Font("Segoe UI", Font.BOLD, 12));
         lblTtTitle.setForeground(ThemeColors.TEXT_PRIMARY);
@@ -245,8 +235,8 @@ public class BanGiaoCaPanel extends JPanel {
         });
         pnlForm.add(txtTienThucTe, gbc);
 
-        // Dòng 8: Chênh lệch
-        gbc.gridx = 0; gbc.gridy = 8;
+        // Dòng 7: Chênh lệch
+        gbc.gridx = 0; gbc.gridy = 7;
         pnlForm.add(taoLabelForm("Chênh lệch (Thực tế - Lý thuyết):"), gbc);
 
         gbc.gridx = 1;
@@ -255,8 +245,8 @@ public class BanGiaoCaPanel extends JPanel {
         lblChenhLech.setForeground(ThemeColors.TEXT_MUTED);
         pnlForm.add(lblChenhLech, gbc);
 
-        // Dòng 9: Lý do giải trình / Ghi chú bàn giao
-        gbc.gridx = 0; gbc.gridy = 9;
+        // Dòng 8: Lý do giải trình / Ghi chú bàn giao
+        gbc.gridx = 0; gbc.gridy = 8;
         gbc.anchor = GridBagConstraints.NORTHWEST;
         pnlForm.add(taoLabelForm("Ghi chú / Giải trình lệch két:"), gbc);
 
@@ -539,15 +529,19 @@ public class BanGiaoCaPanel extends JPanel {
         BangGiaoCa ganNhat = trangThai.ganNhat();
         LocalDateTime ngayChotTruoc = ganNhat == null ? null : ganNhat.getGioKetThucThucTe();
         boolean coCaTruoc = ngayChotTruoc != null && !ngayChotTruoc.isAfter(now);
-        long dauCa = coCaTruoc && ganNhat.getTienCuoiCaThucTe() != null
-                ? ganNhat.getTienCuoiCaThucTe().longValue() : TIEN_DAU_CA_KHI_CHUA_CO_BAN_GIAO;
+        boolean caTruocDaDuyet = coCaTruoc && "DA_DUYET".equalsIgnoreCase(ganNhat.getTrangThai());
+        long dauCa = caTruocDaDuyet && ganNhat.getTienCuoiCaThucTe() != null
+                ? ganNhat.getTienCuoiCaThucTe().longValue() : 0L;
         LocalDateTime batDau = lich.batDau();
         boolean caCungNgay = lich.ngayLamViec().equals(lich.ketThuc().toLocalDate());
         if (coCaTruoc && (ngayChotTruoc.isAfter(batDau)
                 || (caCungNgay && ngayChotTruoc.toLocalDate().equals(now.toLocalDate())))) {
             batDau = ngayChotTruoc;
         }
-        if (batDau.isAfter(now)) batDau = now;
+        if (batDau.isAfter(now)) {
+            batDau = (coCaTruoc && ngayChotTruoc.toLocalDate().equals(now.toLocalDate()))
+                    ? ngayChotTruoc : now.toLocalDate().atStartOfDay();
+        }
         if (dangMo) {
             dauCa = bienBan.getTienDauCa().longValue();
             if (bienBan.getGioBatDauCa() != null) batDau = bienBan.getGioBatDauCa();
@@ -603,7 +597,9 @@ public class BanGiaoCaPanel extends JPanel {
         boolean coSoLieu = mocBatDauCaHienTai != null;
         String khongCoSoLieu = "Không tải được số liệu";
         lblTienHeThong.setText(coSoLieu ? "+" + df.format(tienHeThongGhiNhan) : khongCoSoLieu);
-        lblTienChuyenKhoan.setText(coSoLieu ? df.format(tienChuyenKhoanGhiNhan) + " (Vào TK Ngân hàng)" : khongCoSoLieu);
+        if (lblTienChuyenKhoan != null) {
+            lblTienChuyenKhoan.setText(coSoLieu ? df.format(tienChuyenKhoanGhiNhan) + " (Vào TK Ngân hàng)" : khongCoSoLieu);
+        }
         lblTienHoanTra.setText(coSoLieu ? "-" + df.format(tienHoanTraKhach) : khongCoSoLieu);
         lblTienDuKien.setText(coSoLieu ? df.format(tinhTongLyThuyetHienTai()) : khongCoSoLieu);
     }
