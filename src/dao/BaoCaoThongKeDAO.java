@@ -50,6 +50,7 @@ public class BaoCaoThongKeDAO {
         public int soHoaDon;
         public int soDichVu;
         public long doanhThuPhuTrach;
+        public long doanhThuDichVu;
         public long hoaHong;
     }
 
@@ -226,10 +227,10 @@ public class BaoCaoThongKeDAO {
                 " WHERE h.trangThaiHoaDon=N'Đã thanh toán' AND COALESCE(h.thoiGianThanhToan,h.ngayLap)>=? AND COALESCE(h.thoiGianThanhToan,h.ngayLap)<? GROUP BY dv.maKtvThucHien)" +
                 " SELECT nv.maNhanVien,nv.hoTen,nv.chucVu,COALESCE(tk.trangThaiHoatDong,1) hoatDong," +
                 " COALESCE(pc.soCa,0) soCa,COALESCE(hd.soHD,0) soHD,COALESCE(dv.soDV,0) soDV," +
-                " COALESCE(hd.doanhThu,0)+COALESCE(dv.doanhThuDV,0) doanhThu,COALESCE(dv.hoaHong,0) hoaHong" +
+                " COALESCE(hd.doanhThu,0) doanhThuHD, COALESCE(dv.doanhThuDV,0) doanhThuDV, COALESCE(dv.hoaHong,0) hoaHong" +
                 " FROM NhanVien nv LEFT JOIN TaiKhoan tk ON tk.maTaiKhoan=nv.maTaiKhoan" +
                 " LEFT JOIN PC pc ON pc.maNhanVien=nv.maNhanVien LEFT JOIN HD hd ON hd.maNhanVien=nv.maNhanVien LEFT JOIN DV dv ON dv.maKtvThucHien=nv.maNhanVien" +
-                " ORDER BY doanhThu DESC,nv.maNhanVien";
+                " ORDER BY (COALESCE(hd.doanhThu,0)+COALESCE(dv.doanhThuDV,0)) DESC,nv.maNhanVien";
         List<HieuSuatNhanSuRow> rows = new ArrayList<>();
         try (Connection c = DBConnection.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setTimestamp(1, Timestamp.valueOf(tu));
@@ -248,7 +249,8 @@ public class BaoCaoThongKeDAO {
                     r.soCa = rs.getInt("soCa");
                     r.soHoaDon = rs.getInt("soHD");
                     r.soDichVu = rs.getInt("soDV");
-                    r.doanhThuPhuTrach = rs.getLong("doanhThu");
+                    r.doanhThuPhuTrach = rs.getLong("doanhThuHD");
+                    r.doanhThuDichVu = rs.getLong("doanhThuDV");
                     r.hoaHong = rs.getLong("hoaHong");
                     rows.add(r);
                 }
@@ -299,7 +301,7 @@ public class BaoCaoThongKeDAO {
     public DoiTraSummary getDoiTraSummary(LocalDateTime tu, LocalDateTime den) throws SQLException {
         String sql =
                 "WITH P AS (" +
-                " SELECT p.maPhieuDoiTra, p.tongTienHoan" +
+                " SELECT p.maPhieuDoiTra, COALESCE(p.tienHoanThucTe, 0) tienHoanThucTe" +
                 " FROM PhieuDoiTra p" +
                 " WHERE p.ngayDoiTra>=? AND p.ngayDoiTra<?" +
                 ")," +
@@ -311,7 +313,7 @@ public class BaoCaoThongKeDAO {
                 ")" +
                 " SELECT COUNT(p.maPhieuDoiTra) soPhieu," +
                 " COALESCE(SUM(ct.soLuong),0) soLuong," +
-                " COALESCE(SUM(CAST(p.tongTienHoan AS BIGINT)),0) tongHoan" +
+                " COALESCE(SUM(CAST(p.tienHoanThucTe AS BIGINT)),0) tongHoan" +
                 " FROM P p" +
                 " LEFT JOIN CT ct ON ct.maPhieuDoiTra=p.maPhieuDoiTra";
         DoiTraSummary r = new DoiTraSummary();
@@ -407,7 +409,7 @@ public class BaoCaoThongKeDAO {
                     r.hoanTraTrongKy = rs.getInt("traKy");
                     r.tonDauKy = Math.max(0, r.tonCuoiKy - r.nhapTrongKy + r.xuatBanTrongKy - r.hoanTraTrongKy);
                     r.donGiaBan = rs.getLong("giaBan");
-                    r.giaTriTonTheoGiaNhap = rs.getLong("giaTriTon");
+                    r.giaTriTonTheoGiaNhap = Math.max(0L, rs.getLong("giaTriTon"));
                     rows.add(r);
                 }
             }

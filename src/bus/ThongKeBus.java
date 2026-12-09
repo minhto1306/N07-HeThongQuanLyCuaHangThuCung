@@ -221,13 +221,17 @@ public class ThongKeBus {
         }
     }
 
-    public long layDoanhThuPetHotel(LocalDate tuNgay, LocalDate denNgay) {
+    public long layDoanhThuPetHotel(LocalDateTime tuNgay, LocalDateTime denNgay) {
         try {
-            return baoCaoDAO.getDoanhThuPetHotel(tuNgay.atStartOfDay(), denNgay.plusDays(1).atStartOfDay());
+            return baoCaoDAO.getDoanhThuPetHotel(tuNgay, denNgay);
         } catch (SQLException e) {
-            System.err.println("[ThongKeBus] Lỗi layDoanhThuPetHotel: " + e.getMessage());
+            xuLyLoiDoc("layDoanhThuPetHotel", e);
             return 0L;
         }
+    }
+
+    public long layDoanhThuPetHotel(LocalDate tuNgay, LocalDate denNgay) {
+        return layDoanhThuPetHotel(tuNgay.atStartOfDay(), denNgay.plusDays(1).atStartOfDay());
     }
 
     /**

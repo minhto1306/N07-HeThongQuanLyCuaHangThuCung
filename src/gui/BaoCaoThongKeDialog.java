@@ -53,7 +53,7 @@ public class BaoCaoThongKeDialog extends JDialog {
     private SwingWorker<Void, TabDaTai> tacVuTaiBaoCao;
 
     private record TabDaTai(int viTri, Supplier<JPanel> hienThi) {}
-    private record DuLieuHotelDoiTra(List<HotelSummaryRow> rooms, DoiTraSummary returns) {}
+    private record DuLieuHotelDoiTra(List<HotelSummaryRow> rooms, DoiTraSummary returns, long doanhThuHotelThucThu) {}
 
     public BaoCaoThongKeDialog(Frame parent, int defaultTabIndex) {
         super(parent, "TRUNG TÂM BÁO BIỂU & THỐNG KÊ QUẢN TRỊ - PET SHOP N07", true);
@@ -156,7 +156,7 @@ public class BaoCaoThongKeDialog extends JDialog {
         themTab(3, "Khách VIP & Điểm", IconHelper.USER_CHECK, UserSession.canAccessNhom5TimKiemKhachVIP(),
                 thongKeBus::layThongKeKhachHang, this::taoTabKhachHangVIP, tabUuTien, truyVan);
         themTab(4, "Pet Hotel & Đổi trả", IconHelper.HOME, UserSession.canAccess(MainDashboard.CARD_PET_HOTEL),
-                () -> new DuLieuHotelDoiTra(thongKeBus.layHotelSummary(), thongKeBus.layDoiTraSummary(tu, den)),
+                () -> new DuLieuHotelDoiTra(thongKeBus.layHotelSummary(), thongKeBus.layDoiTraSummary(tu, den), thongKeBus.layDoanhThuPetHotel(tu, den)),
                 this::taoTabPetHotelVaDoiTra, tabUuTien, truyVan);
         themTab(5, "Cảnh báo FEFO", IconHelper.ALERT_TRIANGLE, UserSession.canAccessNhom6BaoBieuCanhBaoFEFO(),
                 thongKeBus::layLoHangFefo, this::taoTabCanhBaoFEFO, tabUuTien, truyVan);
@@ -237,7 +237,7 @@ public class BaoCaoThongKeDialog extends JDialog {
     private JPanel taoTabDoanhThuLoiNhuan(List<DoanhThuRow> rows) {
         try {
             long tong = 0, hang = 0, dichVu = 0, giaVon = 0;
-            DefaultTableModel model = taoModelKhongSua(new String[]{"Mã HĐ", "Thời gian", "Khách hàng", "Thu ngân", "Tiền hàng", "Giảm / Điểm / Bù trừ", "Doanh thu thuần", "Giá vốn", "Lãi gộp", "Phương thức"});
+            DefaultTableModel model = taoModelKhongSua(new String[]{"Mã HĐ", "Thời gian", "Khách hàng", "Thu ngân", "Tiền hàng", "Giảm / Điểm / Bù trừ", "Doanh thu thuần", "Giá vốn / Hoa hồng", "Lãi gộp", "Phương thức"});
             for (var r : rows) {
                 tong += r.doanhThuThuan; hang += r.doanhThuHangHoa; dichVu += r.doanhThuDichVu; giaVon += r.giaVon;
                 model.addRow(new Object[]{r.maHoaDon, r.thoiGian.format(dfDateTime), r.khachHang, r.thuNgan, dfMoney.format(r.tienHang), dfMoney.format(r.giamGia), dfMoney.format(r.doanhThuThuan), dfMoney.format(r.giaVon), dfMoney.format(r.doanhThuThuan - r.giaVon), r.phuongThuc});
@@ -258,7 +258,7 @@ public class BaoCaoThongKeDialog extends JDialog {
             int tongSL = rows.stream().mapToInt(r -> r.soLuong).sum();
             String topSP = rows.stream().filter(r -> "Hàng hóa".equals(r.phanNhom)).findFirst().map(r -> r.ten).orElse("Chưa phát sinh");
             String topDV = rows.stream().filter(r -> "Dịch vụ".equals(r.phanNhom)).findFirst().map(r -> r.ten).orElse("Chưa phát sinh");
-            DefaultTableModel model = taoModelKhongSua(new String[]{"Hạng", "Mã SP/DV", "Tên Sản phẩm / Dịch vụ", "Phân nhóm", "ĐVT", "Số lượng", "Doanh thu", "Tỷ trọng (%)"});
+            DefaultTableModel model = taoModelKhongSua(new String[]{"Hạng", "Mã SP/DV", "Tên Sản phẩm / Dịch vụ", "Phân nhóm", "ĐVT", "Số lượng", "Doanh thu gộp", "Tỷ trọng (%)"});
             int rank = 1;
             for (var r : rows) {
                 model.addRow(new Object[]{"#" + rank++, r.ma, r.ten, r.phanNhom, r.donViTinh, r.soLuong, dfMoney.format(r.doanhThu), String.format("%.1f%%", tongDT > 0 ? r.doanhThu * 100.0 / tongDT : 0)});
@@ -276,15 +276,15 @@ public class BaoCaoThongKeDialog extends JDialog {
             int active = (int) rows.stream().filter(r -> r.dangHoatDong).count();
             long total = rows.stream().mapToLong(r -> r.doanhThuPhuTrach).sum();
             var best = rows.stream().filter(r -> r.soDichVu > 0).max((a, b) -> Long.compare(a.doanhThuPhuTrach, b.doanhThuPhuTrach)).orElse(null);
-            DefaultTableModel model = taoModelKhongSua(new String[]{"Mã NV", "Họ và Tên", "Vai trò", "Số ca", "Số HĐ", "Dịch vụ hoàn tất", "Doanh thu phụ trách", "Hoa hồng", "Đánh giá"});
+            DefaultTableModel model = taoModelKhongSua(new String[]{"Mã NV", "Họ và Tên", "Vai trò", "Số ca", "Số HĐ", "Dịch vụ hoàn tất", "Doanh thu HĐ lập", "Doanh thu DV thực hiện", "Hoa hồng", "Đánh giá"});
             for (var r : rows) {
                 String note = !r.dangHoatDong ? "Tài khoản ngừng hoạt động" : r.soDichVu > 0 ? "Có phát sinh dịch vụ" : r.soCa > 0 ? "Có lịch trực" : "Chưa phát sinh trong kỳ";
-                model.addRow(new Object[]{r.maNhanVien, r.hoTen, r.chucVu, r.soCa, r.soHoaDon, r.soDichVu, dfMoney.format(r.doanhThuPhuTrach), dfMoney.format(r.hoaHong), note});
+                model.addRow(new Object[]{r.maNhanVien, r.hoTen, r.chucVu, r.soCa, r.soHoaDon, r.soDichVu, dfMoney.format(r.doanhThuPhuTrach), dfMoney.format(r.doanhThuDichVu), dfMoney.format(r.hoaHong), note});
             }
             JPanel kpis = taoHangKpi(3);
             kpis.add(taoTheKpiMini("NHÂN SỰ ĐANG HOẠT ĐỘNG", active + " / " + rows.size() + " Nhân viên", "Theo trạng thái tài khoản", ThemeColors.PRIMARY_TINT, ThemeColors.PRIMARY_ACTIVE));
             kpis.add(taoTheKpiMini("KTV DỊCH VỤ NỔI BẬT", best != null ? best.hoTen : "Chưa phát sinh", best != null ? best.soDichVu + " dịch vụ hoàn tất" : "Không có dữ liệu trong kỳ", ThemeColors.SUCCESS_LIGHT, ThemeColors.SUCCESS_TEXT));
-            kpis.add(taoTheKpiMini("DOANH THU PHỤ TRÁCH", dfMoney.format(total), "Hóa đơn thu ngân + dịch vụ KTV", new Color(0xE0F2FE), new Color(0x0369A1)));
+            kpis.add(taoTheKpiMini("TỔNG DOANH THU HĐ LẬP", dfMoney.format(total), "Khớp 100% Tổng doanh thu thuần", new Color(0xE0F2FE), new Color(0x0369A1)));
             return taoPanelBaoCao(kpis, model);
         } catch (Exception e) { return taoPanelLoi(e); }
     }
@@ -314,12 +314,13 @@ public class BaoCaoThongKeDialog extends JDialog {
             int cleaning = rooms.stream().mapToInt(r -> r.dangDon).sum();
             long revenue = rooms.stream().mapToLong(r -> r.doanhThuNgayTamTinh).sum();
             DefaultTableModel model = taoModelKhongSua(new String[]{"Phân khu / Nghiệp vụ", "Tổng quy mô", "Đang sử dụng", "Đang dọn", "Còn trống", "Doanh thu / Giá trị"});
-            for (var r : rooms) model.addRow(new Object[]{r.loaiPhong, r.tongPhong + " phòng", r.dangCoKhach + " phòng", r.dangDon + " phòng", r.phongTrong + " phòng", dfMoney.format(r.doanhThuNgayTamTinh) + " / ngày"});
+            for (var r : rooms) model.addRow(new Object[]{r.loaiPhong, r.tongPhong + " phòng", r.dangCoKhach + " phòng", r.dangDon + " phòng", r.phongTrong + " phòng", dfMoney.format(r.doanhThuNgayTamTinh) + " (tạm tính)"});
             model.addRow(new Object[]{"Đổi trả trong kỳ", ret.soPhieu + " phiếu", ret.soLuongSanPham + " sản phẩm", "—", "—", dfMoney.format(ret.tongTienHoan)});
-            JPanel kpis = taoHangKpi(3);
+            JPanel kpis = taoHangKpi(4);
             kpis.add(taoTheKpiMini("CÔNG SUẤT PET HOTEL", occupied + " / " + total + " Phòng", total > 0 ? String.format("Tỷ lệ %.1f%% · %d phòng đang dọn", occupied * 100.0 / total, cleaning) : "Chưa có phòng", ThemeColors.PRIMARY_TINT, ThemeColors.PRIMARY_ACTIVE));
-            kpis.add(taoTheKpiMini("DOANH THU LƯU TRÚ / NGÀY", dfMoney.format(revenue), "Phòng đang có khách + phụ phí", ThemeColors.SUCCESS_LIGHT, ThemeColors.SUCCESS_TEXT));
-            kpis.add(taoTheKpiMini("HOÀN TIỀN TRONG KỲ", dfMoney.format(ret.tongTienHoan), ret.soPhieu + " phiếu đổi trả", new Color(0xE0F2FE), new Color(0x0369A1)));
+            kpis.add(taoTheKpiMini("DOANH THU HOTEL THỰC THU", dfMoney.format(duLieu.doanhThuHotelThucThu()), "Đã thanh toán trong kỳ", ThemeColors.SUCCESS_LIGHT, ThemeColors.SUCCESS_TEXT));
+            kpis.add(taoTheKpiMini("PHÒNG ĐANG Ở TẠM TÍNH", dfMoney.format(revenue), "Giá ngày + phụ phí hiện tại", new Color(0xFEF3C7), new Color(0xB45309)));
+            kpis.add(taoTheKpiMini("CHI HOÀN ĐỔI TRẢ THỰC TẾ", dfMoney.format(ret.tongTienHoan), ret.soPhieu + " phiếu đổi trả", new Color(0xE0F2FE), new Color(0x0369A1)));
             return taoPanelBaoCao(kpis, model);
         } catch (Exception e) { return taoPanelLoi(e); }
     }
@@ -344,7 +345,7 @@ public class BaoCaoThongKeDialog extends JDialog {
             int nhap = rows.stream().mapToInt(r -> r.nhapTrongKy).sum();
             int xuat = rows.stream().mapToInt(r -> r.xuatBanTrongKy).sum();
             long value = rows.stream().mapToLong(r -> r.giaTriTonTheoGiaNhap).sum();
-            DefaultTableModel model = taoModelKhongSua(new String[]{"Mã SP", "Tên Hàng hóa", "ĐVT cơ sở", "Tồn đầu kỳ", "Nhập trong kỳ", "Xuất bán", "Hoàn trả", "Tồn hiện tại", "Giá bán", "Giá trị tồn theo giá nhập"});
+            DefaultTableModel model = taoModelKhongSua(new String[]{"Mã SP", "Tên Hàng hóa", "ĐVT cơ sở", "Tồn đầu kỳ", "Nhập trong kỳ", "Xuất bán", "Hoàn trả", "Tồn cuối kỳ", "Giá bán", "Giá trị tồn theo giá nhập"});
             for (var r : rows) model.addRow(new Object[]{r.maSanPham, r.tenSanPham, r.donViTinh, r.tonDauKy, r.nhapTrongKy, r.xuatBanTrongKy, r.hoanTraTrongKy, r.tonCuoiKy, dfMoney.format(r.donGiaBan), dfMoney.format(r.giaTriTonTheoGiaNhap)});
             JPanel kpis = taoHangKpi(4);
             kpis.add(taoTheKpiMini("TỔNG MÃ HÀNG", rows.size() + " Mặt hàng", "Đọc từ SanPham", ThemeColors.PRIMARY_TINT, ThemeColors.PRIMARY_ACTIVE));
