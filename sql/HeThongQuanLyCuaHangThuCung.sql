@@ -2190,13 +2190,69 @@ BEGIN
     UPDATE BangCapSo SET soHienTai = 75 WHERE loaiMa = 'QD';
     UPDATE BangCapSo SET soHienTai = 24 WHERE loaiMa = 'GC';
     UPDATE BangCapSo SET soHienTai = 48 WHERE loaiMa = 'PC';
-    UPDATE BangCapSo SET soHienTai = 50 WHERE loaiMa = 'HD';
+    UPDATE BangCapSo SET soHienTai = 53 WHERE loaiMa = 'HD';
     UPDATE BangCapSo SET soHienTai = 2  WHERE loaiMa = 'DT';
-    UPDATE BangCapSo SET soHienTai = 50 WHERE loaiMa = 'LH';
-    UPDATE BangCapSo SET soHienTai = 72 WHERE loaiMa = 'LO';
+    UPDATE BangCapSo SET soHienTai = 51 WHERE loaiMa = 'LH';
+    UPDATE BangCapSo SET soHienTai = 74 WHERE loaiMa = 'LO';
     UPDATE BangCapSo SET soHienTai = 4  WHERE loaiMa = 'PASS';
     UPDATE BangCapSo SET soHienTai = 0  WHERE loaiMa = 'DTAM';
     UPDATE BangCapSo SET soHienTai = 0  WHERE loaiMa = 'GDTT';
+
+    -- 26. DỮ LIỆU MẪU BẢO VỆ (HĐ đổi trả 7 ngày, HĐ Spa KTV, HĐ Pet Hotel, 2 lô FEFO Nguy cấp/Cận date, Lịch hẹn Spa hôm nay)
+    IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHoaDon = N'HD_DEMO_DOITRA_01')
+    BEGIN
+        INSERT INTO HoaDon (maHoaDon, maKhachHang, maNhanVien, ngayLap, thoiGianThanhToan, giamGia, tienDoiDiem, tienBuTruDoiTra, phuongThucThanhToan, trangThaiHoaDon)
+        VALUES (N'HD_DEMO_DOITRA_01', N'KH050', N'NV001', DATEADD(MINUTE, -45, GETDATE()), DATEADD(MINUTE, -45, GETDATE()), 6500, 0, 0, N'Tiền mặt', N'Đã thanh toán');
+
+        INSERT INTO ChiTietHoaDon_SanPham (maHoaDon, maSanPham, maQuyDoi, soLuong, donGiaLucBan) VALUES
+        (N'HD_DEMO_DOITRA_01', N'SP005', N'QD005', 3, 22000),
+        (N'HD_DEMO_DOITRA_01', N'SP010', N'QD010', 2, 32000);
+
+        INSERT INTO ChiTietXuatLo (maHoaDon, maSanPham, maQuyDoi, soLo, soLuongXuatCoSo) VALUES
+        (N'HD_DEMO_DOITRA_01', N'SP005', N'QD005', N'LH2026-012', 3),
+        (N'HD_DEMO_DOITRA_01', N'SP010', N'QD010', N'LH2026-021', 2);
+    END
+
+    IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHoaDon = N'HD_DEMO_SPA_01')
+    BEGIN
+        INSERT INTO HoaDon (maHoaDon, maKhachHang, maNhanVien, ngayLap, thoiGianThanhToan, giamGia, tienDoiDiem, tienBuTruDoiTra, phuongThucThanhToan, trangThaiHoaDon)
+        VALUES (N'HD_DEMO_SPA_01', N'KH046', N'NV003', DATEADD(MINUTE, -30, GETDATE()), DATEADD(MINUTE, -30, GETDATE()), 20000, 0, 0, N'Chuyển khoản', N'Đã thanh toán');
+
+        INSERT INTO ChiTietHoaDon_DichVu (maHoaDon, maDichVu, soLuong, donGiaLucBan, maThuCung, maKtvThucHien, tienHoaHong)
+        VALUES (N'HD_DEMO_SPA_01', N'DV004', 1, 400000, N'TC046', N'NV007', 60000);
+    END
+
+    IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHoaDon = N'HD_DEMO_HOTEL_01')
+    BEGIN
+        INSERT INTO HoaDon (maHoaDon, maKhachHang, maNhanVien, ngayLap, thoiGianThanhToan, giamGia, tienDoiDiem, tienBuTruDoiTra, phuongThucThanhToan, trangThaiHoaDon)
+        VALUES (N'HD_DEMO_HOTEL_01', N'KH049', N'NV001', DATEADD(MINUTE, -20, GETDATE()), DATEADD(MINUTE, -20, GETDATE()), 15000, 0, 0, N'Tiền mặt', N'Đã thanh toán');
+
+        INSERT INTO ChiTietHoaDon_DichVu (maHoaDon, maDichVu, soLuong, donGiaLucBan, maThuCung, maKtvThucHien, tienHoaHong)
+        VALUES (N'HD_DEMO_HOTEL_01', N'DV001', 2, 150000, N'TC049', N'NV008', 30000);
+
+        INSERT INTO LichSuLuuTru (maPhong, tenThuCung, tenChu, sdtChu, thoiGianCheckIn, thoiGianCheckOut, soNgayLuuTru, donGiaNgay, phiPhatSinh, ghiChu, maHoaDon, trangThaiThanhToan)
+        VALUES (N'P001', N'King', N'Nhan Ái Vân', N'0912345639', DATEADD(DAY, -1, GETDATE()), DATEADD(MINUTE, -20, GETDATE()), 1, 300000, 0, N'Check-out mẫu bảo vệ', N'HD_DEMO_HOTEL_01', N'DA_THANH_TOAN');
+    END
+
+    IF NOT EXISTS (SELECT 1 FROM LoHang WHERE soLo = N'LH2026-DEMO-NC')
+    BEGIN
+        INSERT INTO LoHang (soLo, maSanPham, maNhaCungCap, ngaySanXuat, hanSuDung, ngayNhap, donGiaNhapCoSo, soLuongNhap, soLuongTon)
+        VALUES (N'LH2026-DEMO-NC', N'SP005', N'NCC01', DATEADD(MONTH, -6, CAST(GETDATE() AS DATE)), DATEADD(DAY, 15, CAST(GETDATE() AS DATE)), DATEADD(DAY, -10, GETDATE()), 16000, 30, 25);
+    END
+    IF NOT EXISTS (SELECT 1 FROM LoHang WHERE soLo = N'LH2027-DEMO-CD')
+    BEGIN
+        INSERT INTO LoHang (soLo, maSanPham, maNhaCungCap, ngaySanXuat, hanSuDung, ngayNhap, donGiaNhapCoSo, soLuongNhap, soLuongTon)
+        VALUES (N'LH2027-DEMO-CD', N'SP010', N'NCC01', DATEADD(MONTH, -3, CAST(GETDATE() AS DATE)), DATEADD(DAY, 90, CAST(GETDATE() AS DATE)), DATEADD(DAY, -5, GETDATE()), 21000, 50, 40);
+    END
+
+    IF NOT EXISTS (SELECT 1 FROM LichHen WHERE maLichHen = N'LH_DEMO_01')
+    BEGIN
+        INSERT INTO LichHen (maLichHen, maKhachHang, maNhanVienTiepNhan, ngayHen, trangThaiLichHen, ghiChu, maHoaDon)
+        VALUES (N'LH_DEMO_01', N'KH046', N'NV001', DATEADD(HOUR, 1, GETDATE()), N'CHỜ THỰC HIỆN', N'Lịch hẹn mẫu demo Spa 4 bước', NULL);
+
+        INSERT INTO ChiTietLichHen (maLichHen, maThuCung, maDichVu, maKtvChiDinh)
+        VALUES (N'LH_DEMO_01', N'TC046', N'DV002', N'NV007');
+    END
 
     COMMIT TRANSACTION;
     IF @CheDoThucThi = N'AUTO'
