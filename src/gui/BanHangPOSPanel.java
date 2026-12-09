@@ -1376,8 +1376,10 @@ public class BanHangPOSPanel extends JPanel {
 				}
 			}
 		} finally {
-			if (tblDanhMucHangHoa != null && sorterHangHoa != null)
+			if (tblDanhMucHangHoa != null && sorterHangHoa != null) {
+				sorterHangHoa.allRowsChanged();
 				tblDanhMucHangHoa.setRowSorter(sorterHangHoa);
+			}
 		}
 	}
 
@@ -5155,8 +5157,10 @@ public class BanHangPOSPanel extends JPanel {
 					hd.trangThai });
 		}
 		} finally {
-			if (tblLichSu != null && sorterLichSu != null)
+			if (tblLichSu != null && sorterLichSu != null) {
+				sorterLichSu.allRowsChanged();
 				tblLichSu.setRowSorter(sorterLichSu);
+			}
 		}
 	}
 

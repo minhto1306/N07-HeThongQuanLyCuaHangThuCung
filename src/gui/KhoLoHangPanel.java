@@ -466,7 +466,10 @@ public class KhoLoHangPanel extends JPanel {
                 }
             } catch (Exception ignored) { System.err.println("[KhoLoHangPanel] " + ignored.getMessage()); }
         } finally {
-            if (tblSanPham != null && sorterSanPham != null) tblSanPham.setRowSorter(sorterSanPham);
+            if (tblSanPham != null && sorterSanPham != null) {
+                sorterSanPham.allRowsChanged();
+                tblSanPham.setRowSorter(sorterSanPham);
+            }
         }
     }
 
@@ -483,7 +486,10 @@ public class KhoLoHangPanel extends JPanel {
                 });
             }
         } finally {
-            if (tblLoHang != null && sorterLoHang != null) tblLoHang.setRowSorter(sorterLoHang);
+            if (tblLoHang != null && sorterLoHang != null) {
+                sorterLoHang.allRowsChanged();
+                tblLoHang.setRowSorter(sorterLoHang);
+            }
         }
     }
 
@@ -1166,7 +1172,10 @@ public class KhoLoHangPanel extends JPanel {
                 });
             }
         } finally {
-            if (tblROP != null && sorterROP != null) tblROP.setRowSorter(sorterROP);
+            if (tblROP != null && sorterROP != null) {
+                sorterROP.allRowsChanged();
+                tblROP.setRowSorter(sorterROP);
+            }
         }
     }
 
